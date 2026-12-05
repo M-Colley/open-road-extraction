@@ -90,7 +90,7 @@ def cmd_labels(args: argparse.Namespace) -> int:
 def cmd_split(args: argparse.Namespace) -> int:
     from orx.data.splits import run
 
-    chips = run(force=args.force)
+    chips = run(aois=args.aoi, force=args.force)
     print(chips.groupby(["aoi", "split"]).size().unstack(fill_value=0).to_string())
     return 0
 
@@ -131,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_labels)
 
     p = sub.add_parser("split", help="tile filter counts, block and LOCO splits, noise table")
+    p.add_argument("--aoi", nargs="+", help="subset of areas; outputs then hold only these")
     p.add_argument("--force", action="store_true", help="recompute existing outputs")
     p.set_defaults(func=cmd_split)
 

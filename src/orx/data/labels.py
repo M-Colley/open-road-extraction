@@ -26,7 +26,7 @@ from orx.config import load_data_config
 from orx.data.osm import SNAPSHOTS, load_roads
 from orx.data.spacenet import raw_dir
 from orx.data.tiles import Grid, aoi_crs, chip_grid, chip_index, prepare_image, valid_footprint
-from orx.paths import data_dir, results_dir
+from orx.paths import data_dir
 
 log = logging.getLogger(__name__)
 IGNORE = 255
@@ -179,8 +179,4 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
         frames = [table]
     if not frames:
         raise RuntimeError("no chips processed; download imagery with `orx data spacenet` first")
-    table = frames[0]
-    from orx.viz import qa_mosaic
-
-    qa_mosaic(table, root, results_dir() / "data" / "qa_mosaic.jpg")
-    return table
+    return frames[0]

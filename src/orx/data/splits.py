@@ -72,12 +72,37 @@ def scheme_split(chips: pd.DataFrame, scheme: str) -> pd.Series:
     raise ValueError(f"unknown split scheme {scheme!r}")
 
 
-def run(force: bool = False) -> pd.DataFrame:
-    """Write `results/data/chips.csv` and the OSM noise table."""
+def filter_flags(chips: pd.DataFrame, cfg) -> pd.DataFrame:
+    """Add `pass_tile_filter` (OSM ways in the chip's tile) and `pass_valid` (valid imagery).
+
+    The tile filter applies to OSM-supervised training only. The valid-fraction filter applies to
+    every split. A chip without a `valid_frac` value (not processed yet) fails it.
+    """
+    tf = cfg.tile_filter
+    chips = chips.copy()
+    chips["pass_tile_filter"] = chips[f"n_ways_{tf.snapshot}"] >= tf.min_ways
+    valid = chips["valid_frac"] if "valid_frac" in chips else pd.Series(np.nan, chips.index)
+    chips["pass_valid"] = valid >= cfg.min_valid_frac
+    return chips
+
+
+def chip_counts(chips: pd.DataFrame) -> pd.DataFrame:
+    """Chips per AOI and split: all, with human labels, and usable for training and evaluation."""
+    flags = chips.assign(
+        chips=1,
+        train_ready=chips["pass_valid"] & chips["pass_tile_filter"],
+        eval_ready=chips["pass_valid"] & chips["has_human"],
+    )
+    cols = ["chips", "has_human", "pass_valid", "pass_tile_filter", "train_ready", "eval_ready"]
+    return flags.groupby(["aoi", "split"])[cols].sum().astype(int).reset_index()
+
+
+def run(aois: list[str] | None = None, force: bool = False) -> pd.DataFrame:
+    """Write `results/data/chips.csv`, the chip counts, the QA mosaic, and the OSM noise table."""
     cfg = load_data_config("spacenet")
     zoom = cfg.tile_filter.zoom
     frames = []
-    for key in cfg.aois:
+    for key in aois or cfg.aois:
         index = chip_index(key, zoom=zoom)
         for snap in SNAPSHOTS:
             index[f"n_ways_{snap}"] = tile_way_counts(index, load_roads(key, snap, cfg), zoom)
@@ -89,14 +114,19 @@ def run(force: bool = False) -> pd.DataFrame:
     if processed.is_file():
         done = pd.read_parquet(processed, columns=["id", "width", "height", "valid_frac"])
         chips = chips.merge(done, on="id", how="left")
+    chips = filter_flags(chips, cfg)
     out = results_dir() / "data"
     out.mkdir(parents=True, exist_ok=True)
     chips.to_csv(out / "chips.csv", index=False, lineterminator="\n")
-    summary = chips.groupby(["aoi", "split"]).size().unstack(fill_value=0)
-    log.info("chips per AOI and split:\n%s", summary.to_string())
+    counts = chip_counts(chips)
+    counts.to_csv(out / "chip_counts.csv", index=False, lineterminator="\n")
+    log.info("chips per AOI and split:\n%s", counts.to_string(index=False))
     if processed.is_file():
         from orx.data.noise import noise_table
+        from orx.viz import qa_mosaic
 
+        shown = chips[chips["pass_valid"] & chips["has_human"]]
+        qa_mosaic(shown, data_dir() / cfg.root, out / "qa_mosaic.jpg", seed=cfg.split.seed)
         table = noise_table(chips, cfg)
         table.to_csv(out / "noise_osm_vs_human.csv", index=False, lineterminator="\n")
         log.info("noise table:\n%s", table.to_string(index=False))

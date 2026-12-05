@@ -33,10 +33,13 @@ labels:
   max_width_m: 40.0
   ignore_factor: 2.0 # noise-aware targets ignore pixels out to this multiple of the half width
   sets: [human_fixed, osm_date_fixed, osm_date_noise, osm_now_fixed, osm_now_noise]
-tile_filter:
+tile_filter: # OSM-supervised training only
   zoom: 15
   min_ways: 25
   snapshot: now
+# Chips with less valid imagery are excluded from training and evaluation. A 512 px crop covers
+# 64% of a 630 x 650 px chip, so below this fraction a crop holds at most 39% valid pixels.
+min_valid_frac: 0.25
 split:
   seed: 0
   fractions: [0.7, 0.1, 0.2]

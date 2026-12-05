@@ -88,3 +88,49 @@ def test_tile_way_counts():
     assert out.index.tolist() == [10, 11, 12, 13]
     assert out.tolist() == [2, 2, 1, 0]
     assert np.issubdtype(out.dtype, np.integer)
+
+
+def test_filter_flags_and_counts():
+    from omegaconf import OmegaConf
+
+    from orx.data.splits import chip_counts, filter_flags
+
+    cfg = OmegaConf.create(
+        {"tile_filter": {"snapshot": "now", "min_ways": 25}, "min_valid_frac": 0.25}
+    )
+    chips = pd.DataFrame(
+        {
+            "aoi": ["a", "a", "a", "b"],
+            "split": ["train", "train", "test", "test"],
+            "n_ways_now": [30, 10, 25, 40],
+            "valid_frac": [0.9, 0.9, 0.2, None],
+            "has_human": [True, False, True, True],
+        }
+    )
+    flagged = filter_flags(chips, cfg)
+    assert flagged["pass_tile_filter"].tolist() == [True, False, True, True]
+    assert flagged["pass_valid"].tolist() == [True, True, False, False]
+    counts = chip_counts(flagged).set_index(["aoi", "split"])
+    assert counts.loc[("a", "train")].to_dict() == {
+        "chips": 2,
+        "has_human": 1,
+        "pass_valid": 2,
+        "pass_tile_filter": 1,
+        "train_ready": 1,
+        "eval_ready": 1,
+    }
+    assert counts.loc[("a", "test"), "eval_ready"] == 0
+    assert counts.loc[("b", "test"), "chips"] == 1
+
+
+def test_filter_flags_without_valid_frac():
+    from omegaconf import OmegaConf
+
+    from orx.data.splits import filter_flags
+
+    cfg = OmegaConf.create(
+        {"tile_filter": {"snapshot": "date", "min_ways": 1}, "min_valid_frac": 0.0}
+    )
+    flagged = filter_flags(pd.DataFrame({"n_ways_date": [0, 1]}), cfg)
+    assert flagged["pass_tile_filter"].tolist() == [False, True]
+    assert not flagged["pass_valid"].any()

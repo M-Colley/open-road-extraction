@@ -78,6 +78,8 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 | Unit tests | `uv run pytest` | 112 tests pass in 56.9 s. The new data tests found one bug (`road_width` wrote into a read-only array when no `width` tag was missing), which is fixed. |
 | Overpass unit tests | `uv run --no-sync pytest tests/test_osm.py` | 49 tests pass. The 24 new tests found one bug: `grid_cells` widened a cell's bounds when the area touched the cell only along an edge. It is fixed. |
 | CI | push of commit 49edbc1 | Pass on Ubuntu, Windows, and macOS in run 47531560414. |
+| CI | push of commit c4c2e37 | Pass on Ubuntu, Windows, and macOS in run 47537278234. |
+| Khartoum end to end | `orx labels --aoi khartoum` and `orx split --aoi khartoum` | 283 chips processed in about 30 s with 8 workers, each 629 or 630 px wide and 649 or 650 px high. Block split: 198 train, 29 val, and 56 test chips. 248 chips pass the minimum valid fraction and 281 pass the tile filter. The QA mosaic shows the images, the human labels, and the current OSM labels in place. |
 | Real-chip check | `process_chip` on three Khartoum chips | Images and human labels align (visual check). 46 of the first 205 Khartoum chips have less than 60% valid pixels, and some have none. |
 | Massachusetts label width | skeleton and distance transform on the 49 test maps | Road pixels are 5 to 7 px wide at 1 m (5th percentile 5.0, median 5.3, 95th percentile 7.0 px). The fixed OSM labels are 3 m wide. |
 
@@ -90,6 +92,8 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 5. The ohsome API was a candidate for historical snapshots. Its v1 endpoints were retired on 2026-11-30, and v2 requires an API key from an account. It is not used.
 6. `orx data osm` sends its own Overpass QL instead of using osmnx. Each 0.05 degree grid cell gets one query for road ways with inline geometry (`out tags geom`). A cell that hits the server's memory or time limit splits into four, up to three times. Any other error remark repeats the query, and no response with a remark enters the cache or a snapshot. The cache key holds the server URL and the query text, and each snapshot's metadata records the server and its `timestamp_osm_base`.
 7. The snapshots come from the VK Maps Overpass instance. On a test box in Khartoum (15.55 to 15.60 N, 32.50 to 32.55 E) it returned 1,503 ways at 2015-04-13 and 2,872 ways at 2026-12-05, so it serves attic data. Its database was current (`timestamp_osm_base` 2026-12-05T15:30:36Z).
+8. Chips need a valid imagery fraction of at least 0.25 (`min_valid_frac`) to enter training or evaluation. A 512 px crop covers 64% of a 630 x 650 px chip, so below 0.25 a crop holds at most 39% valid pixels. The tile filter (at least 25 OSM ways in the zoom 15 tile) applies to OSM-supervised training only, because a filter on validation and test chips would restrict evaluation to well-mapped areas. `results/data/chips.csv` holds both flags, and `results/data/chip_counts.csv` counts the usable chips per AOI and split.
+9. The QA mosaic samples four chips per AOI among chips with human labels and enough valid imagery. `orx split` draws it, because only that step knows both filters.
 
 ### Problems found and fixed
 
