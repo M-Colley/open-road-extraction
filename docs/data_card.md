@@ -9,7 +9,7 @@ This card lists every dataset, its license, and its role, and it describes the d
 | SpaceNet 3 roads: Vegas, Paris, Shanghai, Khartoum | Track A imagery; human labels for validation and test | CC BY-SA 4.0, stated at https://spacenet.ai/spacenet-roads-dataset/ | Derived label rasters share alike | Downloaded |
 | SpaceNet 5 roads: Moscow, Mumbai | Additional training geography; out-of-distribution test | CC BY-SA 4.0, stated at https://spacenet.ai/sn5-challenge/ | Derived label rasters share alike | Downloaded |
 | OpenStreetMap (OSM), two Overpass attic snapshots | Training labels | ODbL 1.0 (https://www.openstreetmap.org/copyright) | Derived databases stay ODbL; attribution "© OpenStreetMap contributors" | Downloaded |
-| DeepGlobe roads (Kaggle mirror `balraj98/deepglobe-road-extraction-dataset`) | Training data for the DeepGlobe baseline | Research terms; to verify at download | No redistribution | Waiting for the user's Kaggle token |
+| DeepGlobe roads (Kaggle mirror `balraj98/deepglobe-road-extraction-dataset`) | Training data for the DeepGlobe baseline | DigitalGlobe Internal Use License and Facebook Annotation License; both expired on 2019-07-31 | No redistribution | Download stopped; section "DeepGlobe roads" |
 | Massachusetts roads (Mnih, 2013), test split | Out-of-distribution test | No license stated at https://www.cs.toronto.edu/~vmnih/data/; the page asks for a citation of the thesis | No redistribution | Downloaded |
 | PDOK aerial orthophoto RGB, 8 cm | Track B imagery | CC BY 4.0 | With attribution | Phase 5 |
 | BGT `wegdeel` | Drivable surface labels | Expected CC0 | To verify | Phase 5 |
@@ -262,4 +262,8 @@ In Moscow, 48.3% of the matched human length nearest to a one-way OSM way lies a
 
 ## DeepGlobe roads
 
-DeepGlobe is not downloaded yet. `orx data deepglobe` needs the user's Kaggle token in `%USERPROFILE%\.kaggle\kaggle.json`. Its license terms are checked at download.
+The Kaggle mirror `balraj98/deepglobe-road-extraction-dataset` (version 2, 4.12 GB) gives its license as "Other (specified in description)". The description names three governing documents: the DeepGlobe Rules (version 3.2), the DigitalGlobe Internal Use License Agreement, and the Facebook Annotation License Agreement. All three were read from http://deepglobe.org/docs/ on 2026-12-05. The HTTPS address of that site fails, because its certificate covers only GitHub domains.
+
+Both license agreements expired on 2019-07-31. On expiration, the DigitalGlobe agreement requires the licensee to stop using the imagery and its derivatives, to delete them permanently, and to certify the deletion in writing within ten days (Section 11). It limits use to internal business purposes, and its definition of a commercial purpose includes use in any book, news publication, or journal (Section 13). It places features extracted from the imagery under the same use restrictions (Section 6). The Annotation License limits the road masks to internal use with the imagery and the competition (Section 1). No document mentions trained models. The DeepGlobe Rules leave the data terms to the two license agreements.
+
+A download with the user's Kaggle token started on 2026-12-05 and was stopped at 690 MB of 3.79 GB after this check. The partial archive `raw/deepglobe/2.archive` under `ORX_DATA_DIR` is not extracted, and DeepGlobe is not used.
