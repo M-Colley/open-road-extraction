@@ -1,3 +1,6 @@
+import sys
+import types
+
 import numpy as np
 import pytest
 
@@ -89,3 +92,28 @@ def test_deepglobe_requires_credentials(tmp_path, monkeypatch):
         monkeypatch.delenv(var, raising=False)
     with pytest.raises(RuntimeError, match=r"kaggle\.json"):
         deepglobe.download()
+
+
+def test_deepglobe_replaces_partial_download(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORX_DATA_DIR", str(tmp_path / "data"))
+    calls = []
+    fake = types.SimpleNamespace(dataset_download=lambda handle, **kw: calls.append(kw))
+    monkeypatch.setitem(sys.modules, "kagglehub", fake)
+    monkeypatch.setattr(deepglobe, "has_credentials", lambda: True)
+    monkeypatch.setattr(deepglobe, "_write_hashes", lambda *args: None)
+    monkeypatch.setattr(deepglobe, "prepare", lambda force=False: None)
+    deepglobe.download()
+    (deepglobe.raw_dir() / "2.archive").write_bytes(b"partial")
+    deepglobe.download()
+    assert [c["force_download"] for c in calls] == [False, True]
+
+
+def test_deepglobe_hashes_skip_markers_and_partials(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORX_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ORX_ROOT", str(tmp_path / "repo"))
+    root = deepglobe.raw_dir()
+    for rel in ("train/1_sat.jpg", ".complete/x/bundle.complete", "train/2_sat.jpg.part"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"x")
+    table = deepglobe._write_hashes(2, verify=False, force=False)
+    assert table["path"].tolist() == ["train/1_sat.jpg"]

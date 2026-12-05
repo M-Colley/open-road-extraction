@@ -68,7 +68,12 @@ def _write_hashes(workers: int, verify: bool, force: bool) -> pd.DataFrame:
     old = pd.DataFrame(columns=MANIFEST_COLUMNS[1:])
     if manifest.is_file() and not (verify or force):
         old = pd.read_csv(manifest, dtype={"etag": str}, keep_default_na=False).set_index("path")
-    paths = sorted(p for p in root.rglob("*") if p.is_file() and not p.name.endswith(".part"))
+
+    def keep(p: Path) -> bool:  # skips partial files and kagglehub markers such as .complete/
+        hidden = any(part.startswith(".") for part in p.relative_to(root).parts)
+        return p.is_file() and not p.name.endswith(".part") and not hidden
+
+    paths = sorted(p for p in root.rglob("*") if keep(p))
 
     def row(p: Path) -> dict:
         rel, size = p.relative_to(root).as_posix(), p.stat().st_size
@@ -115,7 +120,12 @@ def download(workers: int = 16, verify: bool = False, force: bool = False) -> pd
         import kagglehub
 
         raw_dir().mkdir(parents=True, exist_ok=True)
-        kagglehub.dataset_download(HANDLE, output_dir=str(raw_dir()), force_download=force)
+        # An incomplete raw_dir holds a partial archive or extraction from an interrupted run.
+        # kagglehub refuses a non-empty output_dir unless forced, so the leftovers are replaced.
+        leftover = any(raw_dir().iterdir())
+        kagglehub.dataset_download(
+            HANDLE, output_dir=str(raw_dir()), force_download=force or leftover
+        )
     table = _write_hashes(workers, verify, force)
     prepare(force=force)
     return table
