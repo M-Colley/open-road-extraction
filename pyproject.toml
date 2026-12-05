@@ -34,11 +34,6 @@ dependencies = [
     "timm>=1.0.31",
 ]
 
-[project.optional-dependencies]
-# Select exactly one torch build: `uv sync --extra cu132` (NVIDIA GPU) or `uv sync --extra cpu`.
-cpu = ["torch>=2.14", "torchvision>=0.29"]
-cu132 = ["torch>=2.14", "torchvision>=0.29"]
-
 [project.scripts]
 orx = "orx.cli:main"
 
@@ -50,16 +45,19 @@ build-backend = "uv_build"
 module-name = "orx"
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
+# Torch builds are dependency groups, so a plain `uv sync` or `uv run` keeps the CUDA build.
+# CPU only: `uv sync --no-group cu132 --group cpu`. macOS always uses the PyPI build (MPS).
+default-groups = ["dev", "cu132"]
+conflicts = [[{ group = "cpu" }, { group = "cu132" }]]
 
 [tool.uv.sources]
 torch = [
-    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
-    { index = "pytorch-cu132", extra = "cu132", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cpu", group = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu132", group = "cu132", marker = "sys_platform != 'darwin'" },
 ]
 torchvision = [
-    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
-    { index = "pytorch-cu132", extra = "cu132", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cpu", group = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu132", group = "cu132", marker = "sys_platform != 'darwin'" },
 ]
 
 [[tool.uv.index]]
@@ -88,3 +86,5 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+cpu = ["torch>=2.14", "torchvision>=0.29"]
+cu132 = ["torch>=2.14", "torchvision>=0.29"]

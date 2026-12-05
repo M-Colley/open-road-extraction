@@ -19,7 +19,7 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 
 ## Environment and commands
 
-- Install with `uv sync --extra cu132` on NVIDIA GPUs (CUDA 13.2 wheels) and `uv sync --extra cpu` elsewhere and in CI. Commit `uv.lock`.
+- Install with `uv sync`. The default dependency group `cu132` installs the CUDA 13.2 build of torch, and macOS gets the PyPI build. CPU only: `uv sync --no-group cu132 --group cpu`, then `uv run --no-sync` (CI does this). A plain `uv run` switches back to `cu132`. Commit `uv.lock`.
 - Python version: `.python-version`. Auto-fix first: `uv run ruff check --fix` and `uv run ruff format`. Test with `uv run pytest` and `uv run orx smoke`.
 - `ORX_DATA_DIR` and `ORX_RUNS_DIR` move data and runs to another drive. The defaults `data/` and `runs/` are gitignored. `results/` holds committed per-run CSV and per-tile metrics.
 - Config merge order: `configs/defaults.yaml`, `configs/data/<data_config>.yaml`, `configs/model/<model_config>.yaml`, `configs/exp/<exp>.yaml`, then CLI dotlist overrides such as `train.max_steps=100`.
