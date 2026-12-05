@@ -37,4 +37,4 @@ The public bucket `spacenet-dataset` was listed over HTTPS on 2026-12-05. `orx d
 
 SpaceNet 3 reuses the SpaceNet 2 WorldView-3 imagery in 400 m chips, so the SpaceNet 2 acquisition dates apply (Van Etten et al., 2018, arXiv:1807.01232). 231 SpaceNet 3 chips have imagery but no label file in `geojson_roads_speed` or in `geojson_roads`. These chips can serve OSM-supervised training and never enter validation or test.
 
-All chips are 1300 x 1300 px in EPSG:4326 with a pixel spacing of 2.7e-6 degrees on both axes. A pixel therefore spans 0.30 m north to south and 0.30 m times the cosine of the latitude east to west. After warping to 0.6 m in the UTM zone of the AOI, a Khartoum chip measures 630 x 650 px. The plan's figure of 650 x 650 px holds only at the equator.
+All chips are 1300 x 1300 px in EPSG:4326 with equal spacing in degrees on both axes. The spacing is 2.7e-6 degrees for the four SpaceNet 3 AOIs, 3.1116e-6 degrees for Moscow, and 2.8104e-6 degrees for Mumbai. A pixel therefore spans fewer metres east to west than north to south, by the cosine of the latitude. Section "Images and labels" lists the chip sizes after warping to 0.6 m.

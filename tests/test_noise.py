@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import shapely
 
-from orx.data.noise import nearest_distance, sample_points
+from orx.data.noise import nearest_distance, nearest_vector, sample_points
 
 
 @pytest.fixture(autouse=True)
@@ -54,6 +54,34 @@ def test_nearest_distance_takes_nearest_of_many():
     )
     pts = np.array([shapely.Point(5, 0)], dtype=object)
     assert nearest_distance(pts, ref, 5.0) == pytest.approx([1.0])
+
+
+def test_nearest_vector():
+    ref = np.array([shapely.LineString([(0, 0), (10, 0)])], dtype=object)
+    pts = np.array([shapely.Point(2, 3), shapely.Point(5, -1), shapely.Point(4, 0)], dtype=object)
+    pts = np.append(pts, shapely.Point(50, 50))
+    d, v = nearest_vector(pts, ref, 5.0)
+    assert d[:3] == pytest.approx([3, 1, 0])
+    assert v[:3] == pytest.approx(np.array([[0, -3], [0, 1], [0, 0]]))
+    assert np.isinf(d[3]) and np.isnan(v[3]).all()
+
+
+def test_nearest_vector_matches_nearest_distance():
+    ref = np.array(
+        [shapely.LineString([(0, 2), (10, 2)]), shapely.LineString([(0, -1), (10, -1)])],
+        dtype=object,
+    )
+    pts = np.array([shapely.Point(x, y) for x, y in [(5, 0), (5, 0.8), (1, 9)]], dtype=object)
+    d, v = nearest_vector(pts, ref, 5.0)
+    assert d == pytest.approx(nearest_distance(pts, ref, 5.0))
+    assert v[:2] == pytest.approx(np.array([[0, -1], [0, 1.2]]))
+    assert np.hypot(*v[:2].T) == pytest.approx(d[:2])
+
+
+def test_nearest_vector_empty():
+    pts = np.array([shapely.Point(0, 0)], dtype=object)
+    d, v = nearest_vector(pts, np.empty(0, dtype=object), 5.0)
+    assert np.isinf(d).all() and np.isnan(v).all() and v.shape == (1, 2)
 
 
 def test_nearest_distance_empty():

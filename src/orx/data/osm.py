@@ -232,8 +232,10 @@ def download(
                 }
                 meta_path.write_text(json.dumps(meta, indent=2))
             meta = json.loads(meta_path.read_text())
-            rows.append({**meta, "path": path.relative_to(data_dir()).as_posix()})
-            rows[-1]["size"] = path.stat().st_size
+            with path.open("rb") as f:
+                sha = hashlib.file_digest(f, "sha256").hexdigest()
+            rel = path.relative_to(data_dir()).as_posix()
+            rows.append({**meta, "path": rel, "size": path.stat().st_size, "sha256": sha})
     table = pd.DataFrame(rows)
     out = results_dir() / "data" / "osm_snapshots.csv"
     if out.is_file():

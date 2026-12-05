@@ -5,6 +5,9 @@ Lines are sampled every `noise.step_m` metres inside the valid footprint of the 
 - Commission: share of OSM length farther than `noise.tolerance_m` from human lines.
 - Lateral offset: median distance from human samples to OSM, over samples within
   `noise.offset_window_m`.
+- Shift: median east and north components of the vector from human samples to the nearest OSM
+  point, over the same samples. A georegistration error between the imagery and OSM gives a
+  shift; placement differences in varying directions give a shift near zero.
 - Added and removed: share of current OSM length farther than the tolerance from date-matched OSM,
   and the reverse.
 """
@@ -44,6 +47,23 @@ def nearest_distance(points: np.ndarray, lines: np.ndarray, max_distance: float)
         (ip, _), dist = tree.query_nearest(points, max_distance=max_distance, return_distance=True)
         np.minimum.at(d, ip, dist)
     return d
+
+
+def nearest_vector(
+    points: np.ndarray, lines: np.ndarray, max_distance: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Distance and (x, y) vector from each point to the nearest line; inf and NaN beyond it."""
+    d = np.full(len(points), np.inf)
+    v = np.full((len(points), 2), np.nan)
+    if len(points) and len(lines):
+        lines = np.asarray(lines, dtype=object)
+        tree = shapely.STRtree(lines)
+        (ip, il), dist = tree.query_nearest(points, max_distance=max_distance, return_distance=True)
+        ip, first = np.unique(ip, return_index=True)  # one of several equidistant lines
+        il, d[ip] = il[first], dist[first]
+        ends = shapely.get_coordinates(shapely.shortest_line(points[ip], lines[il]))
+        v[ip] = ends[1::2] - ends[0::2]
+    return d, v
 
 
 def _lines(geoms, mask: shapely.Geometry) -> np.ndarray:
@@ -93,14 +113,19 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
         s = {"aoi": key, "h_w": h_w.sum()}
         for snap in SNAPSHOTS:
             o_pts, o_w = sample_points(osm[snap], step)
-            d_h = nearest_distance(h_pts, osm_ref[snap], window)
+            d_h, v_h = nearest_vector(h_pts, osm_ref[snap], window)
             d_o = nearest_distance(o_pts, human, tol)
             row[f"osm_{snap}_km"] = o_w.sum() / 1e3
             row[f"omission_{snap}"] = _share(h_w, d_h > tol)
             row[f"commission_{snap}"] = _share(o_w, d_o > tol)
+            matched = np.isfinite(d_h)
             row[f"offset_median_{snap}_m"] = (
-                float(np.median(d_h[np.isfinite(d_h)])) if np.isfinite(d_h).any() else np.nan
+                float(np.median(d_h[matched])) if matched.any() else np.nan
             )
+            for k, axis in enumerate(("east", "north")):
+                row[f"shift_{axis}_{snap}_m"] = (
+                    float(np.median(v_h[matched, k])) if matched.any() else np.nan
+                )
             s |= {
                 f"o_w_{snap}": o_w.sum(),
                 f"omit_{snap}": h_w[d_h > tol].sum(),
@@ -123,7 +148,8 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
             total[f"osm_{snap}_km"] = t[f"o_w_{snap}"] / 1e3
             total[f"omission_{snap}"] = t[f"omit_{snap}"] / t["h_w"]
             total[f"commission_{snap}"] = t[f"commit_{snap}"] / t[f"o_w_{snap}"]
-            total[f"offset_median_{snap}_m"] = np.nan  # medians do not pool; see the AOI rows
+            for col in ("offset_median", "shift_east", "shift_north"):
+                total[f"{col}_{snap}_m"] = np.nan  # medians do not pool; see the AOI rows
         total["added_since_date"] = t["added"] / t["o_w_now"]
         total["removed_since_date"] = t["removed"] / t["o_w_date"]
         table = pd.concat([table, pd.DataFrame([total])], ignore_index=True)

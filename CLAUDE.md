@@ -27,7 +27,7 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 
 ## CLI
 
-Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
 
 ## Layout
 
@@ -35,10 +35,11 @@ Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`
 pyproject.toml  uv.lock  LICENSE (Apache-2.0)  CITATION.cff  README.md  CLAUDE.md
 configs/{data,model,exp}/*.yaml  configs/defaults.yaml
 src/orx/
-  cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py
-  data/{dataset,synth_roads}.py   later: spacenet osm deepglobe massachusetts nl tiles rasterize splits synth_layers
+  cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py viz.py
+  data/{dataset,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise}.py
+                                  later: nl synth_layers
   models/{dlinknet,factory}.py    later: heads
-  later: graph conflate markings export stats viz
+  later: graph conflate markings export stats
 third_party/apls/   vendored CosmiQ APLS at a pinned commit with its license (Phase 4)
 tests/  docs/{plan,progress,preregistration,data_card,model_card,report}.md  results/
 data/  runs/        gitignored
@@ -57,7 +58,7 @@ data/  runs/        gitignored
 | Satlas weights, geo samplers (optional) | torchgeo | MIT |
 | Joint image and mask augmentation | torchvision.transforms.v2 or kornia | BSD-3, Apache-2.0 |
 | Raster and vector IO, tile math | rasterio, shapely, pyproj, geopandas, pyarrow, mercantile | BSD-3, BSD-3, MIT, BSD-3, Apache-2.0, BSD-3 |
-| OSM access | osmnx, overturemaps | MIT, MIT |
+| OSM access | requests with our Overpass QL (`orx.data.osm`) | Apache-2.0 |
 | Skeletons and graphs | scikit-image, skan, networkx | BSD-3 |
 | Statistics and tables | scipy, statsmodels, pandas | BSD-3 |
 | Synthetic rendering | opencv-python-headless | Apache-2.0 |

@@ -37,8 +37,8 @@ tile_filter: # OSM-supervised training only
   zoom: 15
   min_ways: 25
   snapshot: now
-# Chips with less valid imagery are excluded from training and evaluation. A 512 px crop covers
-# 64% of a 630 x 650 px chip, so below this fraction a crop holds at most 39% valid pixels.
+# Chips with less valid imagery are excluded from training and evaluation. Most pixels of such a
+# chip are ignore pixels in every label set.
 min_valid_frac: 0.25
 split:
   seed: 0
