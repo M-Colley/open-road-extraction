@@ -1,5 +1,19 @@
 # Progress
 
+## Decisions (2026-12-05)
+
+The user approved these defaults before Phase 1.
+
+1. The repository stays in its current folder. Data and runs live on D: through the user environment variables `ORX_DATA_DIR=D:\orx\data` and `ORX_RUNS_DIR=D:\orx\runs`.
+2. The compute budget is 250 GPU-hours on the RTX 5080. The lite protocol applies wherever the full matrix would exceed it. The step count is set after the Phase 1 counts and the E-A2 pilot. The planning basis is 20,000 steps at batch 8, which costs 0.4 GPU-hours for B0 and 3.8 GPU-hours for ViT-L (compute only, from the benchmark). On that basis Track A needs about 45 GPU-hours with an encoder near B0 speed and about 220 GPU-hours with ViT-L. Track B needs about 12 or about 120 GPU-hours.
+3. The user accepts the DINOv3 License. The weights come from `timm/vit_large_patch16_dinov3.sat493m`, which is not gated on Hugging Face. SAM 3 (`facebook/sam3`) is gated and is decided in Phase 5.
+4. The user places a Kaggle API token in `%USERPROFILE%\.kaggle\kaggle.json`. It is used only for DeepGlobe. The token was not present on 2026-12-05.
+5. The repository is public on GitHub as `M-Colley/open-road-extraction`, created in Phase 0 for CI.
+6. No Phase 1 download exceeds 50 GB. The Dutch imagery in Phase 5 needs a new check.
+7. SkyScapes registration and manual annotation are decided in Phase 5.
+
+GPU-hours used: below 0.1 (benchmark only).
+
 ## Phase 0: scaffold and environment (2026-12-05)
 
 Machine: Windows 11 Pro, Intel Core i7-14700K (28 logical CPUs), 63.7 GB RAM, NVIDIA GeForce RTX 5080 (16 GB, compute capability 12.0, driver 610.88). Free disk at the start: 22.3 GB on C: (repository drive) and 1,967 GB on D:.
