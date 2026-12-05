@@ -1,0 +1,169 @@
+"""Training with Lightning. Runs live in `runs/<name>/seed<k>` and are cached and resumable.
+
+A run with `done.json` is skipped. A run without it resumes from `checkpoints/last.ckpt`.
+Raising `train.max_steps` extends a finished run. Any other config change needs `--force`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import lightning as L
+import torch
+from lightning.pytorch.callbacks import LearningRateMonitor, ModelCheckpoint
+from lightning.pytorch.loggers import CSVLogger
+from omegaconf import DictConfig, OmegaConf
+from torchmetrics.classification import BinaryJaccardIndex
+
+from orx.config import config_hash
+from orx.data.dataset import TileDataModule
+from orx.envinfo import limit_cuda_memory, provenance
+from orx.losses import RoadLoss
+from orx.models.factory import build_model
+from orx.paths import runs_dir
+
+log = logging.getLogger(__name__)
+
+
+class RoadSegModule(L.LightningModule):
+    def __init__(self, cfg: dict):
+        super().__init__()
+        self.save_hyperparameters({"cfg": cfg})
+        self.cfg = OmegaConf.create(cfg)
+        self.model = build_model(self.cfg.model)
+        ignore = self.cfg.data.ignore_index
+        self.loss_fn = RoadLoss(self.cfg.loss.bce, self.cfg.loss.dice, ignore)
+        self.val_iou = BinaryJaccardIndex(threshold=self.cfg.eval.threshold, ignore_index=ignore)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.model(x)
+
+    def training_step(self, batch: dict, batch_idx: int) -> torch.Tensor:
+        loss, parts = self.loss_fn(self(batch["image"]), batch["mask"])
+        bs = batch["image"].shape[0]
+        self.log("train/loss", loss, prog_bar=True, batch_size=bs)
+        self.log_dict({f"train/{k}": v for k, v in parts.items()}, batch_size=bs)
+        return loss
+
+    def validation_step(self, batch: dict, batch_idx: int) -> None:
+        logits = self(batch["image"])
+        loss, _ = self.loss_fn(logits, batch["mask"])
+        bs = batch["image"].shape[0]
+        self.log("val/loss", loss, prog_bar=True, batch_size=bs)
+        self.val_iou.update(torch.sigmoid(logits.float()), batch["mask"].long())
+        self.log("val/iou", self.val_iou, prog_bar=True, batch_size=bs)
+
+    def configure_optimizers(self):
+        o = self.cfg.optim
+        params = [p for p in self.parameters() if p.requires_grad]
+        optimizers = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW}
+        opt = optimizers[o.name](params, lr=o.lr, weight_decay=o.weight_decay)
+        sched = torch.optim.lr_scheduler
+        if o.schedule == "plateau":
+            plateau = sched.ReduceLROnPlateau(
+                opt, mode="min", factor=o.plateau_factor, patience=o.plateau_patience
+            )
+            return {
+                "optimizer": opt,
+                "lr_scheduler": {"scheduler": plateau, "monitor": "val/loss", "interval": "epoch"},
+            }
+        if o.schedule == "cosine":
+            warm, total = o.warmup_steps, self.cfg.train.max_steps
+            cosine = sched.SequentialLR(
+                opt,
+                [
+                    sched.LinearLR(opt, start_factor=1e-3, total_iters=warm),
+                    sched.CosineAnnealingLR(opt, T_max=max(1, total - warm)),
+                ],
+                milestones=[warm],
+            )
+            return {"optimizer": opt, "lr_scheduler": {"scheduler": cosine, "interval": "step"}}
+        if o.schedule == "none":
+            return opt
+        raise ValueError(f"unknown schedule: {o.schedule}")
+
+
+def run_dir(cfg: DictConfig, seed: int) -> Path:
+    return runs_dir() / cfg.name / f"seed{seed}"
+
+
+def resolve_precision(precision: str, accelerator: str) -> str:
+    if precision != "auto":
+        return precision
+    gpu = accelerator in ("auto", "gpu", "cuda") and torch.cuda.is_available()
+    return "bf16-mixed" if gpu and torch.cuda.is_bf16_supported() else "32-true"
+
+
+def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
+    run = run_dir(cfg, seed)
+    if force and run.exists():
+        shutil.rmtree(run)
+    h = config_hash(cfg)
+    meta_path, done_path = run / "run.json", run / "done.json"
+    if meta_path.exists() and json.loads(meta_path.read_text())["config_hash"] != h:
+        raise RuntimeError(f"{run} holds a run with a different config. Use --force to retrain.")
+    if done_path.exists() and json.loads(done_path.read_text())["max_steps"] >= cfg.train.max_steps:
+        log.info("skip: %s is complete", run)
+        return run
+
+    run.mkdir(parents=True, exist_ok=True)
+    OmegaConf.save(cfg, run / "config.yaml")
+    meta = {"name": cfg.name, "seed": seed, "config_hash": h, **provenance()}
+    meta_path.write_text(json.dumps(meta, indent=2))
+
+    L.seed_everything(seed, workers=True)
+    torch.set_float32_matmul_precision("high")
+    t = cfg.train
+    limit_cuda_memory(t.cuda_mem_fraction)
+    precision = resolve_precision(t.precision, t.accelerator)
+    ckpt_dir = run / "checkpoints"
+    best = ModelCheckpoint(
+        dirpath=ckpt_dir,
+        filename="best",
+        monitor="val/iou",
+        mode="max",
+        save_top_k=1,
+        auto_insert_metric_name=False,
+        enable_version_counter=False,
+    )
+    # Lightning 2.6 writes save_last only when a top-k file is saved, so a run whose val/iou
+    # stops improving would resume from an old state. This unmonitored callback overwrites
+    # last.ckpt after every validation.
+    latest = ModelCheckpoint(
+        dirpath=ckpt_dir, filename="last", save_top_k=1, enable_version_counter=False
+    )
+    progress = t.progress_bar if t.progress_bar is not None else sys.stderr.isatty()
+    trainer = L.Trainer(
+        accelerator=t.accelerator,
+        devices=t.devices,
+        precision=precision,
+        max_steps=t.max_steps,
+        max_epochs=-1,
+        accumulate_grad_batches=t.grad_accum,
+        logger=CSVLogger(run, name="logs"),
+        callbacks=[best, latest, LearningRateMonitor(logging_interval="step")],
+        log_every_n_steps=t.log_every_steps,
+        num_sanity_val_steps=0,
+        benchmark=torch.cuda.is_available(),
+        enable_progress_bar=progress,
+        enable_model_summary=False,
+        default_root_dir=run,
+    )
+    module = RoadSegModule(OmegaConf.to_container(cfg, resolve=True))
+    last = ckpt_dir / "last.ckpt"
+    start = time.perf_counter()
+    trainer.fit(module, datamodule=TileDataModule(cfg), ckpt_path=last if last.exists() else None)
+    done = {
+        "max_steps": t.max_steps,
+        "global_step": trainer.global_step,
+        "best_val_iou": float(best.best_model_score) if best.best_model_score is not None else None,
+        "precision": precision,
+        "wall_s_last_session": round(time.perf_counter() - start, 1),
+    }
+    done_path.write_text(json.dumps(done, indent=2))
+    return run

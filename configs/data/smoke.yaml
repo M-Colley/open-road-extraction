@@ -1,0 +1,5 @@
+# Synthetic tiles written by `orx smoke` (src/orx/data/synth_roads.py). `orx smoke` sets root.
+manifest: manifest.csv
+crop: 128
+gsd_m: 0.6
+num_workers: 0

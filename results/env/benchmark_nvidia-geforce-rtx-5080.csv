@@ -1,0 +1,3 @@
+model,device,precision,crop,params_m,batch,train_step_s,train_img_s,infer_img_s,peak_train_mem_gb,infer_km2_h
+dlinknet34,NVIDIA GeForce RTX 5080,bf16-mixed,512,31.1,8,0.0708,113.05,342.05,4.96,116207.6
+dinov3_vitl16_dpt,NVIDIA GeForce RTX 5080,bf16-mixed,512,342.7,2,0.1697,11.79,47.37,8.62,16093.4

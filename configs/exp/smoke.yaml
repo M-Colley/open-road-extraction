@@ -1,0 +1,15 @@
+# CPU smoke test on synthetic tiles. `orx smoke` sets data.root and runs a resume.
+data_config: smoke
+model_config: dlinknet34
+model:
+  weights: null # random init keeps the test offline
+optim:
+  lr: 1.0e-3 # random init needs a larger step to learn within 60 steps
+train:
+  batch_size: 4
+  max_steps: 60
+  val_every_steps: 10
+  accelerator: cpu
+  log_every_steps: 5
+eval:
+  batch_size: 4

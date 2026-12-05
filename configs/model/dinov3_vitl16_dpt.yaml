@@ -1,0 +1,11 @@
+# M1 candidate: DINOv3 ViT-L/16 pretrained on SAT-493M (Maxar, about 0.6 m GSD) with a DPT head on four
+# intermediate layers, built as smp.DPT around the timm encoder. Weights: timm/vit_large_patch16_dinov3.sat493m
+# on Hugging Face under the DINOv3 License, gated until the user accepts it. Any non-null `weights` loads them.
+arch: dpt
+encoder: tu-vit_large_patch16_dinov3.sat493m
+weights: pretrained
+norm: batch # keep the DPT decoder's BatchNorm
+kwargs:
+  dynamic_img_size: true
+mean: [0.430, 0.411, 0.296]
+std: [0.213, 0.156, 0.143]
