@@ -144,3 +144,29 @@ def test_collect_copies_and_concatenates(env):
     assert metrics.step.tolist() == [0, 1, 2, 3]
     assert metrics.session.tolist() == [0, 0, 1, 1]
     assert not report.results_run_dir("r1", 1).exists()
+
+
+def test_tables_and_fill_report(env):
+    build_tree()
+    m = load_matrix(matrix(env / "rep.yaml"))
+    s, t = report.summary(m), report.tests(m)
+    bodies = report.tables(m, s, t)
+    assert set(bodies) == {"rep: pooled IoU", "rep: secondary metrics", "rep: paired tests"}
+    iou = bodies["rep: pooled IoU"].splitlines()
+    assert iou[0].startswith("| Target | g1 paper | g1 ours | g1 runs | g2 paper")
+    assert "Same order as paper" in iou[0]
+    assert "| t1 | 0.425 | 0.650 ± 0.058 | 4 |" in iou[2]
+    assert iou[-1].startswith("| t3 |")  # a target without evaluations keeps an empty row
+    tests_rows = bodies["rep: paired tests"].splitlines()
+    assert len(tests_rows) == 4
+    assert tests_rows[2].endswith("| yes |") and tests_rows[3].endswith("| no |")
+    doc = env / "report.md"
+    doc.write_text(
+        "# R\n\n<!-- table: rep: paired tests -->\nold\n<!-- /table -->\n"
+        "<!-- table: other: x -->\nkeep\n<!-- /table -->\n",
+        encoding="utf-8",
+    )
+    report.fill_report(m, s, t, doc)
+    text = doc.read_text(encoding="utf-8")
+    assert "old" not in text and "keep" in text
+    assert bodies["rep: paired tests"] in text

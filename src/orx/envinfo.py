@@ -53,7 +53,12 @@ def cpu_name() -> str:
     return platform.processor() or "unknown"
 
 
+CODE_PATHS = ("src/", "configs/", "pyproject.toml", "uv.lock")
+
+
 def git_state() -> dict:
+    """Commit, whether the tree has changes, and the changed paths that can affect a run."""
+
     def git(*args: str) -> str:
         cmd = ["git", *args]
         return subprocess.run(
@@ -61,12 +66,14 @@ def git_state() -> dict:
         ).stdout
 
     try:
+        changed = [line[3:] for line in git("status", "--porcelain").splitlines() if line.strip()]
         return {
             "git_commit": git("rev-parse", "HEAD").strip(),
-            "git_dirty": bool(git("status", "--porcelain").strip()),
+            "git_dirty": bool(changed),
+            "git_dirty_code": [p for p in changed if p.startswith(CODE_PATHS)],
         }
     except (OSError, subprocess.CalledProcessError):
-        return {"git_commit": None, "git_dirty": None}
+        return {"git_commit": None, "git_dirty": None, "git_dirty_code": None}
 
 
 def package_versions() -> dict:

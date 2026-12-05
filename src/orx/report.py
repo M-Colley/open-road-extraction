@@ -176,8 +176,112 @@ def analyze(m: DictConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
     return s, t
 
 
+TITLES = {
+    "vegas": "Vegas",
+    "paris": "Paris",
+    "shanghai": "Shanghai",
+    "khartoum": "Khartoum",
+    "moscow": "Moscow",
+    "mumbai": "Mumbai",
+    "massachusetts": "Massachusetts",
+    "deepglobe": "DeepGlobe",
+    "osm": "OSM",
+}
+
+
+def _title(key: str) -> str:
+    return TITLES.get(key, key)
+
+
+def _mean_sd(mean: float, sd: float) -> str:
+    if pd.isna(mean):
+        return ""
+    return f"{mean:.3f}" if pd.isna(sd) else f"{mean:.3f} ± {sd:.3f}"
+
+
+def _num(v: float, digits: int = 3) -> str:
+    return "" if pd.isna(v) else f"{v:.{digits}f}"
+
+
+def _p(p: float) -> str:
+    if pd.isna(p):
+        return ""
+    return "< .001" if p < 0.001 else f"{p:.3f}".replace("0.", ".", 1)
+
+
+def tables(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame) -> dict[str, str]:
+    """Markdown bodies of the marked report tables, keyed by `<matrix>: <table>`."""
+    from orx.data.card import md
+
+    r, out = m.report, {}
+    refs = r.get("reference", {}).get("iou", {})
+    groups = list(r.groups)
+    if not s.empty:
+        rows = []
+        for target in r.targets:
+            row, ours, paper = {"Target": _title(target)}, {}, {}
+            for g in groups:
+                hit = s[(s.group == g) & (s.target == target)]
+                paper[g] = refs.get(g, {}).get(target)
+                ours[g] = np.nan if hit.empty else hit.iou_mean.iloc[0]
+                row[f"{_title(g)} paper"] = "" if paper[g] is None else f"{paper[g]:.3f}"
+                row[f"{_title(g)} ours"] = (
+                    "" if hit.empty else _mean_sd(ours[g], hit.iou_sd.iloc[0])
+                )
+                row[f"{_title(g)} runs"] = "" if hit.empty else str(int(hit.n_runs.iloc[0]))
+            if len(groups) == 2:
+                a, b = groups
+                known = None not in (paper[a], paper[b]) and not pd.isna(ours[a] - ours[b])
+                same = np.sign(ours[a] - ours[b]) == np.sign(paper[a] - paper[b]) if known else None
+                row["Same order as paper"] = "" if same is None else ("yes" if same else "no")
+            rows.append(row)
+        out[f"{m.name}: pooled IoU"] = md(pd.DataFrame(rows))
+        metrics = [k for k in r.metrics if k != "iou"]
+        sec = s.assign(
+            Group=s.group.map(_title),
+            Target=s.target.map(_title),
+            **{
+                k: [_mean_sd(a, b) for a, b in zip(s[f"{k}_mean"], s[f"{k}_sd"], strict=True)]
+                for k in metrics
+            },
+        )
+        out[f"{m.name}: secondary metrics"] = md(sec[["Group", "Target", *metrics]])
+    if not t.empty:
+        rows = [
+            {
+                "Comparison": f"{_title(x.a)} vs {_title(x.b)}",
+                "Target": _title(x.target),
+                "Pairs": int(x.n_pairs),
+                "Blocks": int(x.n_blocks),
+                "Mean difference [95% CI]": f"{_num(x.mean_diff)} "
+                f"[{_num(x.ci_low)}, {_num(x.ci_high)}]",
+                "Median difference": _num(x.median_diff),
+                "W": _num(x.w, 0),
+                "p (Holm)": _p(x.p_holm),
+                "r": _num(x.r_rb, 2),
+                "Supported": "yes" if x.supported else "no",
+            }
+            for x in t.itertuples()
+        ]
+        out[f"{m.name}: paired tests"] = md(pd.DataFrame(rows))
+    return out
+
+
+def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | None = None) -> None:
+    """Rewrite the marked tables of `docs/report.md` that belong to this matrix."""
+    from orx.data.card import fill
+    from orx.paths import repo_root
+
+    doc = doc or repo_root() / "docs" / "report.md"
+    if doc.is_file():
+        text = doc.read_text(encoding="utf-8")
+        doc.write_text(fill(text, tables(m, s, t)), encoding="utf-8", newline="\n")
+
+
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
-    return analyze(m)
+    s, t = analyze(m)
+    fill_report(m, s, t)
+    return s, t

@@ -94,7 +94,11 @@ def resample_pair(
 
 
 def write_tif(path: Path, arr: np.ndarray) -> None:
-    """Write (H, W) or (H, W, C) uint8 as a deflate GeoTIFF without CRS, via a temp file."""
+    """Write (H, W) or (H, W, C) uint8 as a tiled deflate GeoTIFF without CRS, via a temp file.
+
+    256 px tiles with horizontal differencing, as for the SpaceNet chips. The default strip
+    layout of 3 rows made reads several times slower.
+    """
     arr = arr[..., None] if arr.ndim == 2 else arr
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.stem + ".part.tif")
@@ -109,6 +113,10 @@ def write_tif(path: Path, arr: np.ndarray) -> None:
             count=arr.shape[2],
             dtype="uint8",
             compress="deflate",
+            predictor=2,
+            tiled=True,
+            blockxsize=256,
+            blockysize=256,
         ) as dst:
             dst.write(np.moveaxis(arr, -1, 0))
     tmp.replace(path)

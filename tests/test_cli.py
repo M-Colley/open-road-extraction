@@ -114,3 +114,21 @@ def test_main_report_copy_flag(monkeypatch, capsys):
     assert main(["report", "--matrix", "m"]) == 0
     assert main(["report", "--matrix", "m", "--no-collect"]) == 0
     assert flags == [True, False]
+
+
+def test_git_state_lists_changed_code(monkeypatch):
+    import subprocess
+
+    from orx import envinfo
+
+    status = " M src/orx/train.py\n?? docs/new.md\n M configs/defaults.yaml\n"
+
+    def fake_run(cmd, **kw):
+        out = status if "status" in cmd else "abc123\n"
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(envinfo.subprocess, "run", fake_run)
+    state = envinfo.git_state()
+    assert state["git_commit"] == "abc123"
+    assert state["git_dirty"] is True
+    assert state["git_dirty_code"] == ["src/orx/train.py", "configs/defaults.yaml"]
