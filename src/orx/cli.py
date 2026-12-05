@@ -64,6 +64,21 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+DATA_SOURCES = ("spacenet",)
+
+
+def cmd_data(args: argparse.Namespace) -> int:
+    import importlib
+
+    module = importlib.import_module(f"orx.data.{args.source}")
+    kwargs = {"workers": args.workers, "verify": args.verify, "force": args.force}
+    if args.aoi:
+        kwargs["aois"] = args.aoi
+    table = module.download(**kwargs)
+    print(f"{len(table)} files, {table['size'].sum() / 1e9:.2f} GB")
+    return 0
+
+
 def cmd_smoke(args: argparse.Namespace) -> int:
     from orx.smoke import run_smoke
 
@@ -84,6 +99,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--steps", type=int, default=20)
     p.add_argument("--device", default=None, help="cuda, mps, or cpu (default: best available)")
     p.set_defaults(func=cmd_env)
+
+    p = sub.add_parser("data", help="download a dataset and record SHA-256 hashes")
+    p.add_argument("source", choices=DATA_SOURCES)
+    p.add_argument("--aoi", nargs="+", help="subset of areas, e.g. vegas paris (default: all)")
+    p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--verify", action="store_true", help="rehash files that look present")
+    p.add_argument("--force", action="store_true", help="download every file again")
+    p.set_defaults(func=cmd_data)
 
     p = sub.add_parser("train", help="train one experiment and seed")
     _exp_args(p)

@@ -26,7 +26,7 @@ Machine: Windows 11 Pro, Intel Core i7-14700K (28 logical CPUs), 63.7 GB RAM, NV
 | Smoke test | `uv run orx smoke` | Pass on the CPU in 25.5 to 40.5 s across four runs. Test IoU 0.728 on synthetic tiles. |
 | Prose check | `mechcheck check` on README and docs prose in a LaTeX wrapper | Info-level findings only. Two fixed: unexpanded CVPRW and GSD. |
 | Unit tests | `uv run pytest` | 52 tests pass in 17.5 s. The suite found one bug (smp models without `kwargs` failed to build), which is fixed. |
-| CI | `.github/workflows/ci.yml` | Not run. CI needs a GitHub remote, and creating it is a stop-and-ask item. |
+| CI | `.github/workflows/ci.yml` on push to `main` | Pass on Ubuntu, Windows, and macOS in run 47527409452 (commit 0c3f348). Run 47527305011 failed on all three systems because the action tag `astral-sh/setup-uv@v10` does not exist. |
 
 ### Benchmark
 
@@ -45,6 +45,7 @@ B0 training throughput varied across three runs (122.9, 116.3, and 113.1 images/
 2. Stale `last.ckpt`. Lightning 2.6 writes `save_last` only when a top-k checkpoint is saved. A run whose validation IoU stopped improving resumed from step 10 instead of step 30. A second, unmonitored checkpoint callback now overwrites `last.ckpt` after every validation. The smoke test checks the resume.
 3. `.gitignore` pattern `data/` also excluded `src/orx/data/` from git and from ruff. The patterns are now anchored to the repository root.
 4. Torch was selected with extras, so a plain `uv run` would replace the CUDA build with the PyPI CPU build. The torch builds are now dependency groups, and `cu132` is the default group.
+5. `astral-sh/setup-uv` publishes no floating major tag. The workflow pins `v10.4.2`.
 
 ### Deviations from the plan
 
@@ -60,4 +61,5 @@ After a resume, Lightning replays the end of the restored epoch before any valid
 
 1. Disk space. C: has about 18 GB free after the environment install. The Phase 1 SpaceNet download is 37.5 GB: PS-RGB and road labels for 5,149 chips (SN3: Vegas 989, Paris 310, Shanghai 1,198, Khartoum 283; SN5: Moscow 1,353, Mumbai 1,016), listed from the public bucket on 2026-12-05. No single file exceeds 50 GB. Data and runs need `ORX_DATA_DIR` and `ORX_RUNS_DIR` on D:.
 2. ViT-L with a DPT head fits batch 2 at 512 x 512 px under the memory cap. Equal batch sizes across configurations need gradient accumulation (batch 8 as 2 x 4).
-3. CI on Ubuntu, Windows, and macOS is not verified until a GitHub remote exists.
+
+Phase 0 passed its acceptance criteria on 2026-12-05.
