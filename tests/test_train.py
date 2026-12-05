@@ -1,5 +1,7 @@
+import hashlib
 import json
 import math
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -68,3 +70,49 @@ def test_evaluate_writes_csv(env):
     assert len(df) == 2
     assert {"tp", "fp", "fn", "tn", "ref_len", "skel_gt"} <= set(df.columns)
     assert (run / "eval_test_best.json").is_file()
+
+
+def test_evaluate_target(env):
+    cfg, run = env
+    cfg = OmegaConf.merge(cfg, {})
+    root = Path(cfg.data.root).as_posix()
+    cfg.eval.targets = {
+        "synth": {"data": "smoke", "split": "test", "overrides": [f"data.root={root}"]}
+    }
+    s = evaluate(cfg, 0, device="cpu", target="synth")
+    assert s["target"] == "synth"
+    assert s["split"] == "test"
+    assert s["n_tiles"] == 2
+    out = json.loads((run / "eval_synth_best.json").read_text())
+    assert out["target"] == "synth"
+    assert out["split"] == "test"
+    df = pd.read_csv(run / "eval_synth_best_tiles.csv")
+    assert len(df) == 2
+    before = (run / "eval_synth_best.json").stat().st_mtime_ns
+    evaluate(cfg, 0, device="cpu", target="synth")  # cached
+    assert (run / "eval_synth_best.json").stat().st_mtime_ns == before
+
+
+def test_fit_writes_manifest_and_hash(env):
+    _, run = env
+    text = (run / "manifest.csv").read_bytes()
+    manifest = pd.read_csv(run / "manifest.csv")
+    assert list(manifest.columns) == ["id", "image", "mask", "split"]
+    assert len(manifest) == 8
+    meta = json.loads((run / "run.json").read_text())
+    assert meta["manifest_hash"] == hashlib.sha256(text).hexdigest()[:16]
+
+
+def test_resumed_run_with_changed_manifest_raises(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORX_RUNS_DIR", str(tmp_path / "runs"))
+    root = tmp_path / "data"
+    make_dataset(root, counts={"train": 4, "val": 2, "test": 2}, size=64)
+    cfg = load_config("smoke", OVERRIDES)
+    cfg.data.root = str(root)
+    fit(cfg, 0)
+    make_dataset(root, counts={"train": 3, "val": 2, "test": 2}, size=64)  # drops a train row
+    longer = load_config("smoke", [*OVERRIDES, "train.max_steps=8"])
+    longer.data.root = str(root)
+    with pytest.raises(RuntimeError, match="different manifest"):
+        fit(longer, 0)
+    assert json.loads((run_dir(cfg, 0) / "done.json").read_text())["max_steps"] == 4

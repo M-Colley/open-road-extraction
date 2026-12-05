@@ -1,0 +1,73 @@
+import pytest
+from omegaconf import OmegaConf
+
+from orx import ablate
+
+
+def write_matrix(path, **extra):
+    m = {"experiments": ["a", "b"], "seeds": [0, 1], **extra}
+    path.write_text(OmegaConf.to_yaml(OmegaConf.create(m)))
+    return path
+
+
+def test_load_matrix_by_path_default_name(tmp_path):
+    m = ablate.load_matrix(write_matrix(tmp_path / "mymatrix.yaml"))
+    assert m.name == "mymatrix"
+    named = ablate.load_matrix(write_matrix(tmp_path / "x.yaml", name="given"))
+    assert named.name == "given"
+
+
+def test_load_matrix_missing(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        ablate.load_matrix(tmp_path / "nope.yaml")
+
+
+def test_runs_are_seed_major(tmp_path):
+    m = ablate.load_matrix(write_matrix(tmp_path / "m.yaml"))
+    assert ablate.runs(m) == [("a", 0), ("b", 0), ("a", 1), ("b", 1)]
+
+
+@pytest.fixture
+def fakes(tmp_path, monkeypatch):
+    import orx.evaluate
+    import orx.train
+
+    calls = {"fit": [], "eval": []}
+    monkeypatch.setattr(
+        ablate,
+        "load_config",
+        lambda exp: OmegaConf.create({"name": exp, "eval": {"targets": {"t1": {}, "t2": {}}}}),
+    )
+
+    def fit(cfg, seed, force=False):
+        calls["fit"].append((cfg.name, seed))
+        if (cfg.name, seed) == ("a", 0):
+            raise RuntimeError("boom")
+
+    def evaluate(cfg, seed, target=None, device=None, **kw):
+        calls["eval"].append((cfg.name, seed, target, device))
+        if (cfg.name, seed, target) == ("b", 1, "t2"):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(orx.train, "fit", fit)
+    monkeypatch.setattr(orx.evaluate, "evaluate", evaluate)
+    return write_matrix(tmp_path / "m.yaml"), calls
+
+
+def test_run_records_failures_and_continues(fakes):
+    path, calls = fakes
+    failed = ablate.run(path, device="cpu")
+    assert failed == ["train a seed 0", "eval b seed 1 t2"]
+    assert calls["fit"] == [("a", 0), ("b", 0), ("a", 1), ("b", 1)]
+    assert len(calls["eval"]) == 8
+    assert calls["eval"][0] == ("a", 0, "t1", "cpu")
+
+
+def test_run_stage_selection(fakes):
+    path, calls = fakes
+    assert ablate.run(path, stages=("train",)) == ["train a seed 0"]
+    assert calls["eval"] == []
+    calls["fit"].clear()
+    failed = ablate.run(path, stages=("eval",))
+    assert calls["fit"] == []
+    assert failed == ["eval b seed 1 t2"]

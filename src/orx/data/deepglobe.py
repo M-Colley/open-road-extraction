@@ -2,7 +2,8 @@
 
 Source: the Kaggle mirror balraj98/deepglobe-road-extraction-dataset, downloaded with kagglehub.
 This needs Kaggle credentials. The data is limited to research and non-commercial use and is never
-redistributed. `prepare` resamples the tiles to 0.6 m GSD.
+redistributed. `prepare` resamples the tiles to 0.6 m GSD and splits them into train, val, and
+test by a seeded hash of the tile id.
 """
 
 from __future__ import annotations
@@ -25,6 +26,10 @@ NATIVE_GSD = 0.5
 TARGET_GSD = 0.6
 N_TRAIN = 6226
 COLUMNS = ["id", "image", "mask", "split"]
+# The validation and test masks of the challenge were never released, so the labeled train tiles
+# are split into train, val (checkpoint selection), and test (in-domain reference).
+SPLIT_SEED = 0
+SPLIT_FRACTIONS = (0.8, 0.1, 0.1)
 
 
 def raw_dir() -> Path:
@@ -87,6 +92,17 @@ def _write_hashes(workers: int, verify: bool, force: bool) -> pd.DataFrame:
     return pd.read_csv(manifest, dtype={"etag": str}, keep_default_na=False)[MANIFEST_COLUMNS]
 
 
+def assign_splits(ids: pd.Series) -> pd.Series:
+    """train, val, or test per tile in SPLIT_FRACTIONS, ordered by a seeded hash of the id.
+
+    The tiles carry no location, so each tile is its own block in `block_splits`.
+    """
+    from orx.data.splits import block_splits
+
+    index = pd.DataFrame({"aoi": "deepglobe", "tile_x": ids.astype(str), "tile_y": 0})
+    return block_splits(index, SPLIT_SEED, SPLIT_FRACTIONS)
+
+
 def prepare(force: bool = False) -> pd.DataFrame:
     """Resample train tiles to 0.6 m GSD and write images, masks, and manifest.csv."""
     root = out_dir()
@@ -98,10 +114,9 @@ def prepare(force: bool = False) -> pd.DataFrame:
             img_r, mask_r = resample_pair(img, raw, NATIVE_GSD, TARGET_GSD)
             write_tif(img_out, img_r)
             write_tif(mask_out, mask_r)
-        rows.append(
-            {"id": id_, "image": f"images/{id_}.tif", "mask": f"masks/{id_}.tif", "split": "train"}
-        )
-    table = pd.DataFrame(rows, columns=COLUMNS)
+        rows.append({"id": id_, "image": f"images/{id_}.tif", "mask": f"masks/{id_}.tif"})
+    table = pd.DataFrame(rows, columns=COLUMNS[:3])
+    table["split"] = assign_splits(table["id"]).to_numpy()
     root.mkdir(parents=True, exist_ok=True)
     table.to_csv(root / "manifest.csv", index=False, lineterminator="\n")
     return table

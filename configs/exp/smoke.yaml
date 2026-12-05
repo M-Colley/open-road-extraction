@@ -13,3 +13,4 @@ train:
   log_every_steps: 5
 eval:
   batch_size: 4
+  num_workers: 0

@@ -59,9 +59,37 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from orx.evaluate import evaluate
 
     cfg = load_config(args.exp, args.overrides)
-    summary = evaluate(cfg, args.seed, args.split, args.ckpt, args.force, args.device)
-    print(json.dumps(summary, indent=2))
+    targets = list(cfg.eval.targets) if args.target == ["all"] else args.target or [None]
+    for target in targets:
+        summary = evaluate(cfg, args.seed, args.split, args.ckpt, args.force, args.device, target)
+        print(json.dumps(summary, indent=2))
     return 0
+
+
+def cmd_ablate(args: argparse.Namespace) -> int:
+    from orx.ablate import run
+
+    stages = ("train", "eval") if args.stage == "all" else (args.stage,)
+    failed = run(args.matrix, stages=stages, device=args.device)
+    for f in failed:
+        print(f"failed: {f}")
+    return 1 if failed else 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    from orx.report import run
+
+    summary, tests = run(args.matrix, copy=not args.no_collect)
+    with pd_options():
+        print(summary.to_string(index=False))
+        print(tests.to_string(index=False))
+    return 0
+
+
+def pd_options():
+    import pandas as pd
+
+    return pd.option_context("display.width", 250, "display.max_columns", 50)
 
 
 DATA_SOURCES = ("spacenet", "osm", "massachusetts", "deepglobe")
@@ -151,12 +179,26 @@ def build_parser() -> argparse.ArgumentParser:
     _exp_args(p)
     p.set_defaults(func=cmd_train)
 
-    p = sub.add_parser("eval", help="evaluate a trained run on one split")
+    p = sub.add_parser("eval", help="evaluate a trained run on a split or eval targets")
     _exp_args(p)
     p.add_argument("--split", default="val", choices=["val", "test"])
     p.add_argument("--ckpt", default="best", choices=["best", "last"])
     p.add_argument("--device", default=None)
+    p.add_argument(
+        "--target", nargs="+", help="names in eval.targets, or all; each sets its own split"
+    )
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
+    p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
+    p.add_argument("--stage", default="all", choices=["train", "eval", "all"])
+    p.add_argument("--device", default=None, help="evaluation device")
+    p.set_defaults(func=cmd_ablate)
+
+    p = sub.add_parser("report", help="collect run outputs into results/ and test a matrix")
+    p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
+    p.add_argument("--no-collect", action="store_true", help="analyze results/ without copying")
+    p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("smoke", help="train and evaluate on synthetic tiles")
     p.add_argument("--steps", type=int, default=60, help="a multiple of 20")

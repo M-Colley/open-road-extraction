@@ -6,6 +6,7 @@ Raising `train.max_steps` extends a finished run. Any other config change needs 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import shutil
@@ -21,7 +22,8 @@ from omegaconf import DictConfig, OmegaConf
 from torchmetrics.classification import BinaryJaccardIndex
 
 from orx.config import config_hash
-from orx.data.dataset import TileDataModule
+from orx.data.datamodule import TileDataModule
+from orx.data.dataset import load_manifest
 from orx.envinfo import limit_cuda_memory, provenance
 from orx.losses import RoadLoss
 from orx.models.factory import build_model
@@ -105,15 +107,28 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         shutil.rmtree(run)
     h = config_hash(cfg)
     meta_path, done_path = run / "run.json", run / "done.json"
-    if meta_path.exists() and json.loads(meta_path.read_text())["config_hash"] != h:
+    old = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    if old and old["config_hash"] != h:
         raise RuntimeError(f"{run} holds a run with a different config. Use --force to retrain.")
     if done_path.exists() and json.loads(done_path.read_text())["max_steps"] >= cfg.train.max_steps:
         log.info("skip: %s is complete", run)
         return run
+    # The manifest is part of the run's identity: chips.csv or a manifest file can change.
+    manifest = load_manifest(cfg).to_csv(index=False, lineterminator="\n")
+    m_hash = hashlib.sha256(manifest.encode()).hexdigest()[:16]
+    if old.get("manifest_hash", m_hash) != m_hash:
+        raise RuntimeError(f"{run} used a different manifest. Use --force to retrain.")
 
     run.mkdir(parents=True, exist_ok=True)
     OmegaConf.save(cfg, run / "config.yaml")
-    meta = {"name": cfg.name, "seed": seed, "config_hash": h, **provenance()}
+    (run / "manifest.csv").write_text(manifest, encoding="utf-8", newline="\n")
+    meta = {
+        "name": cfg.name,
+        "seed": seed,
+        "config_hash": h,
+        "manifest_hash": m_hash,
+        **provenance(),
+    }
     meta_path.write_text(json.dumps(meta, indent=2))
 
     L.seed_everything(seed, workers=True)

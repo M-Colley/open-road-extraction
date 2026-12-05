@@ -1,6 +1,12 @@
 import pytest
 
-from orx.config import config_hash, data_root, load_config, load_model_config
+from orx.config import (
+    config_hash,
+    data_root,
+    load_config,
+    load_exp,
+    load_model_config,
+)
 
 
 def test_merge_order():
@@ -49,3 +55,63 @@ def test_data_root_relative_and_absolute(tmp_path, monkeypatch):
     assert data_root(cfg) == (tmp_path / "abs").resolve()
     cfg = load_config("smoke", ["data.root=rel"])
     assert data_root(cfg) == (tmp_path / "rel").resolve()
+
+
+def test_extends_overrides_and_keeps(tmp_path):
+    (tmp_path / "base.yaml").write_text("a: 1\nb: {x: 1, y: 2}\nc: [1, 2]\n")
+    (tmp_path / "child.yaml").write_text("extends: base\nb: {y: 3}\nd: 4\n")
+    cfg = load_exp(tmp_path / "child.yaml")
+    assert "extends" not in cfg
+    assert cfg.a == 1
+    assert cfg.b.x == 1
+    assert cfg.b.y == 3
+    assert cfg.d == 4
+    assert list(cfg.c) == [1, 2]
+
+
+def test_extends_chain(tmp_path):
+    (tmp_path / "a.yaml").write_text("k: 1\nm: 1\n")
+    (tmp_path / "b.yaml").write_text("extends: a\nk: 2\n")
+    (tmp_path / "c.yaml").write_text("extends: b\nn: 3\n")
+    cfg = load_exp(tmp_path / "c.yaml")
+    assert (cfg.k, cfg.m, cfg.n) == (2, 1, 3)
+
+
+def test_extends_circular(tmp_path):
+    (tmp_path / "a.yaml").write_text("extends: b\n")
+    (tmp_path / "b.yaml").write_text("extends: a\n")
+    with pytest.raises(ValueError, match="circular"):
+        load_exp(tmp_path / "a.yaml")
+
+
+def test_e_a1_osm_vegas():
+    cfg = load_config("e_a1_osm_vegas")
+    assert cfg.data.split.scheme == "loco_vegas"
+    assert cfg.data.root == "track_a"
+    assert cfg.model.arch == "dlinknet"
+    assert set(cfg.eval.targets) == {"vegas", "massachusetts", "deepglobe"}
+    assert cfg.name == "e_a1_osm_vegas"
+
+
+def test_e_a1_deepglobe():
+    cfg = load_config("e_a1_deepglobe")
+    assert cfg.data.root == "deepglobe"
+    expected = {"vegas", "paris", "shanghai", "khartoum", "massachusetts", "deepglobe"}
+    assert set(cfg.eval.targets) == expected
+    assert cfg.eval.targets.paris.data == "spacenet"
+
+
+def test_e_a1_base_keys_reach_children():
+    for name in ("e_a1_osm_vegas", "e_a1_deepglobe"):
+        cfg = load_config(name)
+        assert cfg.eval.targets.massachusetts.data == "massachusetts"
+        assert cfg.eval.targets.massachusetts.batch_size == 1
+        assert cfg.eval.targets.deepglobe.split == "test"
+
+
+def test_config_hash_ignores_eval_targets_and_progress_bar():
+    a = load_config("smoke")
+    b = load_config("smoke")
+    b.eval.targets = {"x": {"data": "smoke", "split": "test"}}
+    b.train.progress_bar = not bool(a.train.progress_bar)
+    assert config_hash(a) == config_hash(b)

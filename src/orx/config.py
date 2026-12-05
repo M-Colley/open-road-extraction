@@ -2,7 +2,8 @@
 
 Merge order: `configs/defaults.yaml`, then `configs/data/<data_config>.yaml` into `data`, then
 `configs/model/<model_config>.yaml` into `model`, then the experiment file, then CLI overrides
-in OmegaConf dotlist form (for example `train.max_steps=100`).
+in OmegaConf dotlist form (for example `train.max_steps=100`). An experiment file with
+`extends: <exp>` is merged over that experiment file, which may extend another one.
 """
 
 from __future__ import annotations
@@ -26,9 +27,22 @@ def resolve_exp_path(exp: str | Path) -> Path:
     raise FileNotFoundError(f"experiment config not found: {exp}")
 
 
+def load_exp(exp_path: Path, seen: tuple[Path, ...] = ()) -> DictConfig:
+    """The experiment file merged over the files it extends."""
+    if exp_path in seen:
+        raise ValueError(f"circular extends: {exp_path}")
+    exp_cfg = OmegaConf.load(exp_path)
+    parent = exp_cfg.pop("extends", None)
+    if parent is None:
+        return exp_cfg
+    sibling = exp_path.parent / f"{parent}.yaml"
+    parent_path = sibling if sibling.is_file() else resolve_exp_path(parent)
+    return OmegaConf.merge(load_exp(parent_path, (*seen, exp_path)), exp_cfg)
+
+
 def load_config(exp: str | Path, overrides: list[str] | None = None) -> DictConfig:
     exp_path = resolve_exp_path(exp)
-    exp_cfg = OmegaConf.load(exp_path)
+    exp_cfg = load_exp(exp_path)
     cfg = OmegaConf.load(configs_dir() / "defaults.yaml")
     for section, key in (("data", "data_config"), ("model", "model_config")):
         name = exp_cfg.get(key)
@@ -70,8 +84,13 @@ def data_root(cfg: DictConfig) -> Path:
     return root if root.is_absolute() else data_dir() / root
 
 
-def config_hash(cfg: DictConfig, exclude: tuple[str, ...] = ("train.max_steps",)) -> str:
-    """Hash of the resolved config without keys that may change when a run is extended."""
+# Keys that leave a trained model unchanged: the step count (a run may be extended), the progress
+# bar, and the evaluation targets and their loader.
+HASH_EXCLUDE = ("train.max_steps", "train.progress_bar", "eval.targets", "eval.num_workers")
+
+
+def config_hash(cfg: DictConfig, exclude: tuple[str, ...] = HASH_EXCLUDE) -> str:
+    """Hash of the resolved config without keys that leave a trained model unchanged."""
     container = OmegaConf.to_container(cfg, resolve=True)
     for dotted in exclude:
         node = container

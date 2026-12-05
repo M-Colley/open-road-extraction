@@ -1,0 +1,8 @@
+# E-A1: B0 trained on current OSM labels of the five other SpaceNet AOIs, tested on Vegas.
+extends: _e_a1
+data_config: spacenet
+data:
+  split: {scheme: loco_vegas}
+eval:
+  targets:
+    vegas: {data: spacenet, split: test, overrides: [data.split.scheme=loco_vegas]}

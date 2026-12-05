@@ -1,0 +1,4 @@
+# Massachusetts roads (Mnih, 2013), the 49 test tiles at 0.6 m. Labels are OSM-derived.
+root: massachusetts
+manifest: manifest.csv
+gsd_m: 0.6

@@ -2,6 +2,7 @@ import sys
 import types
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from orx.data import deepglobe, massachusetts
@@ -117,3 +118,21 @@ def test_deepglobe_hashes_skip_markers_and_partials(tmp_path, monkeypatch):
         (root / rel).write_bytes(b"x")
     table = deepglobe._write_hashes(2, verify=False, force=False)
     assert table["path"].tolist() == ["train/1_sat.jpg"]
+
+
+def test_assign_splits_fractions_and_values():
+    ids = pd.Series([f"{i:05d}" for i in range(2000)])
+    out = deepglobe.assign_splits(ids)
+    assert len(out) == len(ids)
+    assert set(out) <= {"train", "val", "test"}
+    for name, frac in zip(("train", "val", "test"), deepglobe.SPLIT_FRACTIONS, strict=True):
+        assert (out == name).mean() == pytest.approx(frac, abs=0.02)
+
+
+def test_assign_splits_deterministic_and_order_independent():
+    ids = pd.Series([f"{i:05d}" for i in range(500)])
+    a = deepglobe.assign_splits(ids)
+    assert a.equals(deepglobe.assign_splits(ids))
+    shuffled = ids.sample(frac=1.0, random_state=3).reset_index(drop=True)
+    b = deepglobe.assign_splits(shuffled)
+    assert dict(zip(ids, a, strict=True)) == dict(zip(shuffled, b, strict=True))

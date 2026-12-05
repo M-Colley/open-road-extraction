@@ -1,0 +1,81 @@
+import numpy as np
+import pytest
+from scipy import stats as sps
+from statsmodels.stats.multitest import multipletests
+
+from orx.stats import block_ci, block_means, holm, paired_test, rank_biserial
+
+
+def test_rank_biserial_extremes():
+    assert rank_biserial(np.array([1.0, 2.0, 3.0])) == 1.0
+    assert rank_biserial(np.array([-1.0, -2.0, -3.0])) == -1.0
+
+
+def test_rank_biserial_symmetric_is_zero():
+    assert rank_biserial(np.array([1.0, -1.0, 2.0, -2.0])) == pytest.approx(0.0)
+
+
+def test_rank_biserial_ignores_zero_and_nan():
+    assert rank_biserial(np.array([0.0, np.nan, 1.0, 2.0])) == 1.0
+    assert np.isnan(rank_biserial(np.array([0.0, 0.0, np.nan])))
+
+
+def test_rank_biserial_hand_value():
+    # ranks of |d| are 1, 2, 3; positive ranks sum to 4, negative to 2; (4 - 2) / 6
+    assert rank_biserial(np.array([1.0, -2.0, 3.0])) == pytest.approx(1 / 3)
+
+
+def test_paired_test_drops_non_finite_pairs():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(0.5, 1, 20), rng.normal(0, 1, 20)
+    a[3], b[5] = np.nan, np.inf
+    out = paired_test(a, b)
+    d = np.delete(a - b, [3, 5])
+    assert out["n_pairs"] == 18
+    assert out["p"] == pytest.approx(sps.wilcoxon(d).pvalue)
+    assert out["w"] == pytest.approx(sps.wilcoxon(d).statistic)
+    assert out["mean_diff"] == pytest.approx(d.mean())
+    assert out["median_diff"] == pytest.approx(np.median(d))
+    assert out["r_rb"] == pytest.approx(rank_biserial(d))
+
+
+def test_paired_test_identical_and_empty():
+    x = np.array([1.0, 2.0, 3.0])
+    out = paired_test(x, x)
+    assert out["n_pairs"] == 3
+    assert np.isnan(out["p"]) and np.isnan(out["w"])
+    empty = paired_test(np.array([np.nan]), np.array([1.0]))
+    assert empty["n_pairs"] == 0
+    assert np.isnan(empty["mean_diff"])
+
+
+def test_block_means():
+    values = np.array([1.0, 2.0, 3.0, np.nan, np.nan])
+    blocks = np.array(["a", "a", "b", "b", "c"])
+    assert block_means(values, blocks).tolist() == [1.5, 3.0]
+
+
+def test_block_ci_needs_two_blocks():
+    lo, hi = block_ci(np.array([1.0, 2.0]), np.array(["a", "a"]))
+    assert np.isnan(lo) and np.isnan(hi)
+    lo, hi = block_ci(np.array([1.0, 1.0]), np.array(["a", "b"]))
+    assert np.isnan(lo) and np.isnan(hi)
+
+
+def test_block_ci_contains_mean():
+    rng = np.random.default_rng(1)
+    blocks = np.repeat(np.arange(12), 5)
+    values = rng.normal(0.3, 0.2, blocks.size) + 0.1 * blocks
+    lo, hi = block_ci(values, blocks, n_resamples=2000)
+    mean = block_means(values, blocks).mean()
+    assert lo <= mean <= hi
+    assert block_ci(values, blocks, n_resamples=2000) == (lo, hi)
+
+
+def test_holm_matches_statsmodels_and_keeps_nan():
+    p = np.array([0.01, 0.04, np.nan, 0.03, 0.2])
+    out = holm(p)
+    ok = ~np.isnan(p)
+    np.testing.assert_allclose(out[ok], multipletests(p[ok], method="holm")[1])
+    assert np.isnan(out[2])
+    assert np.isnan(holm(np.array([np.nan, np.nan]))).all()

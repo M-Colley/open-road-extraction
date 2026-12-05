@@ -139,3 +139,35 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 7. `orx split` recomputes all outputs on every run and ignores `--force`. A full run takes about 4 min.
 
 Phase 1 acceptance status on 2026-12-05: SpaceNet 3, SpaceNet 5, both OSM snapshots, DeepGlobe, and Massachusetts are downloaded with SHA-256 manifests. Labels, the tile filter, the splits, the QA mosaic, and the data card are complete. DeepGlobe is used by the user's decision despite its expired license agreements (decisions 17 and 18). Phase 1 passed its acceptance criteria on 2026-12-05.
+
+## Phase 2: reproduction (2026-12-05)
+
+The design and the analysis plan of E-A1 are in `docs/preregistration.md`, committed before the first E-A1 run. The matrix file is `configs/matrix/e_a1.yaml`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| DeepGlobe split | `orx data deepglobe` | The rerun reused the download and the resampled tiles. It rewrote `manifest.csv` with 4,981 train, 622 val, and 623 test tiles. |
+| E-A1 manifests | `load_manifest` for the four LOCO configurations | The training sets hold 2,799 (Vegas held out), 3,488 (Paris), 2,907 (Shanghai), and 3,423 (Khartoum) chips. The validation sets hold 384, 458, 391, and 458 chips. The test sets hold Vegas 939, Paris 235, Shanghai 997, and Khartoum 248 chips. Every image and label file exists. |
+| Pilot 1 | `orx train --exp e_a1_osm_vegas --seed 0 name=pilot_e_a1_osm_vegas train.max_steps=2000 train.progress_bar=false` | Training reached step 999 at about 0.105 s per step. The run failed when the first validation started its workers: `OSError: [WinError 1455] The paging file is too small for this operation to complete. Error loading "C:\Users\localadmin\Desktop\open-road-extraction\.venv\Lib\site-packages\torch\lib\cudnn_engines_precompiled64_9.dll" or one of its dependencies.` See problem 1. |
+| Pilot 2 | the same command with `--force`, 6 training workers, and 2 validation workers | Done in 269.6 s with validations at steps 999 and 1999. Validation IoU 0.199 and 0.203. Training ran at about 0.094 s per step. During the first validation the free commit was 12.7 GB, while a test run used the CPU at the same time. |
+| Pilot evaluation | `orx eval --exp e_a1_osm_vegas --seed 0 --split val name=pilot_e_a1_osm_vegas train.max_steps=2000` | 384 val chips in 35.6 s. The pooled IoU of 0.2026 equals the best validation IoU during training. The pilots never touched a test split. |
+| Evaluation memory | forward pass on random input (scratch script) | Peak GPU memory 3.18 GiB for one 2,528 px tile (Massachusetts size) and 1.75 GiB for four 864 px tiles (DeepGlobe size). |
+| Unit tests | `uv run pytest` | All 200 tests pass in 23.6 s. A Sonnet subagent wrote the 48 new tests for the manifests, evaluation targets, statistics, report, matrix runner, and CLI. |
+
+### Decisions and deviations
+
+1. E-A1 follows `docs/preregistration.md`. The DeepGlobe challenge never released its validation and test masks, so the 6,226 labeled tiles are split into train, val, and test at 0.8, 0.1, and 0.1 by a seeded hash of the tile id. Service ways stay in the OSM training labels, as in the road filter of the plan (open issue 6 of Phase 1).
+2. Track A manifests are built at run time from `results/data/chips.csv` and the data config (`data.manifest: null`). The build recomputes the tile filter and the valid-imagery flag from the config, which closes open issue 3 of Phase 1. Each run stores its manifest in the run directory and the manifest hash in `run.json`. A resumed run with another manifest stops with an error.
+3. `eval.targets` names evaluation sets by data config, split, and `data.*` overrides. `orx eval --target <name>` writes `eval_<name>_<ckpt>.json` and the per-tile counts. Evaluation pads the tiles of a batch to a common size (`pad_collate`), because chip sizes differ by AOI.
+4. `orx ablate --matrix <name>` trains every experiment and seed of a matrix file, seed by seed, and then evaluates every target. A failed run is logged, and the batch continues. `orx report --matrix <name>` copies the run outputs into `results/runs` and writes `runs.csv`, `summary.csv`, and `tests.csv` to `results/<matrix>/`. The statistics are in `orx.stats`.
+5. The config hash leaves out `train.max_steps`, `train.progress_bar`, `eval.targets`, and `eval.num_workers`. A finished run then stays valid when an evaluation target is added.
+6. An experiment file can extend another with `extends: <name>`. The E-A1 files extend `configs/exp/_e_a1.yaml`.
+
+### Problems found and fixed
+
+1. Pilot 1 ran out of commit memory. The commit limit is 179 GB (64 GB RAM and a 115 GB page file). The lighting app SignalRgb held 92 GB of committed memory (running since 2026-11-18, growing by about 0.6 GB per hour), and Windows Terminal held 13 GB. Each DataLoader worker commits about 1.8 GB, because importing torch loads the CUDA libraries. The 8 training workers and the 8 validation workers exceeded the free commit at the first validation. Training now uses 6 workers, and validation and `orx eval` use 2 (`eval.num_workers`).
+2. Windows starts DataLoader workers one after another, each in about 10 s, because each worker imports torch. `orx.data.dataset` also imported Lightning, for 11.0 s per import. `TileDataModule` moved to `orx.data.datamodule`, and the import of `orx.data.dataset` now takes 8.7 s. Both times were measured while the pilot trained.
+
+### Open issues
+
+1. SignalRgb keeps growing in committed memory. A restart of SignalRgb by the user would free about 92 GB of commit. The E-A1 runs fit in the remaining commit with 8 workers in total.

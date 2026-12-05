@@ -8,7 +8,7 @@ data:
   crop: 512
   gsd_m: 0.6
   ignore_index: 255
-  num_workers: 8
+  num_workers: 6 # training loader
 augment: # D-LinkNet style: flips, transpose, small affine, colour jitter
   hflip: true
   vflip: true
@@ -43,6 +43,10 @@ train:
   progress_bar: null # null shows a bar only on a terminal
 eval:
   batch_size: 4
+  num_workers: 2 # validation and orx eval; Windows starts each worker in about 10 s
   threshold: 0.5
   relaxed_tol_m: 2.0
   pad_multiple: 32
+  # Named evaluation sets: {data: <data config>, split: val or test, overrides: [data.* dotlist],
+  # batch_size: optional}. `orx eval --target <name>` writes eval_<name>_<ckpt>.json in the run.
+  targets: {}

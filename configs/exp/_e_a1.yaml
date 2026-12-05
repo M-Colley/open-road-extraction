@@ -1,0 +1,7 @@
+# E-A1 base: B0 (DLinkNet-34 with GroupNorm) at the default recipe. Every E-A1 run is evaluated
+# on the Massachusetts test tiles and on the DeepGlobe test split. Not a runnable experiment.
+model_config: dlinknet34
+eval:
+  targets:
+    massachusetts: {data: massachusetts, split: test, batch_size: 1}
+    deepglobe: {data: deepglobe, split: test}

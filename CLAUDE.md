@@ -22,24 +22,25 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 - Install with `uv sync`. The default dependency group `cu132` installs the CUDA 13.2 build of torch, and macOS gets the PyPI build. CPU only: `uv sync --no-group cu132 --group cpu`, then `uv run --no-sync` (CI does this). A plain `uv run` switches back to `cu132`. Commit `uv.lock`.
 - Python version: `.python-version`. Auto-fix first: `uv run ruff check --fix` and `uv run ruff format`. Test with `uv run pytest` and `uv run orx smoke`.
 - `ORX_DATA_DIR` and `ORX_RUNS_DIR` move data and runs to another drive. The defaults `data/` and `runs/` are gitignored. `results/` holds committed per-run CSV and per-tile metrics.
-- Config merge order: `configs/defaults.yaml`, `configs/data/<data_config>.yaml`, `configs/model/<model_config>.yaml`, `configs/exp/<exp>.yaml`, then CLI dotlist overrides such as `train.max_steps=100`.
+- Config merge order: `configs/defaults.yaml`, `configs/data/<data_config>.yaml`, `configs/model/<model_config>.yaml`, `configs/exp/<exp>.yaml`, then CLI dotlist overrides such as `train.max_steps=100`. An experiment file may start with `extends: <exp>` to merge over another experiment file.
 - Runs live in `runs/<name>/seed<k>`. `done.json` marks a finished run. A run without it resumes from `checkpoints/last.ckpt`.
 
 ## CLI
 
-Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report --matrix <yaml>`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `train`, `eval`, `ablate`, `report`, `smoke`. `orx eval --target <name>|all` evaluates the targets in `eval.targets`. Add each command in the phase that needs it.
 
 ## Layout
 
 ```
 pyproject.toml  uv.lock  LICENSE (Apache-2.0)  CITATION.cff  README.md  CLAUDE.md
-configs/{data,model,exp}/*.yaml  configs/defaults.yaml
+configs/{data,model,exp,matrix}/*.yaml  configs/defaults.yaml
 src/orx/
   cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py viz.py
-  data/{dataset,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card}.py
+  ablate.py report.py stats.py
+  data/{dataset,datamodule,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card}.py
                                   later: nl synth_layers
   models/{dlinknet,factory}.py    later: heads
-  later: graph conflate markings export stats
+  later: graph conflate markings export
 third_party/apls/   vendored CosmiQ APLS at a pinned commit with its license (Phase 4)
 tests/  docs/{plan,progress,preregistration,data_card,model_card,report}.md  results/
 data/  runs/        gitignored

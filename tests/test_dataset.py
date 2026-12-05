@@ -4,7 +4,13 @@ from torchvision import tv_tensors
 
 from orx.config import load_config
 from orx.data import synth_roads
-from orx.data.dataset import RandomTranspose, TileDataset, build_augment, read_raster
+from orx.data.dataset import (
+    RandomTranspose,
+    TileDataset,
+    build_augment,
+    pad_collate,
+    read_raster,
+)
 
 IGN = 255
 
@@ -103,3 +109,42 @@ def test_random_transpose_consistent():
 def test_random_transpose_p0_identity():
     img = tv_tensors.Image(torch.arange(24, dtype=torch.uint8).reshape(1, 4, 6))
     assert torch.equal(RandomTranspose(p=0.0)(img), img)
+
+
+def _item(h, w, i):
+    return {
+        "image": torch.ones(3, h, w),
+        "mask": torch.ones(1, h, w, dtype=torch.uint8),
+        "id": f"t{i}",
+        "height": h,
+        "width": w,
+    }
+
+
+def test_pad_collate_pads_to_batch_max():
+    batch = pad_collate([_item(4, 6, 0), _item(8, 5, 1)], ignore_index=255)
+    assert batch["image"].shape == (2, 3, 8, 6)
+    assert batch["mask"].shape == (2, 1, 8, 6)
+    assert batch["id"] == ["t0", "t1"]
+    assert batch["height"].tolist() == [4, 8]
+    assert batch["width"].tolist() == [6, 5]
+    # image padding is 0, mask padding is ignore_index
+    assert (batch["image"][0, :, :4, :6] == 1).all()
+    assert (batch["image"][0, :, 4:, :] == 0).all()
+    assert (batch["image"][0, :, :, 6:] == 0).all()
+    assert (batch["image"][1, :, :, 5:] == 0).all()
+    assert (batch["mask"][0, :, :4, :6] == 1).all()
+    assert (batch["mask"][0, :, 4:, :] == 255).all()
+    assert (batch["mask"][1, :, :, 5:] == 255).all()
+    assert (batch["mask"][1, :, :, :5] == 1).all()
+
+
+def test_pad_collate_custom_ignore_index():
+    batch = pad_collate([_item(2, 2, 0), _item(3, 3, 1)], ignore_index=7)
+    assert (batch["mask"][0, :, 2:, :] == 7).all()
+
+
+def test_pad_collate_same_size_unchanged():
+    batch = pad_collate([_item(4, 4, 0), _item(4, 4, 1)])
+    assert (batch["image"] == 1).all()
+    assert (batch["mask"] == 1).all()

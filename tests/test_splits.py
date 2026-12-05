@@ -1,3 +1,6 @@
+import shutil
+from pathlib import Path
+
 import geopandas as gpd
 import mercantile
 import numpy as np
@@ -5,7 +8,15 @@ import pandas as pd
 import pytest
 import shapely
 
-from orx.data.splits import block_splits, scheme_split, tile_way_counts
+from orx.config import load_data_config
+from orx.data.splits import (
+    MANIFEST_COLUMNS,
+    block_splits,
+    scheme_split,
+    tile_way_counts,
+    track_a_manifest,
+)
+from orx.paths import results_dir
 
 FRACTIONS = [0.7, 0.1, 0.2]
 
@@ -134,3 +145,119 @@ def test_filter_flags_without_valid_frac():
     flagged = filter_flags(pd.DataFrame({"n_ways_date": [0, 1]}), cfg)
     assert flagged["pass_tile_filter"].tolist() == [False, True]
     assert not flagged["pass_valid"].any()
+
+
+@pytest.fixture
+def configs(tmp_path):
+    shutil.copytree(Path(__file__).resolve().parents[1] / "configs", tmp_path / "repo" / "configs")
+
+
+CHIP_ROWS = [
+    # id, aoi, split, has_human, valid_frac, n_ways_now
+    ("v0", "vegas", "train", True, 0.9, 30),
+    ("v1", "vegas", "train", True, 0.9, 10),
+    ("v2", "vegas", "train", False, 0.9, 30),
+    ("v3", "vegas", "train", True, 0.1, 30),
+    ("v4", "vegas", "val", True, 0.9, 1),
+    ("v5", "vegas", "val", False, 0.9, 30),
+    ("v6", "vegas", "test", True, 0.9, 5),
+    ("p0", "paris", "train", True, 0.9, 30),
+    ("p1", "paris", "test", True, 0.9, 5),
+    ("p2", "paris", "test", False, 0.9, 30),
+    ("p3", "paris", "val", True, 0.9, 30),
+    ("s0", "shanghai", "train", True, 0.9, 30),
+]
+
+
+def make_chips():
+    df = pd.DataFrame(
+        CHIP_ROWS, columns=["id", "aoi", "split", "has_human", "valid_frac", "n_ways_now"]
+    )
+    df["tile_x"], df["tile_y"] = np.arange(len(df)), 0
+    df["n_ways_date"] = df["n_ways_now"]
+    return df[
+        [
+            "id",
+            "aoi",
+            "tile_x",
+            "tile_y",
+            "split",
+            "has_human",
+            "valid_frac",
+            "n_ways_now",
+            "n_ways_date",
+        ]
+    ]
+
+
+def manifest(*overrides):
+    data = load_data_config("spacenet", [f"data.{o}" for o in overrides])
+    return track_a_manifest(data, make_chips()), data
+
+
+def rows_of(m):
+    return {r.id: (r.split, r["mask"]) for _, r in m.iterrows()}
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_block_osm():
+    m, _ = manifest()
+    assert list(m.columns) == MANIFEST_COLUMNS
+    rows = rows_of(m)
+    # v1 fails the tile filter, v2 has an OSM tile but the filter does not need human labels,
+    # v3 has no valid imagery, v5 has no human label, p2 has no human label
+    assert set(rows) == {"v0", "v2", "v4", "v6", "p0", "p1", "p3", "s0"}
+    assert rows["v0"] == ("train", "labels/osm_now_fixed/v0.tif")
+    assert rows["v2"] == ("train", "labels/osm_now_fixed/v2.tif")
+    assert rows["v4"] == ("val", "labels/human_fixed/v4.tif")
+    assert rows["v6"] == ("test", "labels/human_fixed/v6.tif")
+    assert (m["image"] == "images/" + m["id"] + ".tif").all()
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_human_labels():
+    m, _ = manifest("label_train=human_fixed")
+    rows = rows_of(m)
+    # train rows need has_human instead of the tile filter
+    assert set(rows) == {"v0", "v1", "v4", "v6", "p0", "p1", "p3", "s0"}
+    assert rows["v1"] == ("train", "labels/human_fixed/v1.tif")
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_loco():
+    m, _ = manifest("split.scheme=loco_vegas")
+    rows = rows_of(m)
+    assert set(rows) == {"v0", "v1", "v4", "v6", "p0", "p2", "p3", "s0"}
+    for i in ("v0", "v1", "v4", "v6"):
+        assert rows[i] == ("test", f"labels/human_fixed/{i}.tif")
+    # paris test blocks become train, which needs the tile filter and no human label
+    assert rows["p2"] == ("train", "labels/osm_now_fixed/p2.tif")
+    assert "p1" not in rows
+    assert rows["p3"][0] == "val"
+    assert (m[m["aoi"] == "vegas"]["split"] == "test").all()
+    assert "test" not in set(m[m["aoi"] != "vegas"]["split"])
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_aois():
+    m, _ = manifest("aois=[vegas]")
+    assert set(m["aoi"]) == {"vegas"}
+    assert set(m["id"]) == {"v0", "v2", "v4", "v6"}
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_min_ways_override():
+    low, _ = manifest("tile_filter.min_ways=5")
+    assert {"v1"} <= set(rows_of(low))
+    high, _ = manifest("tile_filter.min_ways=100")
+    assert "train" not in set(high["split"])
+    assert set(high["split"]) == {"val", "test"}
+
+
+@pytest.mark.usefixtures("configs")
+def test_track_a_manifest_reads_chips_csv(tmp_path):
+    out = results_dir() / "data"
+    out.mkdir(parents=True)
+    make_chips().to_csv(out / "chips.csv", index=False)
+    data = load_data_config("spacenet")
+    assert track_a_manifest(data).equals(track_a_manifest(data, make_chips()))

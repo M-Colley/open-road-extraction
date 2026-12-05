@@ -86,6 +86,35 @@ def filter_flags(chips: pd.DataFrame, cfg) -> pd.DataFrame:
     return chips
 
 
+MANIFEST_COLUMNS = ["id", "image", "mask", "split", "aoi", "tile_x", "tile_y"]
+
+
+def track_a_manifest(data, chips: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Train, val, and test rows of `data.aois` under `data.split.scheme`.
+
+    Train rows take `data.label_train` and need valid imagery. OSM training labels also need the
+    tile filter. Val and test rows take `data.label_eval` and need valid imagery and human labels.
+    The flags are recomputed from `data`, so experiments can change the filter thresholds.
+    `chips` defaults to `results/data/chips.csv`.
+    """
+    if chips is None:
+        chips = pd.read_csv(results_dir() / "data" / "chips.csv")
+    chips = filter_flags(chips[chips["aoi"].isin(list(data.aois))], data)
+    split = scheme_split(chips, data.split.scheme)
+    train = split == "train"
+    osm = str(data.label_train).startswith("osm_")
+    keep = chips["pass_valid"] & np.where(
+        train, chips["pass_tile_filter"] if osm else chips["has_human"], chips["has_human"]
+    )
+    label = np.where(train, data.label_train, data.label_eval)
+    out = chips.assign(
+        split=split,
+        image="images/" + chips["id"] + ".tif",
+        mask="labels/" + pd.Series(label, index=chips.index) + "/" + chips["id"] + ".tif",
+    )[keep]
+    return out[MANIFEST_COLUMNS].reset_index(drop=True)
+
+
 def chip_counts(chips: pd.DataFrame) -> pd.DataFrame:
     """Chips per AOI and split: all, with human labels, and usable for training and evaluation."""
     flags = chips.assign(

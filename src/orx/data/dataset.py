@@ -10,14 +10,13 @@ from __future__ import annotations
 import warnings
 from pathlib import Path
 
-import lightning as L
 import numpy as np
 import pandas as pd
 import rasterio
 import torch
 from omegaconf import DictConfig
 from rasterio.errors import NotGeoreferencedWarning
-from torch.utils.data import DataLoader, Dataset, RandomSampler
+from torch.utils.data import Dataset, default_collate
 from torchvision import tv_tensors
 from torchvision.transforms import v2
 from torchvision.transforms.v2 import functional as TF
@@ -121,7 +120,29 @@ class TileDataset(Dataset):
 
 
 def load_manifest(cfg: DictConfig) -> pd.DataFrame:
+    """Read `data.manifest`, or build the Track A manifest when it is null."""
+    if cfg.data.manifest is None:
+        from orx.data.splits import track_a_manifest
+
+        return track_a_manifest(cfg.data)
     return pd.read_csv(data_root(cfg) / cfg.data.manifest)
+
+
+def pad_collate(batch: list[dict], ignore_index: int = 255) -> dict:
+    """Stack evaluation tiles of different sizes. Images pad with 0, masks with `ignore_index`."""
+    h = max(b["image"].shape[-2] for b in batch)
+    w = max(b["image"].shape[-1] for b in batch)
+    out = []
+    for b in batch:
+        ph, pw = h - b["image"].shape[-2], w - b["image"].shape[-1]
+        out.append(
+            b
+            | {
+                "image": torch.nn.functional.pad(b["image"], (0, pw, 0, ph), value=0.0),
+                "mask": torch.nn.functional.pad(b["mask"], (0, pw, 0, ph), value=ignore_index),
+            }
+        )
+    return default_collate(out)
 
 
 def split_dataset(cfg: DictConfig, split: str, train: bool) -> TileDataset:
@@ -140,37 +161,3 @@ def split_dataset(cfg: DictConfig, split: str, train: bool) -> TileDataset:
         ignore_index=ignore,
         pad_multiple=cfg.eval.pad_multiple,
     )
-
-
-class TileDataModule(L.LightningDataModule):
-    """One epoch is `val_every_steps` optimizer steps of random crops drawn with replacement."""
-
-    def __init__(self, cfg: DictConfig):
-        super().__init__()
-        self.cfg = cfg
-
-    def setup(self, stage: str | None = None) -> None:
-        self.train_ds = split_dataset(self.cfg, "train", train=True)
-        self.val_ds = split_dataset(self.cfg, "val", train=False)
-
-    def _loader(self, ds: Dataset, batch_size: int, sampler=None) -> DataLoader:
-        workers = self.cfg.data.num_workers
-        return DataLoader(
-            ds,
-            batch_size=batch_size,
-            sampler=sampler,
-            shuffle=False,
-            num_workers=workers,
-            persistent_workers=workers > 0,
-            pin_memory=torch.cuda.is_available(),
-            drop_last=sampler is not None,
-        )
-
-    def train_dataloader(self) -> DataLoader:
-        t = self.cfg.train
-        n = t.val_every_steps * t.grad_accum * t.batch_size
-        sampler = RandomSampler(self.train_ds, replacement=True, num_samples=n)
-        return self._loader(self.train_ds, t.batch_size, sampler)
-
-    def val_dataloader(self) -> DataLoader:
-        return self._loader(self.val_ds, self.cfg.eval.batch_size)

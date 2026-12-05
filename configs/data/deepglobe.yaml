@@ -1,0 +1,5 @@
+# DeepGlobe 2018 roads at 0.6 m, split by `orx data deepglobe` into train, val, and test.
+# Research and non-commercial use only. Weights trained on it are never released.
+root: deepglobe
+manifest: manifest.csv
+gsd_m: 0.6

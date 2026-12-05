@@ -1,5 +1,9 @@
 import json
 
+import pandas as pd
+import pytest
+from omegaconf import OmegaConf
+
 from orx.cli import build_parser, main
 
 
@@ -29,3 +33,84 @@ def test_parse_smoke():
 def test_main_env_returns_zero(capsys):
     assert main(["env"]) == 0
     assert isinstance(json.loads(capsys.readouterr().out), dict)
+
+
+def test_parse_eval_target_all():
+    a = build_parser().parse_args(["eval", "--exp", "smoke", "--target", "all"])
+    assert a.target == ["all"]
+
+
+def test_parse_eval_target_list():
+    a = build_parser().parse_args(["eval", "--exp", "smoke", "--target", "a", "b"])
+    assert a.target == ["a", "b"]
+    assert build_parser().parse_args(["eval", "--exp", "smoke"]).target is None
+
+
+def test_parse_ablate():
+    a = build_parser().parse_args(["ablate", "--matrix", "e_a1", "--stage", "train"])
+    assert (a.command, a.matrix, a.stage, a.device) == ("ablate", "e_a1", "train", None)
+    assert build_parser().parse_args(["ablate", "--matrix", "e_a1"]).stage == "all"
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["ablate", "--matrix", "e_a1", "--stage", "bogus"])
+
+
+def test_parse_report():
+    a = build_parser().parse_args(["report", "--matrix", "e_a1", "--no-collect"])
+    assert (a.command, a.matrix, a.no_collect) == ("report", "e_a1", True)
+    assert build_parser().parse_args(["report", "--matrix", "e_a1"]).no_collect is False
+
+
+def test_main_eval_targets_dispatch(monkeypatch, capsys):
+    import orx.config
+    import orx.evaluate
+
+    cfg = OmegaConf.create({"name": "x", "eval": {"targets": {"t1": {}, "t2": {}}}})
+    monkeypatch.setattr(orx.config, "load_config", lambda exp, overrides=None: cfg)
+    calls = []
+
+    def fake(cfg, seed, split, ckpt, force, device, target):
+        calls.append((split, ckpt, target))
+        return {"target": target}
+
+    monkeypatch.setattr(orx.evaluate, "evaluate", fake)
+    assert main(["eval", "--exp", "x", "--target", "all"]) == 0
+    assert main(["eval", "--exp", "x", "--target", "t2"]) == 0
+    assert main(["eval", "--exp", "x", "--split", "test"]) == 0
+    assert calls == [
+        ("val", "best", "t1"),
+        ("val", "best", "t2"),
+        ("val", "best", "t2"),
+        ("test", "best", None),
+    ]
+
+
+def test_main_ablate_exit_code(monkeypatch, capsys):
+    import orx.ablate
+
+    seen = {}
+
+    def fake(matrix, stages, device):
+        seen.update(matrix=matrix, stages=stages)
+        return ["train a seed 0"]
+
+    monkeypatch.setattr(orx.ablate, "run", fake)
+    assert main(["ablate", "--matrix", "m", "--stage", "eval"]) == 1
+    assert seen == {"matrix": "m", "stages": ("eval",)}
+    assert "failed: train a seed 0" in capsys.readouterr().out
+    monkeypatch.setattr(orx.ablate, "run", lambda matrix, stages, device: [])
+    assert main(["ablate", "--matrix", "m"]) == 0
+
+
+def test_main_report_copy_flag(monkeypatch, capsys):
+    import orx.report
+
+    flags = []
+
+    def fake(matrix, copy):
+        flags.append(copy)
+        return pd.DataFrame({"a": [1]}), pd.DataFrame()
+
+    monkeypatch.setattr(orx.report, "run", fake)
+    assert main(["report", "--matrix", "m"]) == 0
+    assert main(["report", "--matrix", "m", "--no-collect"]) == 0
+    assert flags == [True, False]

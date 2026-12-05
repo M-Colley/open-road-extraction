@@ -1,0 +1,9 @@
+# E-A1: B0 trained on DeepGlobe, tested on each SpaceNet 3 AOI with the chips of its LOCO test set.
+extends: _e_a1
+data_config: deepglobe
+eval:
+  targets:
+    vegas: {data: spacenet, split: test, overrides: [data.split.scheme=loco_vegas]}
+    paris: {data: spacenet, split: test, overrides: [data.split.scheme=loco_paris]}
+    shanghai: {data: spacenet, split: test, overrides: [data.split.scheme=loco_shanghai]}
+    khartoum: {data: spacenet, split: test, overrides: [data.split.scheme=loco_khartoum]}

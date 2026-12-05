@@ -1,5 +1,6 @@
 # Track A: SpaceNet 3 and 5 chips at 0.6 m with OSM and human road labels.
 root: track_a # relative to ORX_DATA_DIR
+manifest: null # built from results/data/chips.csv (orx.data.splits.track_a_manifest)
 gsd_m: 0.6
 aois: [vegas, paris, shanghai, khartoum, moscow, mumbai]
 stretch_percentiles: [2, 98] # per chip and band, on valid pixels
