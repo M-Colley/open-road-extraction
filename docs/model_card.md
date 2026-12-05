@@ -16,6 +16,6 @@ No trained weights exist yet. This card lists the planned models, the pretrained
 ## Rules for released weights
 
 1. The default released weights are trained only on commercially usable data.
-2. Weights trained on DeepGlobe, Massachusetts, SkyScapes, or Argoverse 2 inherit the research or non-commercial restriction of that data. They are not released as defaults.
+2. Weights trained on Massachusetts, SkyScapes, or Argoverse 2 inherit the research or non-commercial restriction of that data. They are not released as defaults. Weights trained on DeepGlobe are never released, because the DeepGlobe license agreements expired on 2019-07-31 (`docs/data_card.md`, section "DeepGlobe roads").
 3. Weights derived from DINOv3 carry the DINOv3 License.
 4. The license status of weights trained on CC BY-SA imagery and ODbL labels needs legal review before release.
