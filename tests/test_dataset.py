@@ -1,0 +1,105 @@
+import pandas as pd
+import torch
+from torchvision import tv_tensors
+
+from orx.config import load_config
+from orx.data import synth_roads
+from orx.data.dataset import RandomTranspose, TileDataset, build_augment, read_raster
+
+IGN = 255
+
+
+def _dataset(root, train, **kw):
+    cfg = load_config("smoke")
+    rows = pd.read_csv(root / "manifest.csv")
+    return TileDataset(
+        rows,
+        root,
+        cfg.model.mean,
+        cfg.model.std,
+        crop=64 if train else None,
+        augment=build_augment(cfg.augment, IGN) if train else None,
+        ignore_index=IGN,
+        **kw,
+    )
+
+
+def test_make_dataset_manifest(tmp_path):
+    manifest = synth_roads.make_dataset(tmp_path, size=64)
+    df = pd.read_csv(manifest)
+    assert df.split.value_counts().to_dict() == {"train": 16, "val": 4, "test": 4}
+    assert all((tmp_path / p).is_file() for p in [*df.image, *df["mask"]])
+
+
+def test_make_dataset_deterministic(tmp_path):
+    counts = {"train": 2, "val": 1, "test": 1}
+    ma = synth_roads.make_dataset(tmp_path / "a", counts, size=64, seed=3)
+    mb = synth_roads.make_dataset(tmp_path / "b", counts, size=64, seed=3)
+    rows_a, rows_b = pd.read_csv(ma), pd.read_csv(mb)
+    assert rows_a.equals(rows_b)
+    for col in ("image", "mask"):
+        for pa, pb in zip(rows_a[col], rows_b[col], strict=True):
+            assert (read_raster(tmp_path / "a" / pa) == read_raster(tmp_path / "b" / pb)).all()
+
+
+def test_make_dataset_seed_changes_tiles(tmp_path):
+    counts = {"train": 1, "val": 0, "test": 0}
+    synth_roads.make_dataset(tmp_path / "a", counts, size=64, seed=1)
+    synth_roads.make_dataset(tmp_path / "b", counts, size=64, seed=2)
+    a = read_raster(tmp_path / "a/images/train_000.tif")
+    b = read_raster(tmp_path / "b/images/train_000.tif")
+    assert (a != b).any()
+
+
+def test_make_dataset_skips_existing(tmp_path):
+    counts = {"train": 1, "val": 0, "test": 0}
+    synth_roads.make_dataset(tmp_path, counts, size=64)
+    tile = tmp_path / "images/train_000.tif"
+    mtime = tile.stat().st_mtime_ns
+    synth_roads.make_dataset(tmp_path, counts, size=64, seed=99)
+    assert tile.stat().st_mtime_ns == mtime
+
+
+def test_mask_values_binary(tmp_path):
+    synth_roads.make_dataset(tmp_path, {"train": 2, "val": 0, "test": 0}, size=64)
+    m = read_raster(tmp_path / "masks/train_000.tif")
+    assert set(m.flatten().tolist()) <= {0, 1}
+    assert m.sum() > 0
+
+
+def test_train_mode_sample(tmp_path):
+    synth_roads.make_dataset(tmp_path, size=96)
+    ds = _dataset(tmp_path, train=True)
+    torch.manual_seed(0)
+    for i in range(4):
+        s = ds[i]
+        assert s["image"].shape == (3, 64, 64)
+        assert s["image"].dtype == torch.float32
+        assert s["mask"].shape == (1, 64, 64)
+        assert set(s["mask"].unique().tolist()) <= {0, 1, IGN}
+
+
+def test_eval_mode_pads_to_multiple(tmp_path):
+    synth_roads.make_dataset(tmp_path, {"train": 0, "val": 1, "test": 0}, size=100)
+    s = _dataset(tmp_path, train=False, pad_multiple=32)[0]
+    assert s["image"].shape == (3, 128, 128)
+    assert s["mask"].shape == (1, 128, 128)
+    assert s["height"] == s["width"] == 100
+    assert (s["mask"][:, 100:, :] == IGN).all()
+    assert (s["mask"][:, :, 100:] == IGN).all()
+    assert (s["mask"][:, :100, :100] != IGN).all()
+
+
+def test_random_transpose_consistent():
+    img = tv_tensors.Image(torch.randint(0, 255, (3, 4, 6), dtype=torch.uint8))
+    mask = tv_tensors.Mask(torch.randint(0, 2, (1, 4, 6), dtype=torch.uint8))
+    out_img, out_mask = RandomTranspose(p=1.0)(img, mask)
+    assert out_img.shape == (3, 6, 4)
+    assert out_mask.shape == (1, 6, 4)
+    assert torch.equal(out_img, img.transpose(-1, -2))
+    assert torch.equal(out_mask, mask.transpose(-1, -2))
+
+
+def test_random_transpose_p0_identity():
+    img = tv_tensors.Image(torch.arange(24, dtype=torch.uint8).reshape(1, 4, 6))
+    assert torch.equal(RandomTranspose(p=0.0)(img), img)

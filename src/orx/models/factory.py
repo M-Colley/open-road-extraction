@@ -28,7 +28,8 @@ def build_model(cfg: DictConfig) -> nn.Module:
             norm=cfg.get("norm", "group"),
             gn_groups=cfg.get("gn_groups", 32),
         )
-    kwargs = OmegaConf.to_container(cfg.get("kwargs") or {}, resolve=True)
+    extra = cfg.get("kwargs")
+    kwargs = OmegaConf.to_container(extra, resolve=True) if extra else {}
     model = smp.create_model(
         arch,
         encoder_name=cfg.encoder,

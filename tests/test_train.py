@@ -1,0 +1,70 @@
+import json
+import math
+
+import pandas as pd
+import pytest
+from omegaconf import OmegaConf
+
+from orx.config import load_config
+from orx.data.synth_roads import make_dataset
+from orx.evaluate import evaluate
+from orx.train import fit, run_dir
+
+OVERRIDES = [
+    "train.max_steps=4",
+    "train.val_every_steps=2",
+    "data.crop=64",
+    "train.batch_size=2",
+    "eval.batch_size=2",
+]
+
+
+@pytest.fixture(scope="module")
+def env(tmp_path_factory):
+    base = tmp_path_factory.mktemp("train")
+    mp = pytest.MonkeyPatch()
+    mp.setenv("ORX_RUNS_DIR", str(base / "runs"))
+    root = base / "data"
+    make_dataset(root, counts={"train": 4, "val": 2, "test": 2}, size=64)
+    cfg = load_config("smoke", OVERRIDES)
+    cfg.data.root = str(root)
+    run = fit(cfg, 0)
+    yield cfg, run
+    mp.undo()
+
+
+def test_fit_writes_artifacts(env):
+    cfg, run = env
+    assert run == run_dir(cfg, 0)
+    assert (run / "done.json").is_file()
+    assert (run / "checkpoints" / "best.ckpt").is_file()
+    assert (run / "checkpoints" / "last.ckpt").is_file()
+    done = json.loads((run / "done.json").read_text())
+    assert done["global_step"] == 4
+    assert done["max_steps"] == 4
+
+
+def test_second_fit_skips(env):
+    cfg, run = env
+    before = (run / "done.json").stat().st_mtime_ns
+    assert fit(cfg, 0) == run
+    assert (run / "done.json").stat().st_mtime_ns == before
+
+
+def test_changed_lr_raises(env):
+    cfg, _ = env
+    other = OmegaConf.merge(cfg, {"optim": {"lr": 0.123}})
+    with pytest.raises(RuntimeError, match="different config"):
+        fit(other, 0)
+
+
+def test_evaluate_writes_csv(env):
+    cfg, run = env
+    s = evaluate(cfg, 0, split="test", device="cpu")
+    assert s["n_tiles"] == 2
+    assert s["split"] == "test"
+    assert s["iou"] is None or math.isnan(s["iou"]) or 0.0 <= s["iou"] <= 1.0
+    df = pd.read_csv(run / "eval_test_best_tiles.csv")
+    assert len(df) == 2
+    assert {"tp", "fp", "fn", "tn", "ref_len", "skel_gt"} <= set(df.columns)
+    assert (run / "eval_test_best.json").is_file()

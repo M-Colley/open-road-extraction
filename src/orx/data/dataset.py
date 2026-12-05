@@ -72,7 +72,7 @@ def build_augment(cfg: DictConfig, ignore_index: int) -> v2.Transform:
 
 
 class TileDataset(Dataset):
-    """Random crops for training (`crop` set) or full tiles padded to `pad_multiple` (`crop` None)."""
+    """Random crops for training (`crop` set) or padded full tiles for evaluation (`crop` None)."""
 
     def __init__(
         self,
@@ -143,7 +143,7 @@ def split_dataset(cfg: DictConfig, split: str, train: bool) -> TileDataset:
 
 
 class TileDataModule(L.LightningDataModule):
-    """One training epoch is `val_every_steps` optimizer steps of random crops drawn with replacement."""
+    """One epoch is `val_every_steps` optimizer steps of random crops drawn with replacement."""
 
     def __init__(self, cfg: DictConfig):
         super().__init__()
