@@ -74,9 +74,12 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 | SpaceNet download | `orx data spacenet --workers 6` | Running. Labels download first, then imagery from the smallest AOI to the largest. The link delivered 1.0 to 1.8 MB/s. |
 | Massachusetts | `orx data massachusetts` | 49 test images and 49 maps (98 files, 0.44 GB) resampled to 0.6 m (2500 x 2500 px). The first run failed with two read timeouts on the Toronto server, and the second run resumed and finished. A third run skipped all files. |
 | DeepGlobe | `orx data deepglobe` | Not run. The Kaggle token is missing from `%USERPROFILE%\.kaggle\kaggle.json`. |
-| OSM snapshots | `orx data osm --aoi khartoum paris mumbai moscow vegas shanghai` | Running against `https://overpass-api.de/api`. |
+| OSM snapshots | `orx data osm --aoi khartoum paris mumbai moscow vegas shanghai` | Running against the VK Maps instance `https://maps.mail.ru/osm/tools/overpass/api` with one query per 0.05 degree cell (14 cells per Khartoum snapshot). The instance answers some queries with HTTP 504, and the retry absorbs them. |
 | Unit tests | `uv run pytest` | 112 tests pass in 56.9 s. The new data tests found one bug (`road_width` wrote into a read-only array when no `width` tag was missing), which is fixed. |
+| Overpass unit tests | `uv run --no-sync pytest tests/test_osm.py` | 49 tests pass. The 24 new tests found one bug: `grid_cells` widened a cell's bounds when the area touched the cell only along an edge. It is fixed. |
+| CI | push of commit 49edbc1 | Pass on Ubuntu, Windows, and macOS in run 47531560414. |
 | Real-chip check | `process_chip` on three Khartoum chips | Images and human labels align (visual check). 46 of the first 205 Khartoum chips have less than 60% valid pixels, and some have none. |
+| Massachusetts label width | skeleton and distance transform on the 49 test maps | Road pixels are 5 to 7 px wide at 1 m (5th percentile 5.0, median 5.3, 95th percentile 7.0 px). The fixed OSM labels are 3 m wide. |
 
 ### Decisions and deviations
 
@@ -85,7 +88,18 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 3. The 2nd to 98th percentile stretch also applies to the 8-bit SpaceNet 5 chips, so every AOI shares one radiometric mapping. Pixels without data stay 0 and are ignored (255) in every label set.
 4. The 231 chips without human labels can enter OSM-supervised training and never enter validation or test.
 5. The ohsome API was a candidate for historical snapshots. Its v1 endpoints were retired on 2026-11-30, and v2 requires an API key from an account. It is not used.
+6. `orx data osm` sends its own Overpass QL instead of using osmnx. Each 0.05 degree grid cell gets one query for road ways with inline geometry (`out tags geom`). A cell that hits the server's memory or time limit splits into four, up to three times. Any other error remark repeats the query, and no response with a remark enters the cache or a snapshot. The cache key holds the server URL and the query text, and each snapshot's metadata records the server and its `timestamp_osm_base`.
+7. The snapshots come from the VK Maps Overpass instance. On a test box in Khartoum (15.55 to 15.60 N, 32.50 to 32.55 E) it returned 1,503 ways at 2015-04-13 and 2,872 ways at 2026-12-05, so it serves attic data. Its database was current (`timestamp_osm_base` 2026-12-05T15:30:36Z).
 
 ### Problems found and fixed
 
-1. On 2026-12-05 `overpass-api.de` answered 502 "at capacity" and let `/api/status` time out. osmnx waits for `/api/status` with the request timeout (900 s) before each query, so the first run stalled. The status check is now off, and osmnx pauses 55 s and retries on 429, 502, and 504. A trial of two public instances returned the same 538 ways for an attic query in Khartoum. `orx data osm` checks that the server's `timestamp_osm_base` is not older than the snapshot date. It also deletes cached responses that carry an Overpass `remark` (a timeout or a runtime error) and fails, so incomplete results never enter the snapshots.
+1. On 2026-12-05 `overpass-api.de` answered 502 "at capacity" and let `/api/status` time out. osmnx waited for `/api/status` with the request timeout (900 s) before each query, so the first run stalled. A trial of two public instances returned the same 538 ways for an attic query in Khartoum. `orx data osm` checks that the server's `timestamp_osm_base` is not older than the snapshot date.
+2. osmnx sends one statement per tag value plus node recursion. On attic queries `lz4.overpass-api.de` answered such queries with "runtime error: Query run out of memory using about 2048 MB of RAM". osmnx does not cache a response with a remark, but it merges the response's empty element list into the result, so ways would be lost without an error. The run was stopped before any snapshot was written. Decision 6 replaced osmnx.
+3. `overpass-api.de` resolves to two servers. osmnx pins one address per host, and `z.overpass-api.de` (162.55.144.139) timed out on connect after 900 s. Later on 2026-12-05 `lz4.overpass-api.de` also stopped accepting connections from this network, and `overpass.private.coffee` answered "runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base". Earlier that day `overpass.private.coffee` served data from 2026-07-28. Decision 7 records the server used. Requests now use a 30 s connect timeout.
+
+### Open issues
+
+1. Massachusetts labels are 5 to 7 m wide, and the fixed OSM labels are 3 m wide. Pixel IoU on Massachusetts therefore depends on the label width, and DeepGlobe surface masks are wider than the OSM labels. Phase 4 checks how the paper evaluated Massachusetts and reports the label width it uses.
+2. The paper rasterized SpaceNet labels as Singh et al. (2018) did. Phase 4 checks that rasterization against `human_fixed` and reports both versions if they differ.
+3. Chips with little valid imagery need a minimum valid fraction in the Phase 2 manifests.
+4. osmnx and overturemaps are no longer used. They leave the dependencies at the end of Phase 1 unless a later phase needs them.

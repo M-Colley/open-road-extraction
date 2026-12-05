@@ -1,12 +1,18 @@
-"""OSM road snapshots from the Overpass API through osmnx.
+"""OSM road snapshots from the Overpass API.
 
 Both snapshots are attic queries (`[date:...]`): one at the imagery date of each AOI and one at the
 fixed date `osm.current_date`. The shared query isolates the effect of the label date, and the
 current snapshot stays reproducible.
+
+Each grid cell of `osm.cell_deg` degrees that touches the query area sends one query for road ways
+with inline geometry (`out tags geom`). A cell that hits the server's memory or time limit splits
+into four. The osmnx query form (one statement per tag value plus node recursion) ran out of server
+memory on attic queries, and osmnx merges such failed responses as empty results.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -28,6 +34,7 @@ from orx.paths import data_dir, results_dir
 log = logging.getLogger(__name__)
 SNAPSHOTS = ("date", "now")
 TAG_COLUMNS = ["highway", "lanes", "width", "oneway", "service", "surface", "name"]
+LIMIT_REMARKS = ("out of memory", "timed out")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 
@@ -53,70 +60,135 @@ def area_km2(geom: shapely.Geometry) -> float:
     return float(s.to_crs(s.estimate_utm_crs()).area.iloc[0] / 1e6)
 
 
-def server_timestamp(url: str, attempts: int = 60, pause_s: float = 60.0) -> str:
-    """`timestamp_osm_base` of an Overpass endpoint: the time up to which it holds data.
+def grid_cells(area: shapely.Geometry, cell_deg: float) -> list[tuple[float, float, float, float]]:
+    """Bounds (west, south, east, north) of the part of `area` inside each grid cell."""
+    minx, miny, maxx, maxy = area.bounds
+    cells = []
+    for x in np.arange(minx, maxx, cell_deg):
+        for y in np.arange(miny, maxy, cell_deg):
+            # An intersection can hold lines where the area touches the cell along an edge.
+            parts = shapely.get_parts(shapely.box(x, y, x + cell_deg, y + cell_deg) & area)
+            parts = parts[shapely.area(parts) > 0]
+            if len(parts):
+                cells.append(tuple(shapely.total_bounds(parts).tolist()))
+    return cells
 
-    Busy public instances answer 429, 502, or 504, so the request repeats every `pause_s` seconds.
+
+def overpass_ql(bounds, date: str, values) -> str:
+    """Road ways in `bounds` (west, south, east, north) on `date`, with tags and geometry."""
+    west, south, east, north = bounds
+    bbox = ",".join(
+        f"{v:.6f}" if isinstance(v, float) else str(v) for v in (south, west, north, east)
+    )
+    return (
+        f'[out:json][timeout:600][date:"{date}T00:00:00Z"];'
+        f'way["highway"~"^({"|".join(values)})$"]({bbox});'
+        "out tags geom;"
+    )
+
+
+class OverpassLimitError(RuntimeError):
+    """The server stopped a query at its memory or time limit."""
+
+
+def run_query(query: str, url: str, cache: Path, attempts: int = 60, pause_s: float = 60.0) -> dict:
+    """POST one query, cached on disk by server and query text.
+
+    Network errors, busy answers (HTTP 429 and 502 to 504), invalid JSON, and remarks other than
+    a memory or time limit repeat after `pause_s`. Other HTTP errors raise at once.
     """
     import requests
 
     from orx.data.download import http_session
 
+    endpoint = url.rstrip("/") + "/interpreter"
+    key = hashlib.sha256(f"{endpoint}\n{query}".encode()).hexdigest()[:32]
+    path = cache / f"{key}.json"
+    if path.is_file():
+        return json.loads(path.read_text())
     sess = http_session(1)
+    problem = ""
     for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            log.warning("Overpass attempt %d of %d failed: %s", attempt - 1, attempts, problem)
+            time.sleep(pause_s)
         try:
-            r = sess.post(
-                url.rstrip("/") + "/interpreter", data={"data": "[out:json];out;"}, timeout=300
-            )
-            r.raise_for_status()
-            return r.json()["osm3s"]["timestamp_osm_base"]
-        except (requests.RequestException, ValueError, KeyError) as e:
-            log.warning("Overpass status, attempt %d of %d: %s", attempt, attempts, e)
-            if attempt < attempts:
-                time.sleep(pause_s)
-    raise RuntimeError(f"{url} did not answer in {attempts} attempts")
+            r = sess.post(endpoint, data={"data": query}, timeout=(30, 900))
+        except requests.RequestException as e:
+            problem = repr(e)
+            continue
+        if r.status_code in (429, 502, 503, 504):
+            problem = f"HTTP {r.status_code} {r.reason}"
+            continue
+        r.raise_for_status()
+        try:
+            result = r.json()
+        except ValueError as e:
+            problem = f"invalid JSON: {e}"
+            continue
+        remark = result.get("remark")
+        if remark and any(k in remark for k in LIMIT_REMARKS):
+            raise OverpassLimitError(remark)
+        if remark:
+            problem = f"remark: {remark}"
+            continue
+        cache.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result))
+        return result
+    raise RuntimeError(f"{url} failed {attempts} times; last problem: {problem}")
 
 
-def incomplete_cache_entries(folder: Path) -> list[Path]:
-    """Cached Overpass responses with a `remark`, which marks a runtime error or a timeout."""
-    bad = []
-    for p in folder.glob("*.json"):
-        with p.open("rb") as fh:
-            fh.seek(max(p.stat().st_size - 4096, 0))
-            if b'"remark"' in fh.read():
-                bad.append(p)
-    return bad
+def fetch_cell(bounds, date: str, osm: DictConfig, cache: Path, depth: int = 0) -> list[dict]:
+    """Responses for one cell. The cell splits into four when the server hits a limit."""
+    try:
+        return [run_query(overpass_ql(bounds, date, osm.query_values), osm.overpass_url, cache)]
+    except OverpassLimitError as e:
+        if depth >= osm.max_split_depth:
+            raise
+        log.info("splitting cell %s: %s", tuple(round(b, 4) for b in bounds), e)
+        west, south, east, north = bounds
+        xm, ym = (west + east) / 2, (south + north) / 2
+        quads = [
+            (west, south, xm, ym),
+            (xm, south, east, ym),
+            (west, ym, xm, north),
+            (xm, ym, east, north),
+        ]
+        return [r for q in quads for r in fetch_cell(q, date, osm, cache, depth + 1)]
 
 
-def fetch(area: shapely.Geometry, date: str, osm: DictConfig) -> gpd.GeoDataFrame:
-    """Ways tagged `highway` in `osm.query_values` inside `area` on `date` at 00:00 UTC."""
-    import osmnx as ox
+def ways_frame(responses: list[dict]) -> gpd.GeoDataFrame:
+    """Unique ways with their tags and full geometry (EPSG:4326)."""
+    rows = {}
+    for res in responses:
+        for el in res.get("elements", []):
+            if el.get("type") != "way":
+                continue
+            coords = [(p["lon"], p["lat"]) for p in el.get("geometry") or [] if p]
+            if len(coords) < 2:
+                continue
+            tags = el.get("tags", {})
+            rows[el["id"]] = {
+                "osmid": el["id"],
+                **{c: tags.get(c) for c in TAG_COLUMNS},
+                "geometry": shapely.LineString(coords),
+            }
+    columns = ["osmid", *TAG_COLUMNS, "geometry"]
+    gdf = gpd.GeoDataFrame(list(rows.values()), columns=columns, geometry="geometry", crs=4326)
+    gdf[TAG_COLUMNS] = gdf[TAG_COLUMNS].astype("string")
+    return gdf.sort_values("osmid", ignore_index=True)
 
-    cache = data_dir() / "cache" / "osmnx"
-    ox.settings.cache_folder = str(cache)
-    ox.settings.log_file = True  # progress and retries also reach the orx log
-    ox.settings.logs_folder = str(data_dir() / "logs" / "osmnx")
-    ox.settings.overpass_url = osm.overpass_url
-    ox.settings.overpass_rate_limit = False  # osmnx still pauses and retries on 429, 502, and 504
-    ox.settings.requests_timeout = 900
-    ox.settings.max_query_area_size = osm.max_query_area_km2 * 1e6
-    ox.settings.overpass_settings = (
-        "[out:json][timeout:{timeout}]{maxsize}" + f'[date:"{date}T00:00:00Z"]'
-    )
-    gdf = ox.features.features_from_polygon(area, tags={"highway": list(osm.query_values)})
-    bad = incomplete_cache_entries(cache)
-    if bad:
-        for p in bad:
-            p.unlink()
-        raise RuntimeError(
-            f"{len(bad)} Overpass responses were incomplete; removed from cache, rerun"
-        )
-    ways = gdf[gdf.index.get_level_values(0) == "way"]
-    ways = ways[ways.geom_type.isin(["LineString", "MultiLineString"])]
-    out = ways.reindex(columns=[*TAG_COLUMNS, "geometry"]).copy()
-    out[TAG_COLUMNS] = out[TAG_COLUMNS].astype("string")
-    out.index = pd.Index(ways.index.get_level_values(1), name="osmid")
-    return gpd.GeoDataFrame(out.reset_index(), geometry="geometry", crs="EPSG:4326")
+
+def fetch(area: shapely.Geometry, date: str, osm: DictConfig) -> tuple[gpd.GeoDataFrame, str]:
+    """Road ways inside `area` on `date` at 00:00 UTC, and the oldest server data timestamp."""
+    cache = data_dir() / "cache" / "overpass"
+    cells = grid_cells(area, osm.cell_deg)
+    responses = []
+    for i, cell in enumerate(cells, 1):
+        responses += fetch_cell(cell, date, osm, cache)
+        log.info("cell %d of %d done", i, len(cells))
+    base = min(r["osm3s"]["timestamp_osm_base"] for r in responses)
+    return ways_frame(responses), base
 
 
 def download(
@@ -137,19 +209,16 @@ def download(
                     footprints = chip_index(key, workers=workers).geometry
                     area = query_area(footprints, cfg.tile_filter.zoom, cfg.osm.pad_deg)
                 date = snapshot_date(key, snap, cfg)
-                base = server_timestamp(cfg.osm.overpass_url)
-                if base[:10] < date:
-                    raise RuntimeError(
-                        f"{cfg.osm.overpass_url} holds data up to {base}, before {date}"
-                    )
                 log.info(
                     "Overpass: %s, %s snapshot at %s, %.0f km2", key, snap, date, area_km2(area)
                 )
-                gdf = fetch(area, date, cfg.osm)
+                gdf, base = fetch(area, date, cfg.osm)
+                if base[:10] < date:
+                    raise RuntimeError(
+                        f"{cfg.osm.overpass_url} holds data up to {base}, not {date}"
+                    )
                 path.parent.mkdir(parents=True, exist_ok=True)
                 gdf.to_parquet(path)
-                import osmnx as ox
-
                 meta = {
                     "aoi": key,
                     "snapshot": snap,
@@ -158,7 +227,7 @@ def download(
                     "area_km2": round(area_km2(area), 2),
                     "overpass_url": cfg.osm.overpass_url,
                     "server_timestamp_osm_base": base,
-                    "osmnx": ox.__version__,
+                    "query": overpass_ql(("W", "S", "E", "N"), date, cfg.osm.query_values),
                     "retrieved_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                 }
                 meta_path.write_text(json.dumps(meta, indent=2))
@@ -169,11 +238,8 @@ def download(
     out = results_dir() / "data" / "osm_snapshots.csv"
     if out.is_file():
         old = pd.read_csv(out)
-        old = old[
-            ~old.set_index(["aoi", "snapshot"]).index.isin(
-                table.set_index(["aoi", "snapshot"]).index
-            )
-        ]
+        keys = table.set_index(["aoi", "snapshot"]).index
+        old = old[~old.set_index(["aoi", "snapshot"]).index.isin(keys)]
         table = pd.concat([old, table], ignore_index=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     table.sort_values(["aoi", "snapshot"]).to_csv(out, index=False, lineterminator="\n")
