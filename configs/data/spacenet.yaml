@@ -6,8 +6,8 @@ stretch_percentiles: [2, 98] # per chip and band, on valid pixels
 osm:
   # Both snapshots are Overpass attic queries: the imagery date of each AOI and this fixed date.
   current_date: "2026-12-05"
-  # overpass-api.de answered "at capacity" on 2026-12-05. This public instance holds attic data.
-  overpass_url: https://maps.mail.ru/osm/tools/overpass/api
+  # Busy public instances answer 502 or 504; osmnx pauses 55 s and retries.
+  overpass_url: https://overpass-api.de/api
   max_query_area_km2: 50 # osmnx splits larger query areas
   pad_deg: 0.002 # padding of the query area around the zoom 15 tiles that touch the chips
   query_values: [motorway, trunk, primary, secondary, tertiary, unclassified, residential,

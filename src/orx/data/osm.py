@@ -94,6 +94,8 @@ def fetch(area: shapely.Geometry, date: str, osm: DictConfig) -> gpd.GeoDataFram
 
     cache = data_dir() / "cache" / "osmnx"
     ox.settings.cache_folder = str(cache)
+    ox.settings.log_file = True  # progress and retries also reach the orx log
+    ox.settings.logs_folder = str(data_dir() / "logs" / "osmnx")
     ox.settings.overpass_url = osm.overpass_url
     ox.settings.overpass_rate_limit = False  # osmnx still pauses and retries on 429, 502, and 504
     ox.settings.requests_timeout = 900

@@ -1,23 +1,40 @@
 # Data card
 
-No dataset is downloaded yet. Phase 1 adds counts, imagery dates with their sources, SHA-256 checksums, and the label noise table. The licenses below come from the build plan. Each license is verified against its source before download, and the status column records the result.
+This card lists every dataset, its license, and its role. Phase 1 data live under `ORX_DATA_DIR` (default `data/`), which is not committed. SHA-256 manifests and derived tables are committed in `results/data/`.
 
-| Dataset | Role | License from the plan | Redistribution | Status |
+## Licenses
+
+| Dataset | Role | License | Redistribution | Status |
 |---|---|---|---|---|
-| SpaceNet 3 roads: Vegas, Paris, Shanghai, Khartoum | Track A imagery; human labels for validation and test | CC BY-SA 4.0 | Derived label rasters share alike | Not downloaded; license not verified |
-| SpaceNet 5 roads: Moscow, Mumbai | Additional training geography; out-of-distribution test | CC BY-SA 4.0 | Derived label rasters share alike | Not downloaded; license not verified |
-| OpenStreetMap via Overpass at the imagery date | Training labels | ODbL | Derived databases stay ODbL; attribution "© OpenStreetMap contributors" | Not downloaded |
-| Overture transportation segments | Current training labels | ODbL | As OpenStreetMap | Not downloaded |
-| DeepGlobe roads | Training data for the DeepGlobe baseline | Research terms; check | No redistribution | Not downloaded; needs the user's Kaggle credentials |
-| Massachusetts roads (Mnih, 2013) | Out-of-distribution test | Check terms | No redistribution | Not downloaded |
-| PDOK aerial orthophoto RGB, 8 cm | Track B imagery | CC BY 4.0 | With attribution | Not downloaded |
-| BGT `wegdeel` | Drivable surface labels | Expected CC0 | To verify | Not downloaded |
-| Rijkswaterstaat markings (`rws_1gis`) | Real marking labels | Expected CC0 | To verify | Not downloaded |
-| DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Not requested; needs the user's registration |
-| Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Not downloaded |
-| Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project) | Yes | Not generated |
-| Gold test set | Final Track B evaluation | CC BY 4.0 (this project) | Yes | Not annotated; needs the user |
+| SpaceNet 3 roads: Vegas, Paris, Shanghai, Khartoum | Track A imagery; human labels for validation and test | CC BY-SA 4.0, stated at https://spacenet.ai/spacenet-roads-dataset/ | Derived label rasters share alike | Downloading (Phase 1) |
+| SpaceNet 5 roads: Moscow, Mumbai | Additional training geography; out-of-distribution test | CC BY-SA 4.0, stated at https://spacenet.ai/sn5-challenge/ | Derived label rasters share alike | Downloading (Phase 1) |
+| OpenStreetMap, two Overpass attic snapshots | Training labels | ODbL 1.0 (https://www.openstreetmap.org/copyright) | Derived databases stay ODbL; attribution "© OpenStreetMap contributors" | Querying (Phase 1) |
+| DeepGlobe roads (Kaggle mirror `balraj98/deepglobe-road-extraction-dataset`) | Training data for the DeepGlobe baseline | Research terms; to verify at download | No redistribution | Waiting for the user's Kaggle token |
+| Massachusetts roads (Mnih, 2013), test split | Out-of-distribution test | No license stated at https://www.cs.toronto.edu/~vmnih/data/; the page asks for a citation of the thesis | No redistribution | Downloaded |
+| PDOK aerial orthophoto RGB, 8 cm | Track B imagery | CC BY 4.0 | With attribution | Phase 5 |
+| BGT `wegdeel` | Drivable surface labels | Expected CC0 | To verify | Phase 5 |
+| Rijkswaterstaat markings (`rws_1gis`) | Real marking labels | Expected CC0 | To verify | Phase 5 |
+| DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Phase 5; needs the user's registration |
+| Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Phase 5 |
+| Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project) | Yes | Phase 5 |
+| Gold test set | Final Track B evaluation | CC BY 4.0 (this project) | Yes | Phase 5; needs the user |
 
-## Synthetic smoke tiles
+Overture transportation segments are not used. Section "OSM snapshots" gives the reason.
 
-`orx smoke` writes 24 synthetic tiles of 128 x 128 px at a nominal ground sampling distance (GSD) of 0.6 m: 16 for training, 4 for validation, and 4 for testing. `src/orx/data/synth_roads.py` draws light gray polylines on smooth textured ground and rasterizes every road as a 5 px label. The tiles test the code path only and carry no information about real roads.
+## SpaceNet chips
+
+The public bucket `spacenet-dataset` was listed over HTTPS on 2026-12-05. `orx data spacenet` downloads the PS-RGB chips and the `geojson_roads_speed` labels. `results/data/manifest_spacenet.csv` holds the size, ETag, and SHA-256 of every file.
+
+| AOI | Challenge | PS-RGB chips | Chips with human labels | Pixel type | Imagery date | Date source |
+|---|---|---|---|---|---|---|
+| Vegas | SN3 | 989 | 981 | uint16 | 2015-10-22 | Van Etten et al. (2018), Table 1 |
+| Paris | SN3 | 310 | 257 | uint16 | 2016-02-29 | Van Etten et al. (2018), Table 1 |
+| Shanghai | SN3 | 1,198 | 1,028 | uint16 | 2015-06-06 | Van Etten et al. (2018), Table 1 |
+| Khartoum | SN3 | 283 | 283 | uint16 | 2015-04-13 | Van Etten et al. (2018), Table 1 |
+| Moscow | SN5 | 1,353 | 1,353 | uint8 | 2018-02-13 | https://www.spacenet.ai/moscow/ (catalog ID 1040010038B6B100) |
+| Mumbai | SN5 | 1,016 | 1,016 | uint8 | 2018-01-06 | https://www.spacenet.ai/mumbai/ (catalog ID 1040010036125500) |
+| Total | | 5,149 | 4,918 | | | |
+
+SpaceNet 3 reuses the SpaceNet 2 WorldView-3 imagery in 400 m chips, so the SpaceNet 2 acquisition dates apply (Van Etten et al., 2018, arXiv:1807.01232). 231 SpaceNet 3 chips have imagery but no label file in `geojson_roads_speed` or in `geojson_roads`. These chips can serve OSM-supervised training and never enter validation or test.
+
+All chips are 1300 x 1300 px in EPSG:4326 with a pixel spacing of 2.7e-6 degrees on both axes. A pixel therefore spans 0.30 m north to south and 0.30 m times the cosine of the latitude east to west. After warping to 0.6 m in the UTM zone of the AOI, a Khartoum chip measures 630 x 650 px. The plan's figure of 650 x 650 px holds only at the equator.

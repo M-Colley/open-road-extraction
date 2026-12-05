@@ -63,3 +63,29 @@ After a resume, Lightning replays the end of the restored epoch before any valid
 2. ViT-L with a DPT head fits batch 2 at 512 x 512 px under the memory cap. Equal batch sizes across configurations need gradient accumulation (batch 8 as 2 x 4).
 
 Phase 0 passed its acceptance criteria on 2026-12-05.
+
+## Phase 1: Track A data (started 2026-12-05, in progress)
+
+Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`). Logs are in `D:/orx/logs/`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| SpaceNet listing | `orx data spacenet` (listing step) | 5,149 PS-RGB chips and 4,918 label files in six AOIs. 231 SpaceNet 3 chips (Vegas 8, Paris 53, Shanghai 170) have no label file in `geojson_roads_speed` or `geojson_roads`. |
+| SpaceNet download | `orx data spacenet --workers 6` | Running. Labels download first, then imagery from the smallest AOI to the largest. The link delivered 1.0 to 1.8 MB/s. |
+| Massachusetts | `orx data massachusetts` | 49 test images and 49 maps (98 files, 0.44 GB) resampled to 0.6 m (2500 x 2500 px). The first run failed with two read timeouts on the Toronto server, and the second run resumed and finished. A third run skipped all files. |
+| DeepGlobe | `orx data deepglobe` | Not run. The Kaggle token is missing from `%USERPROFILE%\.kaggle\kaggle.json`. |
+| OSM snapshots | `orx data osm --aoi khartoum paris mumbai moscow vegas shanghai` | Running against `https://overpass-api.de/api`. |
+| Unit tests | `uv run pytest` | 112 tests pass in 56.9 s. The new data tests found one bug (`road_width` wrote into a read-only array when no `width` tag was missing), which is fixed. |
+| Real-chip check | `process_chip` on three Khartoum chips | Images and human labels align (visual check). 46 of the first 205 Khartoum chips have less than 60% valid pixels, and some have none. |
+
+### Decisions and deviations
+
+1. The current OSM snapshot is an Overpass attic query at 2026-12-05 instead of Overture segments. Both snapshots then share one query, one tag schema, and one way identity, so M4 measures the label date alone. Overture segments carry no `lanes` tag, which the class-aware widths (M3) need. The fixed date keeps the current snapshot reproducible.
+2. Chips are warped to the UTM zone of their AOI at exactly 0.6 m with grid origins on multiples of 0.6 m. The raw chips use 2.7e-6 degree pixels on both axes, so they are narrower than tall in metres. A Khartoum chip becomes 630 x 650 px instead of the plan's 650 x 650 px.
+3. The 2nd to 98th percentile stretch also applies to the 8-bit SpaceNet 5 chips, so every AOI shares one radiometric mapping. Pixels without data stay 0 and are ignored (255) in every label set.
+4. The 231 chips without human labels can enter OSM-supervised training and never enter validation or test.
+5. The ohsome API was a candidate for historical snapshots. Its v1 endpoints were retired on 2026-11-30, and v2 requires an API key from an account. It is not used.
+
+### Problems found and fixed
+
+1. On 2026-12-05 `overpass-api.de` answered 502 "at capacity" and let `/api/status` time out. osmnx waits for `/api/status` with the request timeout (900 s) before each query, so the first run stalled. The status check is now off, and osmnx pauses 55 s and retries on 429, 502, and 504. A trial of two public instances returned the same 538 ways for an attic query in Khartoum. `orx data osm` checks that the server's `timestamp_osm_base` is not older than the snapshot date. It also deletes cached responses that carry an Overpass `remark` (a timeout or a runtime error) and fails, so incomplete results never enter the snapshots.
