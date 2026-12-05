@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from orx.data.card import MARKER, fill, md, tables
+from orx.data.card import MARKER, class_tables, fill, md, tables
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +20,11 @@ def test_fill_replaces_known_tables_only():
     out = fill(text, {"A": "| new |"})
     assert out == text.replace("old", "| new |")
     assert fill(out, {"A": "| new |"}) == out
+
+
+def test_class_tables_ignore_row_order():
+    cl = pd.read_csv(ROOT / "results" / "data" / "noise_by_class.csv")
+    assert class_tables(cl) == class_tables(cl.sample(frac=1, random_state=0))
 
 
 def test_card_matches_committed_results():

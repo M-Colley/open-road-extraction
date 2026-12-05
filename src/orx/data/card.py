@@ -54,8 +54,9 @@ def _plain(v) -> str:
     return "" if pd.isna(v) else f"{v:.2f}"
 
 
-def _by_order(df: pd.DataFrame) -> pd.DataFrame:
-    return df.assign(_o=df["aoi"].map(ORDER.index)).sort_values("_o").drop(columns="_o")
+def _by_order(df: pd.DataFrame, *keys: str) -> pd.DataFrame:
+    order = df.assign(_o=df["aoi"].map(ORDER.index))
+    return order.sort_values(["_o", *keys], kind="stable").drop(columns="_o")
 
 
 def osm_tables(osm: pd.DataFrame) -> dict[str, str]:
@@ -183,7 +184,7 @@ def noise_tables(nz: pd.DataFrame, per_chip: pd.DataFrame, min_matched: int = 50
 
 def class_tables(cl: pd.DataFrame, snapshot: str = "now") -> dict[str, str]:
     """Commission by OSM class group; 3 to 10 m share by the `oneway` tag of the nearest way."""
-    cl = _by_order(cl[cl["snapshot"] == snapshot])
+    cl = _by_order(cl[cl["snapshot"] == snapshot], "side", "by", "key")
     osm = cl[(cl["side"] == "osm") & (cl["by"] == "class")]
     ct = pd.DataFrame(
         {
