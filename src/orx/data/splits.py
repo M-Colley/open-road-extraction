@@ -98,7 +98,7 @@ def chip_counts(chips: pd.DataFrame) -> pd.DataFrame:
 
 
 def run(aois: list[str] | None = None, force: bool = False) -> pd.DataFrame:
-    """Write `results/data/chips.csv`, the chip counts, the QA mosaic, and the OSM noise table."""
+    """Write `results/data/chips.csv`, the chip counts, the QA mosaic, and the OSM noise tables."""
     cfg = load_data_config("spacenet")
     zoom = cfg.tile_filter.zoom
     frames = []
@@ -127,7 +127,8 @@ def run(aois: list[str] | None = None, force: bool = False) -> pd.DataFrame:
 
         shown = chips[chips["pass_valid"] & chips["has_human"]]
         qa_mosaic(shown, data_dir() / cfg.root, out / "qa_mosaic.jpg", seed=cfg.split.seed)
-        table = noise_table(chips, cfg)
+        table, per_chip = noise_table(chips, cfg)
         table.to_csv(out / "noise_osm_vs_human.csv", index=False, lineterminator="\n")
+        per_chip.to_csv(out / "noise_per_chip.csv", index=False, lineterminator="\n")
         log.info("noise table:\n%s", table.to_string(index=False))
     return chips

@@ -66,6 +66,34 @@ def nearest_vector(
     return d, v
 
 
+def chip_of(points: np.ndarray, footprints: np.ndarray) -> np.ndarray:
+    """Index of the first footprint that holds each point; -1 for points outside all of them."""
+    out = np.full(len(points), -1)
+    if len(points) and len(footprints):
+        tree = shapely.STRtree(np.asarray(footprints, dtype=object))
+        ip, ic = tree.query(points, predicate="intersects")
+        ip, first = np.unique(ip, return_index=True)
+        out[ip] = ic[first]
+    return out
+
+
+def chip_medians(owner: np.ndarray, d: np.ndarray, v: np.ndarray, n_chips: int) -> pd.DataFrame:
+    """Matched samples and medians of distance and (x, y) vector per chip, for finite `d`."""
+    ok = (owner >= 0) & np.isfinite(d)
+    frame = pd.DataFrame({"chip": owner[ok], "d": d[ok], "dx": v[ok, 0], "dy": v[ok, 1]})
+    g = frame.groupby("chip")
+    out = pd.DataFrame(
+        {
+            "matched": g.size(),
+            "offset_median_m": g["d"].median(),
+            "shift_east_m": g["dx"].median(),
+            "shift_north_m": g["dy"].median(),
+        }
+    ).reindex(range(n_chips))
+    out["matched"] = out["matched"].fillna(0).astype(int)
+    return out.reset_index(drop=True)
+
+
 def _lines(geoms, mask: shapely.Geometry) -> np.ndarray:
     """Parts of `geoms` inside `mask` as single LineStrings."""
     clipped = shapely.intersection(np.asarray(geoms, dtype=object), mask)
@@ -88,12 +116,17 @@ def _share(weights: np.ndarray, far: np.ndarray) -> float:
     return float(weights[far].sum() / weights.sum()) if weights.sum() > 0 else float("nan")
 
 
-def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
-    """One row per AOI plus an `all` row; lengths in km, shares in [0, 1], offsets in m."""
+def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The AOI table and the per-chip table.
+
+    The AOI table has one row per AOI plus an `all` row; lengths in km, shares in [0, 1], offsets
+    in m. The per-chip table holds, per training chip and snapshot, the matched human samples and
+    their median offset and shift. Medians of chips with few matched samples are noisy.
+    """
     nc = cfg.noise
     tol, window, step = nc.tolerance_m, nc.offset_window_m, nc.step_m
     processed = gpd.read_parquet(data_dir() / cfg.root / "processed.parquet")
-    rows, sums = [], []
+    rows, sums, per_chip = [], [], []
     for key in cfg.aois:
         train = chips[(chips["aoi"] == key) & (chips["split"] == "train") & chips["has_human"]]
         train = train[train["id"].isin(processed["id"])]
@@ -111,6 +144,9 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
             osm[snap], osm_ref[snap] = _lines(geoms, footprint), _lines(geoms, reach)
         row = {"aoi": key, "chips": len(train), "human_km": h_w.sum() / 1e3}
         s = {"aoi": key, "h_w": h_w.sum()}
+        owner = chip_of(h_pts, fp.geometry.to_numpy())
+        chip_rows = [pd.DataFrame({"id": fp["id"].to_numpy(), "aoi": key})]
+        chip_rows[0]["human_samples"] = np.bincount(owner[owner >= 0], minlength=len(fp))
         for snap in SNAPSHOTS:
             o_pts, o_w = sample_points(osm[snap], step)
             d_h, v_h = nearest_vector(h_pts, osm_ref[snap], window)
@@ -126,6 +162,13 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
                 row[f"shift_{axis}_{snap}_m"] = (
                     float(np.median(v_h[matched, k])) if matched.any() else np.nan
                 )
+            medians = chip_medians(owner, d_h, v_h, len(fp))
+            # offset_median_m -> offset_median_now_m, as in the AOI table
+            medians.columns = [
+                f"{c.removesuffix('_m')}_{snap}" + ("_m" if c.endswith("_m") else "")
+                for c in medians.columns
+            ]
+            chip_rows.append(medians)
             s |= {
                 f"o_w_{snap}": o_w.sum(),
                 f"omit_{snap}": h_w[d_h > tol].sum(),
@@ -140,6 +183,7 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
         s |= {"added": now_w[far_now].sum(), "removed": date_w[far_date].sum()}
         rows.append(row)
         sums.append(s)
+        per_chip.append(pd.concat(chip_rows, axis=1))
     table = pd.DataFrame(rows)
     if len(sums) > 1:
         t = pd.DataFrame(sums).drop(columns="aoi").sum()
@@ -153,4 +197,5 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
         total["added_since_date"] = t["added"] / t["o_w_now"]
         total["removed_since_date"] = t["removed"] / t["o_w_date"]
         table = pd.concat([table, pd.DataFrame([total])], ignore_index=True)
-    return table.round(4)
+    chip_table = pd.concat(per_chip, ignore_index=True) if per_chip else pd.DataFrame()
+    return table.round(4), chip_table.round(3)

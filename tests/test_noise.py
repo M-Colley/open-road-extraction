@@ -4,13 +4,42 @@ import numpy as np
 import pytest
 import shapely
 
-from orx.data.noise import nearest_distance, nearest_vector, sample_points
+from orx.data.noise import (
+    chip_medians,
+    chip_of,
+    nearest_distance,
+    nearest_vector,
+    sample_points,
+)
 
 
 @pytest.fixture(autouse=True)
 def _env(tmp_path, monkeypatch):
     monkeypatch.setenv("ORX_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ORX_ROOT", str(tmp_path / "repo"))
+
+
+def test_chip_of():
+    boxes = np.array([shapely.box(0, 0, 10, 10), shapely.box(10, 0, 20, 10)], dtype=object)
+    pts = shapely.points([(5, 5), (15, 5), (10, 5), (50, 50)])
+    owner = chip_of(pts, boxes)
+    assert owner[:2].tolist() == [0, 1]
+    assert owner[2] in (0, 1)  # on the shared edge: one of both
+    assert owner[3] == -1
+    assert chip_of(np.empty(0, dtype=object), boxes).shape == (0,)
+    assert (chip_of(pts, np.empty(0, dtype=object)) == -1).all()
+
+
+def test_chip_medians():
+    owner = np.array([0, 0, 0, 1, 1, -1, 0])
+    d = np.array([1.0, 2.0, 3.0, 4.0, np.inf, 9.0, np.inf])
+    v = np.array([[1, 0], [2, 0], [3, 0], [0, -4], [np.nan, np.nan], [9, 9], [np.nan, np.nan]])
+    out = chip_medians(owner, d, v, n_chips=3)
+    assert out["matched"].tolist() == [3, 1, 0]
+    assert out["offset_median_m"].iloc[:2].tolist() == [2.0, 4.0]
+    assert out["shift_east_m"].iloc[:2].tolist() == [2.0, 0.0]
+    assert out["shift_north_m"].iloc[:2].tolist() == [0.0, -4.0]
+    assert out.iloc[2, 1:].isna().all()
 
 
 def test_sample_points():
