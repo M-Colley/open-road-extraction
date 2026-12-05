@@ -3,6 +3,8 @@
 Lines are sampled every `noise.step_m` metres inside the valid footprint of the training chips.
 - Omission: share of human length farther than `noise.tolerance_m` from OSM.
 - Commission: share of OSM length farther than `noise.tolerance_m` from human lines.
+- Omission far and commission far: the parts of these shares without any line of the other
+  source within `noise.offset_window_m`.
 - Lateral offset: median distance from human samples to OSM, over samples within
   `noise.offset_window_m`.
 - Shift: median east and north components of the vector from human samples to the nearest OSM
@@ -150,10 +152,12 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, pd.
         for snap in SNAPSHOTS:
             o_pts, o_w = sample_points(osm[snap], step)
             d_h, v_h = nearest_vector(h_pts, osm_ref[snap], window)
-            d_o = nearest_distance(o_pts, human, tol)
+            d_o = nearest_distance(o_pts, human, window)
             row[f"osm_{snap}_km"] = o_w.sum() / 1e3
             row[f"omission_{snap}"] = _share(h_w, d_h > tol)
             row[f"commission_{snap}"] = _share(o_w, d_o > tol)
+            row[f"omission_far_{snap}"] = _share(h_w, np.isinf(d_h))
+            row[f"commission_far_{snap}"] = _share(o_w, np.isinf(d_o))
             matched = np.isfinite(d_h)
             row[f"offset_median_{snap}_m"] = (
                 float(np.median(d_h[matched])) if matched.any() else np.nan
@@ -173,6 +177,8 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, pd.
                 f"o_w_{snap}": o_w.sum(),
                 f"omit_{snap}": h_w[d_h > tol].sum(),
                 f"commit_{snap}": o_w[d_o > tol].sum(),
+                f"omit_far_{snap}": h_w[np.isinf(d_h)].sum(),
+                f"commit_far_{snap}": o_w[np.isinf(d_o)].sum(),
             }
         now_pts, now_w = sample_points(osm["now"], step)
         date_pts, date_w = sample_points(osm["date"], step)
@@ -192,6 +198,8 @@ def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, pd.
             total[f"osm_{snap}_km"] = t[f"o_w_{snap}"] / 1e3
             total[f"omission_{snap}"] = t[f"omit_{snap}"] / t["h_w"]
             total[f"commission_{snap}"] = t[f"commit_{snap}"] / t[f"o_w_{snap}"]
+            total[f"omission_far_{snap}"] = t[f"omit_far_{snap}"] / t["h_w"]
+            total[f"commission_far_{snap}"] = t[f"commit_far_{snap}"] / t[f"o_w_{snap}"]
             for col in ("offset_median", "shift_east", "shift_north"):
                 total[f"{col}_{snap}_m"] = np.nan  # medians do not pool; see the AOI rows
         total["added_since_date"] = t["added"] / t["o_w_now"]
