@@ -27,7 +27,7 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 
 ## CLI
 
-Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
 
 ## Layout
 
@@ -36,7 +36,7 @@ pyproject.toml  uv.lock  LICENSE (Apache-2.0)  CITATION.cff  README.md  CLAUDE.m
 configs/{data,model,exp}/*.yaml  configs/defaults.yaml
 src/orx/
   cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py viz.py
-  data/{dataset,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise}.py
+  data/{dataset,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card}.py
                                   later: nl synth_layers
   models/{dlinknet,factory}.py    later: heads
   later: graph conflate markings export stats

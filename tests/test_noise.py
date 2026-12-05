@@ -7,8 +7,11 @@ import shapely
 from orx.data.noise import (
     chip_medians,
     chip_of,
+    class_group,
+    class_rows,
     nearest_distance,
-    nearest_vector,
+    nearest_line,
+    sample_owner,
     sample_points,
 )
 
@@ -85,32 +88,75 @@ def test_nearest_distance_takes_nearest_of_many():
     assert nearest_distance(pts, ref, 5.0) == pytest.approx([1.0])
 
 
-def test_nearest_vector():
+def test_nearest_line():
     ref = np.array([shapely.LineString([(0, 0), (10, 0)])], dtype=object)
     pts = np.array([shapely.Point(2, 3), shapely.Point(5, -1), shapely.Point(4, 0)], dtype=object)
     pts = np.append(pts, shapely.Point(50, 50))
-    d, v = nearest_vector(pts, ref, 5.0)
+    d, v, idx = nearest_line(pts, ref, 5.0)
     assert d[:3] == pytest.approx([3, 1, 0])
     assert v[:3] == pytest.approx(np.array([[0, -3], [0, 1], [0, 0]]))
     assert np.isinf(d[3]) and np.isnan(v[3]).all()
+    assert idx.tolist() == [0, 0, 0, -1]
 
 
-def test_nearest_vector_matches_nearest_distance():
+def test_nearest_line_matches_nearest_distance():
     ref = np.array(
         [shapely.LineString([(0, 2), (10, 2)]), shapely.LineString([(0, -1), (10, -1)])],
         dtype=object,
     )
     pts = np.array([shapely.Point(x, y) for x, y in [(5, 0), (5, 0.8), (1, 9)]], dtype=object)
-    d, v = nearest_vector(pts, ref, 5.0)
+    d, v, idx = nearest_line(pts, ref, 5.0)
     assert d == pytest.approx(nearest_distance(pts, ref, 5.0))
     assert v[:2] == pytest.approx(np.array([[0, -1], [0, 1.2]]))
     assert np.hypot(*v[:2].T) == pytest.approx(d[:2])
+    assert idx.tolist() == [1, 0, -1]
 
 
-def test_nearest_vector_empty():
+def test_nearest_line_empty():
     pts = np.array([shapely.Point(0, 0)], dtype=object)
-    d, v = nearest_vector(pts, np.empty(0, dtype=object), 5.0)
+    d, v, idx = nearest_line(pts, np.empty(0, dtype=object), 5.0)
     assert np.isinf(d).all() and np.isnan(v).all() and v.shape == (1, 2)
+    assert idx.tolist() == [-1]
+
+
+def test_class_group():
+    out = class_group(["motorway_link", "trunk", "tertiary_link", "living_street", "service", "x"])
+    assert out.tolist() == [
+        "motorway and trunk",
+        "motorway and trunk",
+        "primary to tertiary",
+        "residential",
+        "service",
+        "other",
+    ]
+
+
+def test_sample_owner_matches_sample_points():
+    lines = np.array(
+        [shapely.LineString([(0, 0), (10, 0)]), shapely.LineString([(0, 5), (2.5, 5)])],
+        dtype=object,
+    )
+    pts, _ = sample_points(lines, 4.0)
+    owner = sample_owner(lines, 4.0)
+    assert owner.tolist() == [0, 0, 0, 1]
+    assert len(owner) == len(pts)
+    assert shapely.get_y(pts[owner == 1]).tolist() == [5.0]
+    assert len(sample_owner(np.empty(0, dtype=object), 1.0)) == 0
+
+
+def test_class_rows():
+    o_w = np.ones(4)
+    o_group = np.array(["service", "service", "residential", "residential"], dtype=object)
+    d_o = np.array([1.0, 5.0, np.inf, 2.0])
+    h_w = np.ones(3)
+    d_h = np.array([1.0, 4.0, np.inf])
+    keys = {"oneway": np.array(["oneway", "oneway", ""], dtype=object)}
+    rows = {(r["side"], r["key"]): r for r in class_rows(3.0, o_w, o_group, d_o, h_w, d_h, keys)}
+    assert rows["osm", "service"]["near"] == 0.5 and rows["osm", "service"]["far"] == 0.0
+    assert rows["osm", "residential"]["far"] == 0.5 and rows["osm", "residential"]["share"] == 0.5
+    human = rows["human", "oneway"]
+    assert human["km"] == pytest.approx(0.002) and human["near"] == 0.5 and human["share"] == 1.0
+    assert ("human", "") not in rows
 
 
 def test_nearest_distance_empty():

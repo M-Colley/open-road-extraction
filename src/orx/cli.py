@@ -95,6 +95,15 @@ def cmd_split(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_card(args: argparse.Namespace) -> int:
+    from orx.data.card import run
+
+    unchanged = run()
+    if unchanged:
+        print("tables without data:", ", ".join(unchanged))
+    return 0
+
+
 def cmd_smoke(args: argparse.Namespace) -> int:
     from orx.smoke import run_smoke
 
@@ -134,6 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--aoi", nargs="+", help="subset of areas; outputs then hold only these")
     p.add_argument("--force", action="store_true", help="recompute existing outputs")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("card", help="fill the data card tables from results/data")
+    p.set_defaults(func=cmd_card)
 
     p = sub.add_parser("train", help="train one experiment and seed")
     _exp_args(p)
