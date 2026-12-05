@@ -113,6 +113,7 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
     done = gpd.read_parquet(table_path) if table_path.is_file() and not force else None
     lab, gsd = cfg.labels, float(cfg.gsd_m)
     frames = [] if done is None else [done]
+    done_ids = set() if done is None else set(done["id"])
     for key in aois or list(cfg.aois):
         index = chip_index(key, zoom=cfg.tile_filter.zoom)
         crs = aoi_crs(index)
@@ -123,9 +124,9 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
             if not (src.is_file() and src.stat().st_size == row.raw_size):
                 missing += 1
                 continue
-            sets = [s for s in lab.sets if s != "human_fixed" or row.raw_label]
-            fresh = done is not None and row.id in set(done["id"])
-            if fresh and all(p.is_file() for p in _expected(root, row.id, sets)):
+            has_human = isinstance(row.raw_label, str)  # NaN for chips without labels
+            sets = [s for s in lab.sets if s != "human_fixed" or has_human]
+            if row.id in done_ids and all(p.is_file() for p in _expected(root, row.id, sets)):
                 continue
             grid = chip_grid(row.geometry.bounds, crs, gsd)
             reach = shapely.box(*grid.bounds).buffer(lab.max_width_m * lab.ignore_factor)
@@ -149,7 +150,7 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
                     "grid": grid,
                     "pct": tuple(cfg.stretch_percentiles),
                     "half_width": lab.half_width_m,
-                    "human": raw_dir() / row.raw_label if row.raw_label else None,
+                    "human": raw_dir() / row.raw_label if has_human else None,
                     "sets": {k: v for k, v in osm_sets.items() if k in sets},
                 }
             )
