@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Large or licensed data and training outputs
+/data/
+/runs/
+lightning_logs/
+*.ckpt
+
+# Local machine settings
+.env
+.claude/settings.local.json

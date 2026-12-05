@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software, cite it as below. Cite Bonafilia et al. (2019) for the original method."
+title: "open-road-extraction: open weakly supervised road and road-marking extraction"
+type: software
+authors:
+  - family-names: Colley
+    given-names: Mark
+license: Apache-2.0
+version: 0.1.0.dev0
+keywords:
+  - road extraction
+  - weak supervision
+  - OpenStreetMap
+  - remote sensing
+  - lane markings
+references:
+  - type: conference-paper
+    title: "Building high resolution maps for humanitarian aid and development with weakly- and semi-supervised learning"
+    authors:
+      - family-names: Bonafilia
+        given-names: Derrick
+      - family-names: Yang
+        given-names: David
+      - family-names: Gill
+        given-names: James
+      - family-names: Basu
+        given-names: Saikat
+    collection-title: "Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops"
+    year: 2019
+  - type: conference-paper
+    title: "D-LinkNet: LinkNet with pretrained encoder and dilated convolution for high resolution satellite imagery road extraction"
+    authors:
+      - family-names: Zhou
+        given-names: Lichen
+      - family-names: Zhang
+        given-names: Chuang
+      - family-names: Wu
+        given-names: Ming
+    collection-title: "Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops"
+    year: 2018
+    start: 182
+    end: 186

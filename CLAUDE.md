@@ -1,0 +1,73 @@
+# CLAUDE.md
+
+This repository is an open reimplementation of Meta's weakly supervised road extraction (Bonafilia et al., CVPRW 2019). It adds a controlled ablation of 2021 to 2026 methods and a prototype for imagery to layered road features. The build plan is `docs/plan.md`. The run log with commands, outcomes, and open issues is `docs/progress.md`.
+
+## Execution protocol
+
+Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only when the previous phase passes its acceptance criteria. Commit after every completed step with a descriptive message. Keep `docs/progress.md` current with what ran, the exact command, the outcome, and open issues.
+
+## Rules
+
+1. Reuse libraries. Custom code is limited to glue, the D-LinkNet center block and decoder, and the synthetic layer renderer. The stack is listed below.
+2. Use permissive licenses (Apache-2.0, MIT, BSD) for all code dependencies. Record every dataset license in `docs/data_card.md` and every weight license in `docs/model_card.md`.
+3. Keep the code platform independent. Use `pathlib`, Python entry points, and pip wheels. rasterio and pyproj bundle GDAL and PROJ. Pipeline steps are Python commands. Do not add bash or PowerShell scripts.
+4. Make every step re-runnable and cached. A step skips valid existing outputs. `--force` recomputes. A failed training run resumes from its last checkpoint.
+5. Never invent, estimate, or extrapolate a result. Report failures with the command and the relevant log excerpt.
+6. Use lower-tier models (Sonnet, Haiku) through subagents for mechanical work: download scripts, unit tests, boilerplate, and plotting. Keep planning, experiment design, statistics, and interpretation on the top-tier model.
+7. Write prose in the HCI style: short declarative sentences, claims before evidence, no dashes as punctuation, no marketing words, one paragraph per line. Check README and report prose with mechcheck (https://github.com/M-Colley/mechcheck). In LaTeX, use `\autoref` and `\citet`.
+8. Stop and ask the user before: choosing the project folder; accepting gated model licenses with their Hugging Face account (DINOv3, SAM 3); using Kaggle credentials; registering for SkyScapes; any single download above 50 GB; any manual annotation; exceeding the agreed compute budget; creating the public GitHub repository.
+
+## Environment and commands
+
+- Install with `uv sync --extra cu132` on NVIDIA GPUs (CUDA 13.2 wheels) and `uv sync --extra cpu` elsewhere and in CI. Commit `uv.lock`.
+- Python version: `.python-version`. Auto-fix first: `uv run ruff check --fix` and `uv run ruff format`. Test with `uv run pytest` and `uv run orx smoke`.
+- `ORX_DATA_DIR` and `ORX_RUNS_DIR` move data and runs to another drive. The defaults `data/` and `runs/` are gitignored. `results/` holds committed per-run CSV and per-tile metrics.
+- Config merge order: `configs/defaults.yaml`, `configs/data/<data_config>.yaml`, `configs/model/<model_config>.yaml`, `configs/exp/<exp>.yaml`, then CLI dotlist overrides such as `train.max_steps=100`.
+- Runs live in `runs/<name>/seed<k>`. `done.json` marks a finished run. A run without it resumes from `checkpoints/last.ckpt`.
+
+## CLI
+
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report`, `orx smoke`. Implemented: `env`, `train`, `eval`, `smoke`. Add each command in the phase that needs it.
+
+## Layout
+
+```
+pyproject.toml  uv.lock  LICENSE (Apache-2.0)  CITATION.cff  README.md  CLAUDE.md
+configs/{data,model,exp}/*.yaml  configs/defaults.yaml
+src/orx/
+  cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py
+  data/{dataset,synth_roads}.py   later: spacenet osm deepglobe massachusetts nl tiles rasterize splits synth_layers
+  models/{dlinknet,factory}.py    later: heads
+  later: graph conflate markings export stats viz
+third_party/apls/   vendored CosmiQ APLS at a pinned commit with its license (Phase 4)
+tests/  docs/{plan,progress,preregistration,data_card,model_card,report}.md  results/
+data/  runs/        gitignored
+```
+
+## Stack
+
+| Purpose | Package | License |
+|---|---|---|
+| Deep learning | torch, torchvision | BSD-3 |
+| Training loop, devices, bf16, checkpoints, CSV logs | lightning | Apache-2.0 |
+| Encoders and decoders (UNet, UPerNet, DPT) | segmentation-models-pytorch, timm | MIT, Apache-2.0 |
+| clDice loss, Gaussian sliding-window inference | monai | Apache-2.0 |
+| DINOv3 and SAM 3 loading | transformers, huggingface_hub | Apache-2.0 |
+| LoRA fine-tuning (optional) | peft | Apache-2.0 |
+| Satlas weights, geo samplers (optional) | torchgeo | MIT |
+| Joint image and mask augmentation | torchvision.transforms.v2 or kornia | BSD-3, Apache-2.0 |
+| Raster and vector IO, tile math | rasterio, shapely, pyproj, geopandas, pyarrow, mercantile | BSD-3, BSD-3, MIT, BSD-3, Apache-2.0, BSD-3 |
+| OSM access | osmnx, overturemaps | MIT, MIT |
+| Skeletons and graphs | scikit-image, skan, networkx | BSD-3 |
+| Statistics and tables | scipy, statsmodels, pandas | BSD-3 |
+| Synthetic rendering | opencv-python-headless | Apache-2.0 |
+| Plots | matplotlib | PSF-based |
+| Configs | omegaconf | BSD-3 |
+| Simulation export and checks | scenariogeneration, eclipse-sumo, lanelet2 (optional) | MPL-2.0, EPL-2.0, BSD-3 |
+| Annotation | CVAT or Label Studio | MIT, Apache-2.0 |
+
+AlbumentationsX is AGPL-3.0 and stays out. If torchvision v2 lacks a needed transform, pin `albumentations==2.0.8` (MIT). CI runs `pytest` and `orx smoke` on CPU on Ubuntu, Windows, and macOS.
+
+## Licensing
+
+Code is Apache-2.0. SpaceNet is CC BY-SA 4.0, and derived label rasters share alike. OSM and Overture are ODbL with the attribution "© OpenStreetMap contributors", and derived databases remain ODbL. PDOK imagery is CC BY 4.0. BGT and RWS are expected to be CC0 and need verification. DeepGlobe, Massachusetts, SkyScapes, and Argoverse 2 are limited to research or non-commercial use. They are never redistributed, and weights trained on them inherit the restriction. The default released weights use only commercially usable data. Weights derived from DINOv3 carry the DINOv3 License.

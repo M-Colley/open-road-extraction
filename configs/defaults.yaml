@@ -1,0 +1,48 @@
+# Defaults shared by every experiment. Data, model, and experiment files override any key.
+name: null
+data_config: null
+model_config: null
+data:
+  root: null # absolute, or relative to ORX_DATA_DIR
+  manifest: manifest.csv
+  crop: 512
+  gsd_m: 0.6
+  ignore_index: 255
+  num_workers: 8
+augment: # D-LinkNet style: flips, transpose, small affine, colour jitter
+  hflip: true
+  vflip: true
+  transpose: true
+  affine: {p: 0.5, degrees: 10, translate: 0.1, scale: [0.9, 1.1]}
+  color: {p: 0.5, brightness: 0.1, saturation: 0.05, hue: 0.08}
+model: # each model config sets arch, encoder, weights, and norm
+  classes: 1
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+loss:
+  bce: 1.0
+  dice: 1.0
+optim:
+  name: adam
+  lr: 2.0e-4
+  weight_decay: 0.0
+  schedule: plateau # plateau, cosine, or none
+  plateau_factor: 0.2
+  plateau_patience: 3
+  warmup_steps: 500
+train:
+  batch_size: 8
+  max_steps: 20000
+  val_every_steps: 1000 # one epoch; checkpoints and the plateau schedule run per epoch
+  grad_accum: 1
+  precision: auto # bf16-mixed on CUDA, else 32-true
+  accelerator: auto
+  devices: 1
+  cuda_mem_fraction: 0.85 # of free VRAM; raises out-of-memory instead of a silent spill into shared memory
+  log_every_steps: 50
+  progress_bar: null # null shows a bar only on a terminal
+eval:
+  batch_size: 4
+  threshold: 0.5
+  relaxed_tol_m: 2.0
+  pad_multiple: 32
