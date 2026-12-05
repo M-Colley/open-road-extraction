@@ -1,0 +1,130 @@
+"""OSM label noise against SpaceNet human centerlines on the training blocks.
+
+Lines are sampled every `noise.step_m` metres inside the valid footprint of the training chips.
+- Omission: share of human length farther than `noise.tolerance_m` from OSM.
+- Commission: share of OSM length farther than `noise.tolerance_m` from human lines.
+- Lateral offset: median distance from human samples to OSM, over samples within
+  `noise.offset_window_m`.
+- Added and removed: share of current OSM length farther than the tolerance from date-matched OSM,
+  and the reverse.
+"""
+
+from __future__ import annotations
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import shapely
+from omegaconf import DictConfig
+
+from orx.data.osm import SNAPSHOTS, load_roads
+from orx.data.spacenet import raw_dir
+from orx.data.tiles import aoi_crs, chip_index
+from orx.paths import data_dir
+
+
+def sample_points(lines: np.ndarray, step: float) -> tuple[np.ndarray, np.ndarray]:
+    """Points at the centres of equal pieces no longer than `step`, and the piece lengths."""
+    lines = np.asarray(lines, dtype=object)
+    if len(lines) == 0:
+        return np.empty(0, dtype=object), np.empty(0)
+    lengths = shapely.length(lines)
+    n = np.maximum(np.ceil(lengths / step), 1).astype(int)
+    owner = np.repeat(np.arange(len(lines)), n)
+    k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
+    piece = np.repeat(lengths / n, n)
+    return shapely.line_interpolate_point(lines[owner], (k + 0.5) * piece), piece
+
+
+def nearest_distance(points: np.ndarray, lines: np.ndarray, max_distance: float) -> np.ndarray:
+    """Distance from each point to the nearest line; inf beyond `max_distance`."""
+    d = np.full(len(points), np.inf)
+    if len(points) and len(lines):
+        tree = shapely.STRtree(np.asarray(lines, dtype=object))
+        (ip, _), dist = tree.query_nearest(points, max_distance=max_distance, return_distance=True)
+        np.minimum.at(d, ip, dist)
+    return d
+
+
+def _lines(geoms, mask: shapely.Geometry) -> np.ndarray:
+    """Parts of `geoms` inside `mask` as single LineStrings."""
+    clipped = shapely.intersection(np.asarray(geoms, dtype=object), mask)
+    parts = shapely.get_parts(clipped)
+    parts = parts[shapely.get_type_id(parts) == 1]  # LineString
+    return parts[shapely.length(parts) > 0]
+
+
+def _human(chips: pd.DataFrame, crs: str) -> np.ndarray:
+    frames = [gpd.read_file(raw_dir() / p) for p in chips["raw_label"]]
+    frames = [f.set_crs("EPSG:4326") if f.crs is None else f for f in frames if not f.empty]
+    if not frames:
+        return np.empty(0, dtype=object)
+    geoms = pd.concat([f.to_crs(crs).geometry for f in frames], ignore_index=True)
+    merged = shapely.line_merge(shapely.union_all(geoms.dropna().to_numpy()))  # removes duplicates
+    return shapely.get_parts(merged)
+
+
+def _share(weights: np.ndarray, far: np.ndarray) -> float:
+    return float(weights[far].sum() / weights.sum()) if weights.sum() > 0 else float("nan")
+
+
+def noise_table(chips: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
+    """One row per AOI plus an `all` row; lengths in km, shares in [0, 1], offsets in m."""
+    nc = cfg.noise
+    tol, window, step = nc.tolerance_m, nc.offset_window_m, nc.step_m
+    processed = gpd.read_parquet(data_dir() / cfg.root / "processed.parquet")
+    rows, sums = [], []
+    for key in cfg.aois:
+        train = chips[(chips["aoi"] == key) & (chips["split"] == "train") & chips["has_human"]]
+        train = train[train["id"].isin(processed["id"])]
+        if train.empty:
+            continue
+        crs = aoi_crs(chip_index(key, zoom=cfg.tile_filter.zoom))
+        fp = processed[processed["id"].isin(train["id"])].to_crs(crs)
+        footprint = shapely.union_all(fp.geometry.to_numpy())
+        reach = footprint.buffer(window)
+        human = _lines(_human(train, crs), footprint)
+        h_pts, h_w = sample_points(human, step)
+        osm, osm_ref = {}, {}
+        for snap in SNAPSHOTS:
+            geoms = load_roads(key, snap, cfg).to_crs(crs).geometry.to_numpy()
+            osm[snap], osm_ref[snap] = _lines(geoms, footprint), _lines(geoms, reach)
+        row = {"aoi": key, "chips": len(train), "human_km": h_w.sum() / 1e3}
+        s = {"aoi": key, "h_w": h_w.sum()}
+        for snap in SNAPSHOTS:
+            o_pts, o_w = sample_points(osm[snap], step)
+            d_h = nearest_distance(h_pts, osm_ref[snap], window)
+            d_o = nearest_distance(o_pts, human, tol)
+            row[f"osm_{snap}_km"] = o_w.sum() / 1e3
+            row[f"omission_{snap}"] = _share(h_w, d_h > tol)
+            row[f"commission_{snap}"] = _share(o_w, d_o > tol)
+            row[f"offset_median_{snap}_m"] = (
+                float(np.median(d_h[np.isfinite(d_h)])) if np.isfinite(d_h).any() else np.nan
+            )
+            s |= {
+                f"o_w_{snap}": o_w.sum(),
+                f"omit_{snap}": h_w[d_h > tol].sum(),
+                f"commit_{snap}": o_w[d_o > tol].sum(),
+            }
+        now_pts, now_w = sample_points(osm["now"], step)
+        date_pts, date_w = sample_points(osm["date"], step)
+        far_now = nearest_distance(now_pts, osm_ref["date"], tol) > tol
+        far_date = nearest_distance(date_pts, osm_ref["now"], tol) > tol
+        row["added_since_date"] = _share(now_w, far_now)
+        row["removed_since_date"] = _share(date_w, far_date)
+        s |= {"added": now_w[far_now].sum(), "removed": date_w[far_date].sum()}
+        rows.append(row)
+        sums.append(s)
+    table = pd.DataFrame(rows)
+    if len(sums) > 1:
+        t = pd.DataFrame(sums).drop(columns="aoi").sum()
+        total = {"aoi": "all", "chips": int(table["chips"].sum()), "human_km": t["h_w"] / 1e3}
+        for snap in SNAPSHOTS:
+            total[f"osm_{snap}_km"] = t[f"o_w_{snap}"] / 1e3
+            total[f"omission_{snap}"] = t[f"omit_{snap}"] / t["h_w"]
+            total[f"commission_{snap}"] = t[f"commit_{snap}"] / t[f"o_w_{snap}"]
+            total[f"offset_median_{snap}_m"] = np.nan  # medians do not pool; see the AOI rows
+        total["added_since_date"] = t["added"] / t["o_w_now"]
+        total["removed_since_date"] = t["removed"] / t["o_w_date"]
+        table = pd.concat([table, pd.DataFrame([total])], ignore_index=True)
+    return table.round(4)

@@ -44,6 +44,15 @@ def load_config(exp: str | Path, overrides: list[str] | None = None) -> DictConf
     return cfg
 
 
+def load_data_config(name: str, overrides: list[str] | None = None) -> DictConfig:
+    """Data defaults merged with `configs/data/<name>.yaml` and `data.*` dotlist overrides."""
+    cfg = OmegaConf.load(configs_dir() / "defaults.yaml")
+    cfg = OmegaConf.merge(cfg, {"data": OmegaConf.load(configs_dir() / "data" / f"{name}.yaml")})
+    if overrides:
+        cfg = OmegaConf.merge(cfg, OmegaConf.from_dotlist(list(overrides)))
+    return cfg.data
+
+
 def load_model_config(name: str) -> DictConfig:
     """Model defaults merged with `configs/model/<name>.yaml`."""
     base = OmegaConf.load(configs_dir() / "defaults.yaml").model

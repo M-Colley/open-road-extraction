@@ -1,0 +1,7 @@
+key,name,challenge,date,date_source
+vegas,AOI_2_Vegas,SN3_roads,2015-10-22,"Van Etten et al. (2018), arXiv:1807.01232, Table 1; SN3 reuses the SN2 imagery"
+paris,AOI_3_Paris,SN3_roads,2016-02-29,"Van Etten et al. (2018), arXiv:1807.01232, Table 1; SN3 reuses the SN2 imagery"
+shanghai,AOI_4_Shanghai,SN3_roads,2015-06-06,"Van Etten et al. (2018), arXiv:1807.01232, Table 1; SN3 reuses the SN2 imagery"
+khartoum,AOI_5_Khartoum,SN3_roads,2015-04-13,"Van Etten et al. (2018), arXiv:1807.01232, Table 1; SN3 reuses the SN2 imagery"
+moscow,AOI_7_Moscow,SN5_roads,2018-02-13,https://www.spacenet.ai/moscow/ (catalog ID 1040010038B6B100)
+mumbai,AOI_8_Mumbai,SN5_roads,2018-01-06,https://www.spacenet.ai/mumbai/ (catalog ID 1040010036125500)

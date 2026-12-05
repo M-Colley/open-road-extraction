@@ -1,0 +1,103 @@
+"""`orx split`: tile filter counts, spatial block splits, and leave-one-city-out (LOCO) splits.
+
+Blocks are the zoom 15 tiles that contain the chip centroids. Within each AOI, blocks are ordered
+by a seeded SHA-256 hash and assigned to train, val, and test by the cumulative chip count.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+
+import geopandas as gpd
+import mercantile
+import numpy as np
+import pandas as pd
+import shapely
+
+from orx.config import load_data_config
+from orx.data.osm import SNAPSHOTS, load_roads
+from orx.data.tiles import chip_index
+from orx.paths import data_dir, results_dir
+
+log = logging.getLogger(__name__)
+SPLITS = np.array(["train", "val", "test"])
+
+
+def tile_way_counts(index: pd.DataFrame, roads: gpd.GeoDataFrame, zoom: int) -> pd.Series:
+    """Number of distinct road ways that intersect the zoom `zoom` tile of each chip centroid."""
+    tiles = index[["tile_x", "tile_y"]].drop_duplicates().reset_index(drop=True)
+    boxes = [shapely.box(*mercantile.bounds(x, y, zoom)) for x, y in tiles.itertuples(index=False)]
+    tiles = gpd.GeoDataFrame(tiles, geometry=boxes, crs="EPSG:4326")
+    hits = gpd.sjoin(roads[["osmid", "geometry"]], tiles, predicate="intersects")
+    per_tile = hits.groupby(["tile_x", "tile_y"])["osmid"].nunique()
+    keys = pd.MultiIndex.from_frame(index[["tile_x", "tile_y"]])
+    return pd.Series(per_tile.reindex(keys, fill_value=0).to_numpy(), index=index.index)
+
+
+def block_splits(index: pd.DataFrame, seed: int, fractions) -> pd.Series:
+    """train, val, or test per chip; whole blocks per AOI, ordered by a seeded hash."""
+    edges = np.cumsum(fractions)[:-1]
+    out = pd.Series("", index=index.index, dtype=object)
+    for aoi, chips in index.groupby("aoi"):
+        sizes = chips.groupby(["tile_x", "tile_y"]).size()
+        digest = [
+            hashlib.sha256(f"{seed}/{aoi}/{x}/{y}".encode()).hexdigest() for x, y in sizes.index
+        ]
+        order = np.argsort(digest)
+        n = sizes.to_numpy()[order]
+        middle = (np.cumsum(n) - n / 2) / n.sum()
+        names = SPLITS[np.searchsorted(edges, middle, side="right")]
+        split_of = dict(zip(sizes.index[order], names, strict=True))
+        out[chips.index] = [
+            split_of[(x, y)] for x, y in zip(chips.tile_x, chips.tile_y, strict=True)
+        ]
+    return out
+
+
+def scheme_split(chips: pd.DataFrame, scheme: str) -> pd.Series:
+    """Split labels for `block` or `loco_<aoi>`.
+
+    LOCO holds out every chip of one AOI as test. The other AOIs train on their train and test
+    blocks and validate on their val blocks.
+    """
+    if scheme == "block":
+        return chips["split"]
+    if scheme.startswith("loco_"):
+        held_out = scheme.removeprefix("loco_")
+        if held_out not in set(chips["aoi"]):
+            raise ValueError(f"unknown AOI in split scheme {scheme!r}")
+        out = chips["split"].replace({"test": "train"})
+        return out.where(chips["aoi"] != held_out, "test")
+    raise ValueError(f"unknown split scheme {scheme!r}")
+
+
+def run(force: bool = False) -> pd.DataFrame:
+    """Write `results/data/chips.csv` and the OSM noise table."""
+    cfg = load_data_config("spacenet")
+    zoom = cfg.tile_filter.zoom
+    frames = []
+    for key in cfg.aois:
+        index = chip_index(key, zoom=zoom)
+        for snap in SNAPSHOTS:
+            index[f"n_ways_{snap}"] = tile_way_counts(index, load_roads(key, snap, cfg), zoom)
+        frames.append(index.drop(columns="geometry"))
+    chips = pd.concat(frames, ignore_index=True)
+    chips["has_human"] = chips["raw_label"].notna()
+    chips["split"] = block_splits(chips, cfg.split.seed, list(cfg.split.fractions))
+    processed = data_dir() / cfg.root / "processed.parquet"
+    if processed.is_file():
+        done = pd.read_parquet(processed, columns=["id", "width", "height", "valid_frac"])
+        chips = chips.merge(done, on="id", how="left")
+    out = results_dir() / "data"
+    out.mkdir(parents=True, exist_ok=True)
+    chips.to_csv(out / "chips.csv", index=False, lineterminator="\n")
+    summary = chips.groupby(["aoi", "split"]).size().unstack(fill_value=0)
+    log.info("chips per AOI and split:\n%s", summary.to_string())
+    if processed.is_file():
+        from orx.data.noise import noise_table
+
+        table = noise_table(chips, cfg)
+        table.to_csv(out / "noise_osm_vs_human.csv", index=False, lineterminator="\n")
+        log.info("noise table:\n%s", table.to_string(index=False))
+    return chips

@@ -61,7 +61,7 @@ def aoi_dir(aoi: AOI) -> Path:
     return raw_dir() / aoi.challenge / aoi.name
 
 
-def _relpath(f: RemoteFile) -> str:
+def relpath(f: RemoteFile) -> str:
     """spacenet/SN3_roads/train/AOI_2_Vegas/PS-RGB/x.tif -> SN3_roads/AOI_2_Vegas/PS-RGB/x.tif"""
     return f.key.removeprefix("spacenet/").replace("/train/", "/", 1)
 
@@ -69,18 +69,27 @@ def _relpath(f: RemoteFile) -> str:
 def download(
     aois: list[str] | None = None, workers: int = 16, verify: bool = False, force: bool = False
 ) -> pd.DataFrame:
-    """Download PS-RGB chips and road labels for the selected AOIs (default: all six)."""
+    """Download PS-RGB chips and road labels for the selected AOIs (default: all six).
+
+    Labels come first, then the imagery of the smallest AOI first, so early AOIs are complete
+    while later ones still download.
+    """
     sess = http_session(workers)
     selected = [AOIS[k] for k in (aois or AOIS)]
-    files = [
-        f
+    listing = {
+        (a.key, p): list_s3(BUCKET, f"spacenet/{a.challenge}/train/{a.name}/{p}/", sess)
         for a in selected
-        for product in PRODUCTS
-        for f in list_s3(BUCKET, f"spacenet/{a.challenge}/train/{a.name}/{product}/", sess)
-    ]
+        for p in PRODUCTS
+    }
+    labels = [f for (_, p), fs in listing.items() if p != "PS-RGB" for f in fs]
+    images = sorted(
+        (fs for (_, p), fs in listing.items() if p == "PS-RGB"),
+        key=lambda fs: sum(f.size for f in fs),
+    )
+    files = labels + [f for fs in images for f in fs]
     out = results_dir() / "data"
     out.mkdir(parents=True, exist_ok=True)
     aoi_table = pd.DataFrame([asdict(a) for a in AOIS.values()])
     aoi_table.to_csv(out / "spacenet_aois.csv", index=False, lineterminator="\n")
     manifest = out / "manifest_spacenet.csv"
-    return mirror(files, raw_dir(), _relpath, manifest, workers, verify=verify, force=force)
+    return mirror(files, raw_dir(), relpath, manifest, workers, verify=verify, force=force)

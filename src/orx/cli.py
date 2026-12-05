@@ -64,7 +64,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
-DATA_SOURCES = ("spacenet",)
+DATA_SOURCES = ("spacenet", "osm", "massachusetts", "deepglobe")
 
 
 def cmd_data(args: argparse.Namespace) -> int:
@@ -76,6 +76,22 @@ def cmd_data(args: argparse.Namespace) -> int:
         kwargs["aois"] = args.aoi
     table = module.download(**kwargs)
     print(f"{len(table)} files, {table['size'].sum() / 1e9:.2f} GB")
+    return 0
+
+
+def cmd_labels(args: argparse.Namespace) -> int:
+    from orx.data.labels import run
+
+    table = run(args.aoi, workers=args.workers, force=args.force)
+    print(table.groupby("aoi").size().to_string())
+    return 0
+
+
+def cmd_split(args: argparse.Namespace) -> int:
+    from orx.data.splits import run
+
+    chips = run(force=args.force)
+    print(chips.groupby(["aoi", "split"]).size().unstack(fill_value=0).to_string())
     return 0
 
 
@@ -108,6 +124,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="download every file again")
     p.set_defaults(func=cmd_data)
 
+    p = sub.add_parser("labels", help="8-bit images and road label rasters at 0.6 m (Track A)")
+    p.add_argument("--aoi", nargs="+", help="subset of areas (default: all)")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--force", action="store_true", help="recompute existing outputs")
+    p.set_defaults(func=cmd_labels)
+
+    p = sub.add_parser("split", help="tile filter counts, block and LOCO splits, noise table")
+    p.add_argument("--force", action="store_true", help="recompute existing outputs")
+    p.set_defaults(func=cmd_split)
+
     p = sub.add_parser("train", help="train one experiment and seed")
     _exp_args(p)
     p.set_defaults(func=cmd_train)
@@ -129,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("rasterio").setLevel(logging.WARNING)
     warnings.filterwarnings("ignore", message=".*does not have many workers.*")
     return args.func(args)
 

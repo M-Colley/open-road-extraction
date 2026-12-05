@@ -9,6 +9,7 @@ authors = [{ name = "Mark Colley" }]
 requires-python = ">=3.13"
 dependencies = [
     "geopandas>=1.2.1",
+    "kagglehub>=1.0.3",
     "lightning>=2.6.6",
     "matplotlib>=3.11.2",
     "mercantile>=1.2.1",
