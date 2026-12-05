@@ -23,7 +23,7 @@ jobs:
       UV_LOCKED: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv publishes no floating major tag
         with:
           enable-cache: true
       - name: Install the CPU build of torch
