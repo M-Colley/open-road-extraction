@@ -25,6 +25,7 @@ from omegaconf import DictConfig
 
 from orx.ablate import load_matrix, runs
 from orx.config import load_config
+from orx.metrics import summarize
 from orx.paths import results_dir, runs_dir
 from orx.stats import block_ci, holm, paired_test
 
@@ -90,6 +91,14 @@ def _evals(names: list[str], seeds, target: str, ckpt: str) -> list[tuple[dict, 
     return out
 
 
+def with_metrics(e: dict, tiles: pd.DataFrame, keys) -> dict:
+    """The evaluation summary `e`. Metrics in `keys` that `e` lacks, because they were added after
+    the evaluation ran, are computed from the tile counts."""
+    if all(k in e for k in keys):
+        return e
+    return summarize(tiles) | e
+
+
 def summary(m: DictConfig) -> pd.DataFrame:
     r = m.report
     rows = []
@@ -99,7 +108,7 @@ def summary(m: DictConfig) -> pd.DataFrame:
             evals = _evals(names, m.seeds, target, r.ckpt)
             if not evals:
                 continue
-            s = pd.DataFrame([e for e, _ in evals])
+            s = pd.DataFrame([with_metrics(e, df, r.metrics) for e, df in evals])
             row = {"group": group, "target": target, "n_runs": len(s), "n_tiles": s.n_tiles.max()}
             for k in r.metrics:
                 row[f"{k}_mean"] = s[k].mean()
@@ -126,7 +135,7 @@ def tests(m: DictConfig) -> pd.DataFrame:
     for t in r.tests:
         a_names = [run_name(e) for e in r.groups[t.a]]
         b_names = [run_name(e) for e in r.groups[t.b]]
-        for target in t.on:
+        for target in t.targets:
             a = per_tile(a_names, m.seeds, target, r.ckpt)
             b = per_tile(b_names, m.seeds, target, r.ckpt)
             ids = a.index.intersection(b.index)
@@ -186,6 +195,15 @@ TITLES = {
     "massachusetts": "Massachusetts",
     "deepglobe": "DeepGlobe",
     "osm": "OSM",
+    "tile_iou_mean": "Mean tile IoU",
+    "precision": "Pixel precision",
+    "recall": "Pixel recall",
+    "completeness": "Completeness",
+    "correctness": "Correctness",
+    "quality": "Quality",
+    "cldice": "clDice",
+    "pred_width_px": "Predicted width (px)",
+    "label_width_px": "Label width (px)",
 }
 
 
@@ -245,7 +263,8 @@ def tables(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame) -> dict[str, str]:
                 for k in metrics
             },
         )
-        out[f"{m.name}: secondary metrics"] = md(sec[["Group", "Target", *metrics]])
+        sec = sec[["Group", "Target", *metrics]].rename(columns={k: _title(k) for k in metrics})
+        out[f"{m.name}: secondary metrics"] = md(sec)
     if not t.empty:
         rows = [
             {

@@ -99,8 +99,12 @@ def test_summarize_pools_counts():
     s = summarize(df)
     assert s["n_tiles"] == 3
     assert s["iou"] == 10 / 30
+    assert s["precision"] == 10 / 20
+    assert s["recall"] == 10 / 20
     assert s["tile_iou_mean"] == 0.5  # the empty tile has an undefined IoU and is skipped
     assert s["completeness"] == 10 / 30
     assert s["correctness"] == 10 / 30
     assert math.isclose(s["quality"], 10 / (30 + 30 - 10))
     assert math.isclose(s["cldice"], 1 / 3)
+    assert math.isclose(s["pred_width_px"], 20 / 30)
+    assert math.isclose(s["label_width_px"], 20 / 30)

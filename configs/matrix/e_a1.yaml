@@ -4,14 +4,15 @@ experiments: [e_a1_osm_vegas, e_a1_osm_paris, e_a1_osm_shanghai, e_a1_osm_kharto
 seeds: [0, 1, 2]
 report:
   ckpt: best
-  metrics: [iou, tile_iou_mean, completeness, correctness, quality, cldice]
+  metrics: [iou, tile_iou_mean, precision, recall, completeness, correctness, quality, cldice,
+    pred_width_px, label_width_px]
   groups:
     osm: [e_a1_osm_vegas, e_a1_osm_paris, e_a1_osm_shanghai, e_a1_osm_khartoum]
     deepglobe: [e_a1_deepglobe]
   targets: [vegas, paris, shanghai, khartoum, massachusetts, deepglobe]
-  # H1: osm minus deepglobe on each target in `on`. Holm correction runs over all tests here.
+  # H1: osm minus deepglobe on each target in `targets`. Holm correction runs over all tests here.
   tests:
-    - {a: osm, b: deepglobe, on: [vegas, paris, shanghai, khartoum, massachusetts]}
+    - {a: osm, b: deepglobe, targets: [vegas, paris, shanghai, khartoum, massachusetts]}
   alpha: 0.05
   seed: 0 # bootstrap seed
   # Bonafilia et al. (2019), single pass IoU. osm on deepglobe is their DeepGlobe validation

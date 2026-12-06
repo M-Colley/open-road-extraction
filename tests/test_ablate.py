@@ -73,3 +73,12 @@ def test_run_stage_selection(fakes):
     failed = ablate.run(path, stages=("eval",))
     assert calls["fit"] == []
     assert failed == ["eval b seed 1 t2"]
+
+
+def test_e_a1_matrix_references_resolve():
+    m = ablate.load_matrix("e_a1")
+    r = m.report
+    assert {e for g in r.groups.values() for e in g} <= set(m.experiments)
+    for t in r.tests:
+        assert {t.a, t.b} <= set(r.groups)
+        assert set(t.targets) <= set(r.targets)

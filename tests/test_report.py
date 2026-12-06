@@ -64,7 +64,7 @@ def matrix(path):
             "metrics": ["iou", "tile_iou_mean"],
             "groups": {"g1": ["a1", "a2"], "g2": ["b1"]},
             "targets": ["t1", "t2", "t3"],
-            "tests": [{"a": "g1", "b": "g2", "on": ["t1", "t2"]}],
+            "tests": [{"a": "g1", "b": "g2", "targets": ["t1", "t2"]}],
             "alpha": 0.05,
             "seed": 0,
             "reference": {"iou": {"g1": {"t1": 0.425}}},
@@ -170,3 +170,17 @@ def test_tables_and_fill_report(env):
     text = doc.read_text(encoding="utf-8")
     assert "old" not in text and "keep" in text
     assert bodies["rep: paired tests"] in text
+
+
+def test_with_metrics_fills_missing_from_counts():
+    skel = dict.fromkeys(
+        ["ref_len", "ref_matched", "ext_len", "ext_matched", "skel_pred", "skel_pred_in_gt"], 1
+    )
+    tiles = pd.DataFrame([{"tp": 10, "fp": 10, "fn": 30, "tn": 0, "skel_gt": 1} | skel])
+    tiles["skel_gt_in_pred"] = 1
+    e = {"iou": 0.9}
+    out = report.with_metrics(e, tiles, ["iou", "precision", "recall"])
+    assert out["iou"] == 0.9  # the evaluation record wins
+    assert out["precision"] == 0.5
+    assert out["recall"] == 0.25
+    assert report.with_metrics(e, tiles, ["iou"]) is e

@@ -82,9 +82,15 @@ def summarize(df: pd.DataFrame) -> dict:
     return {
         "n_tiles": len(df),
         "iou": _div(s.tp, s.tp + s.fp + s.fn),
+        "precision": _div(s.tp, s.tp + s.fp),
+        "recall": _div(s.tp, s.tp + s.fn),
         "tile_iou_mean": float(tile_iou.mean()),
         "completeness": _div(s.ref_matched, s.ref_len),
         "correctness": _div(s.ext_matched, s.ext_len),
         "quality": _div(s.ext_matched, s.ext_len + s.ref_len - s.ref_matched),
         "cldice": _div(2 * tprec * tsens, tprec + tsens),
+        # Road pixels per skeleton pixel: the mean road width in pixels. Skeleton pixel counts
+        # undercount diagonal lengths, so the width reads up to sqrt(2) times high on diagonals.
+        "pred_width_px": _div(s.tp + s.fp, s.skel_pred),
+        "label_width_px": _div(s.tp + s.fn, s.skel_gt),
     }
