@@ -8,8 +8,8 @@ runs), and `results/<matrix>/tests.csv` (paired tests).
 
 Paired tests follow plan Section 8. Each tile's IoU is averaged over the runs of a group that
 evaluated the target. The Wilcoxon signed-rank test runs across tiles, and Holm correction runs
-over all tests of the matrix. The 95% CI of the mean tile IoU difference bootstraps block-level
-means over zoom 15 blocks for SpaceNet chips and over tiles elsewhere.
+over all tests of the matrix. The 95% CI of the mean tile IoU difference resamples whole blocks:
+zoom 15 blocks for SpaceNet chips and single tiles elsewhere.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from orx.ablate import load_matrix, runs
 from orx.config import load_config
@@ -42,7 +42,12 @@ def results_run_dir(name: str, seed: int) -> Path:
 
 
 def collect(m: DictConfig) -> int:
-    """Copy outputs of finished runs into `results/runs`. Returns the number of runs copied."""
+    """Copy outputs of finished runs into `results/runs`. Returns the number of runs copied.
+
+    The M7 grid search of an experiment (`m7_*`) goes to `results/runs/<name>/`. For a run with
+    M5 targets, the settings and the tau_high table of its label set (from the run's saved
+    `config.yaml`) go to the run as `pseudo.json`.
+    """
     n = 0
     for exp, seed in runs(m):
         name = run_name(exp)
@@ -51,9 +56,17 @@ def collect(m: DictConfig) -> int:
             continue
         dst = results_run_dir(name, seed)
         dst.mkdir(parents=True, exist_ok=True)
-        for f in [*(src / c for c in COPY), *sorted(src.glob("eval_*"))]:
+        files = [*(src / c for c in COPY), *sorted(src.glob("eval_*"))]
+        saved = OmegaConf.load(src / "config.yaml") if (src / "config.yaml").is_file() else None
+        if isinstance(saved, DictConfig) and saved.get("pseudo"):
+            from orx.config import data_root
+
+            files.append(data_root(saved) / "labels" / saved.data.label_train / "pseudo.json")
+        for f in files:
             if f.is_file():
                 shutil.copy2(f, dst / f.name)
+        for f in sorted((runs_dir() / name).glob("m7_*")):
+            shutil.copy2(f, dst.parent / f.name)
         logs = sorted((src / "logs").glob("version_*/metrics.csv"))
         if logs:
             frames = [pd.read_csv(p).assign(session=i) for i, p in enumerate(logs)]
@@ -298,9 +311,15 @@ def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | Non
 
 
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Collect and analyze a matrix. Phase 3 matrices (`report.kind: phase3`) use
+    `orx.analysis`."""
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
+    if m.report.get("kind") == "phase3":
+        from orx import analysis
+
+        return analysis.run(m)
     s, t = analyze(m)
     fill_report(m, s, t)
     return s, t

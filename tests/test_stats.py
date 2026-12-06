@@ -72,6 +72,18 @@ def test_block_ci_contains_mean():
     assert block_ci(values, blocks, n_resamples=2000) == (lo, hi)
 
 
+def test_block_ci_targets_the_mean_over_values_with_unequal_blocks():
+    # Four blocks of 10 values near 0.8 and eight single values near 0.2. The mean over values
+    # is 0.7, and the mean of the block means is 0.4.
+    rng = np.random.default_rng(2)
+    blocks = np.concatenate([np.repeat(np.arange(4), 10), np.arange(4, 12)])
+    values = np.where(blocks < 4, 0.8, 0.2) + rng.normal(0, 0.01, blocks.size)
+    values[0] = np.nan  # ignored
+    lo, hi = block_ci(values, blocks, n_resamples=2000)
+    assert lo <= np.nanmean(values) <= hi
+    assert lo > block_means(values, blocks).mean()
+
+
 def test_holm_matches_statsmodels_and_keeps_nan():
     p = np.array([0.01, 0.04, np.nan, 0.03, 0.2])
     out = holm(p)

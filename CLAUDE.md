@@ -37,7 +37,7 @@ configs/{data,model,exp,matrix}/*.yaml  configs/defaults.yaml
 src/orx/
   cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py viz.py
   optim.py graph.py
-  ablate.py report.py stats.py
+  ablate.py report.py stats.py analysis.py figures.py
   data/{dataset,datamodule,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card,pseudo}.py
                                   later: nl synth_layers
   models/{dlinknet,factory,satlas}.py    later: heads

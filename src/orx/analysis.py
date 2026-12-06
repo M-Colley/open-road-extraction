@@ -1,0 +1,585 @@
+"""Phase 3 analysis (docs/preregistration.md): chip metrics per arm, paired comparisons,
+hypothesis decisions, and selections.
+
+The `report` section of a Phase 3 matrix (`kind: phase3`) holds:
+
+- `arms`: label to experiment. An arm uses the matrix seeds, or the `seeds` of a comparison.
+- `targets`: the evaluation targets of the arm summary, `target`: the target of the
+  comparisons, `select_on`: the target of the selections, and `ckpt`.
+- `tests`: the Holm family of superiority tests. An entry has `a`, `b`, `metrics`, and
+  optionally `hypothesis`, `seeds`, `a_tag`, `b_tag`, and `noninferior` ({metric: margin}).
+- `exploratory`: comparisons with unadjusted p-values, in the same format.
+- `differences`: descriptive comparisons, in the same format. The tables show their CIs only.
+- `select`: {name: {candidates: [labels], baseline: label, metric, seeds}}. The candidate with
+  the highest mean over its runs is chosen, and each candidate is compared with the baseline.
+
+Each chip's metric is averaged over the runs of an arm where it is defined. A comparison drops
+the chips that are undefined in every run of either arm and reports their number. The Wilcoxon
+signed-rank test runs over the paired chip values, and the effect size is the matched-pairs
+rank-biserial correlation r. A test favors arm a when its p-value is below alpha and r is
+positive. The 95% CI of the mean chip difference is a BCa bootstrap over the means of zoom 15
+blocks. A non-inferiority check passes when the lower CI bound lies above minus the margin.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+import numpy as np
+import pandas as pd
+from omegaconf import DictConfig
+
+from orx.metrics import tile_scores
+from orx.report import chip_blocks, results_run_dir, run_name
+from orx.stats import block_ci, holm, paired_test
+
+log = logging.getLogger(__name__)
+CHIP_METRICS = ("iou", "completeness", "correctness", "relaxed_f1", "cldice", "apls")
+POOLED_METRICS = (
+    "iou",
+    "completeness",
+    "correctness",
+    "relaxed_f1",
+    "quality",
+    "cldice",
+    "apls_tile_mean",
+    "pred_width_px",
+)
+KINDS = {"tests": "test", "exploratory": "exploratory", "differences": "difference"}
+
+
+def _stem(target: str, ckpt: str, tag: str | None = None) -> str:
+    return f"{target}_{ckpt}_{tag}" if tag else f"{target}_{ckpt}"
+
+
+def run_tiles(
+    name: str, seed: int, target: str, ckpt: str = "best", tag: str | None = None
+) -> pd.DataFrame | None:
+    """Chip counts of one run in `results/runs`, indexed by chip id. None without outputs."""
+    csv = results_run_dir(name, seed) / f"eval_{_stem(target, ckpt, tag)}_tiles.csv"
+    if not csv.is_file():
+        return None
+    return pd.read_csv(csv, dtype={"id": str}).set_index("id")
+
+
+def run_chips(
+    name: str, seed: int, target: str, ckpt: str = "best", tag: str | None = None
+) -> pd.DataFrame | None:
+    """Chip metrics of one run in `results/runs`, indexed by chip id. None without outputs."""
+    df = run_tiles(name, seed, target, ckpt, tag)
+    return None if df is None else tile_scores(df.reset_index()).set_index("id")
+
+
+def run_summaries(
+    name: str, seeds, target: str, ckpt: str = "best", tag: str | None = None
+) -> pd.DataFrame:
+    """The evaluation summaries of the runs of `name` with outputs for `target`."""
+    rows = []
+    for seed in seeds:
+        js = results_run_dir(name, int(seed)) / f"eval_{_stem(target, ckpt, tag)}.json"
+        if js.is_file():
+            rows.append(json.loads(js.read_text()))
+    return pd.DataFrame(rows)
+
+
+def arm_chips(
+    name: str, seeds, target: str, ckpt: str = "best", tag: str | None = None
+) -> tuple[pd.DataFrame, int]:
+    """Chip metrics averaged over the runs where each is defined, and the number of runs."""
+    frames = [f for s in seeds if (f := run_chips(name, int(s), target, ckpt, tag)) is not None]
+    if not frames:
+        return pd.DataFrame(columns=list(CHIP_METRICS)), 0
+    return pd.concat(frames).groupby(level=0).mean(), len(frames)
+
+
+def _blocks_of(ids: pd.Index, blocks: pd.Series) -> np.ndarray:
+    """The block of each chip id. A chip without a known block is its own block."""
+    keys = pd.Series(ids, index=ids, dtype=object)
+    mapped = keys.map(blocks).astype(object)
+    return mapped.where(mapped.notna(), keys).to_numpy(dtype=object)
+
+
+def compare(
+    a: pd.Series, b: pd.Series, blocks: pd.Series, seed: int = 0, n_resamples: int = 10_000
+) -> dict:
+    """Paired comparison of the chip values a minus b over the chips defined in both."""
+    ids = a.index.union(b.index)
+    a, b = a.reindex(ids), b.reindex(ids)
+    ok = (a.notna() & b.notna()).to_numpy()
+    d = (a - b)[ok]
+    blk = _blocks_of(d.index, blocks)
+    low, high = block_ci(d.to_numpy(), blk, n_resamples=n_resamples, seed=seed)
+    return {
+        "n_chips": len(ids),
+        "n_dropped": int((~ok).sum()),
+        "n_blocks": len(set(blk)),
+        **paired_test(a[ok].to_numpy(), b[ok].to_numpy()),
+        "ci_low": low,
+        "ci_high": high,
+    }
+
+
+def block_mean_ci(
+    values: pd.Series, blocks: pd.Series, seed: int = 0, n_resamples: int = 10_000
+) -> tuple[float, float, float]:
+    """Mean of the defined chip values and its block bootstrap 95% CI."""
+    v = values.dropna()
+    if v.empty:
+        return float("nan"), float("nan"), float("nan")
+    low, high = block_ci(v.to_numpy(), _blocks_of(v.index, blocks), n_resamples, seed=seed)
+    return float(v.mean()), low, high
+
+
+class Arms:
+    """Chip tables of the arms of a matrix, cached by arm, seeds, target, and tag."""
+
+    def __init__(self, m: DictConfig):
+        self.m, self.r = m, m.report
+        self._cache: dict = {}
+
+    def name(self, label: str) -> str:
+        return run_name(self.r.arms[label])
+
+    def chips(
+        self, label: str, seeds=None, target: str | None = None, tag: str | None = None
+    ) -> tuple[pd.DataFrame, int]:
+        seeds = tuple(int(s) for s in (self.m.seeds if seeds is None else seeds))
+        target = target or self.r.target
+        key = (label, seeds, target, tag)
+        if key not in self._cache:
+            self._cache[key] = arm_chips(self.name(label), seeds, target, self.r.ckpt, tag)
+        return self._cache[key]
+
+
+def _label(arm: str, tag: str | None) -> str:
+    return f"{arm} ({tag})" if tag else arm
+
+
+def comparisons(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
+    """Every comparison of `tests`, `exploratory`, and `differences`, one row per metric.
+
+    A comparison enters only when both arms have runs. `p_holm` adjusts the superiority tests of
+    `tests` as one family.
+    """
+    r = m.report
+    arms = arms or Arms(m)
+    blocks = chip_blocks()
+    seed, n_res = int(r.get("seed", 0)), int(r.get("n_resamples", 10_000))
+    alpha = float(r.get("alpha", 0.05))
+    rows = []
+    for section, kind in KINDS.items():
+        for spec in r.get(section) or []:
+            seeds = spec.get("seeds")
+            a_tag, b_tag = spec.get("a_tag"), spec.get("b_tag")
+            ca, na = arms.chips(spec.a, seeds, tag=a_tag)
+            cb, nb = arms.chips(spec.b, seeds, tag=b_tag)
+            if na == 0 or nb == 0:
+                continue
+            base = {
+                "kind": kind,
+                "hypothesis": spec.get("hypothesis", ""),
+                "a": _label(spec.a, a_tag),
+                "b": _label(spec.b, b_tag),
+                "runs_a": na,
+                "runs_b": nb,
+            }
+            checks = [(metric, "superiority", np.nan) for metric in spec.metrics]
+            checks += [
+                (k, "noninferiority", float(v)) for k, v in (spec.get("noninferior") or {}).items()
+            ]
+            for metric, test, margin in checks:
+                res = compare(ca[metric], cb[metric], blocks, seed, n_res)
+                rows.append(base | {"metric": metric, "test": test, "margin": margin} | res)
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    family = ((df.kind == "test") & (df.test == "superiority")).to_numpy()
+    df["p_holm"] = np.nan
+    df.loc[family, "p_holm"] = holm(df.loc[family, "p"].to_numpy(), alpha)
+    p = df.p_holm.where(df.kind == "test", df.p).where(df.test == "superiority")
+    df["favors_a"] = (p < alpha) & (df.r_rb > 0)
+    df["favors_b"] = (p < alpha) & (df.r_rb < 0)
+    df["noninferior"] = np.where(df.test == "noninferiority", df.ci_low > -df.margin, np.nan)
+    return df
+
+
+def decide(t: pd.DataFrame) -> pd.DataFrame:
+    """Status of each hypothesis from its confirmatory comparisons (preregistration item 7).
+
+    A comparison holds when every superiority metric favors arm a and every non-inferiority
+    check passes. A hypothesis is supported when every comparison holds, partially supported
+    when at least one holds, and not supported otherwise. A metric that favors arm b
+    contradicts the hypothesis on that comparison. A hypothesis with exploratory comparisons
+    only has no confirmatory test.
+    """
+    rows = []
+    if t.empty:
+        return pd.DataFrame(rows)
+    named = t[t.hypothesis != ""]
+    for h, g in named.groupby("hypothesis", sort=False):
+        conf = g[g.kind == "test"]
+        if conf.empty:
+            rows.append(
+                {
+                    "hypothesis": h,
+                    "comparisons": 0,
+                    "holding": 0,
+                    "status": "no confirmatory test",
+                    "contradicted": "",
+                }
+            )
+            continue
+        holds, against = [], []
+        for (a, b), c in conf.groupby(["a", "b"], sort=False):
+            sup, ni = c[c.test == "superiority"], c[c.test == "noninferiority"]
+            holds.append(bool(sup.favors_a.all() and (ni.noninferior == True).all()))  # noqa: E712
+            against += [f"{a} vs {b}: {x}" for x in sup.metric[sup.favors_b]]
+        n = sum(holds)
+        status = "supported" if n == len(holds) else "partially supported" if n else "not supported"
+        rows.append(
+            {
+                "hypothesis": h,
+                "comparisons": len(holds),
+                "holding": n,
+                "status": status,
+                "contradicted": "; ".join(against),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def arm_summary(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
+    """Per arm and target: pooled metrics (mean and SD over runs) and the mean chip metrics
+    with block bootstrap 95% CIs."""
+    r = m.report
+    arms = arms or Arms(m)
+    blocks = chip_blocks()
+    seed, n_res = int(r.get("seed", 0)), int(r.get("n_resamples", 10_000))
+    rows = []
+    for label in r.arms:
+        for target in r.get("targets") or [r.target]:
+            e = run_summaries(arms.name(label), m.seeds, target, r.ckpt)
+            if e.empty:
+                continue
+            row = {"arm": label, "exp": r.arms[label], "target": target, "n_runs": len(e)}
+            for k in POOLED_METRICS:
+                v = e[k] if k in e else pd.Series(dtype=float)
+                row[k] = float(v.mean()) if len(v) else np.nan
+                row[f"{k}_sd"] = float(v.std(ddof=1)) if len(v) > 1 else np.nan
+            chips, _ = arms.chips(label, target=target)
+            for k in CHIP_METRICS:
+                if k in chips:
+                    mean, low, high = block_mean_ci(chips[k], blocks, seed, n_res)
+                    row |= {f"chip_{k}": mean, f"chip_{k}_low": low, f"chip_{k}_high": high}
+                    row[f"chip_{k}_n"] = int(chips[k].notna().sum())
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def selections(m: DictConfig) -> pd.DataFrame:
+    """The candidates of each selection with their mean validation metric over runs."""
+    r = m.report
+    rows = []
+    for sel, spec in (r.get("select") or {}).items():
+        seeds = spec.get("seeds", m.seeds)
+        target = spec.get("target", r.get("select_on", "val"))
+
+        def value(label: str, seeds=seeds, target=target, metric=spec.metric) -> tuple[float, int]:
+            e = run_summaries(run_name(r.arms[label]), seeds, target, r.ckpt)
+            return (float(e[metric].mean()), len(e)) if metric in e else (np.nan, 0)
+
+        base, _ = value(spec.baseline)
+        vals = {c: value(c) for c in spec.candidates}
+        best = max(
+            (c for c in vals if not np.isnan(vals[c][0])), key=lambda c: vals[c][0], default=None
+        )
+        for c, (v, n) in vals.items():
+            rows.append(
+                {
+                    "selection": sel,
+                    "candidate": c,
+                    "metric": spec.metric,
+                    "target": target,
+                    "n_runs": n,
+                    "value": v,
+                    "baseline": spec.baseline,
+                    "baseline_value": base,
+                    "chosen": c == best,
+                    "beats_baseline": bool(v > base) if not np.isnan(v) else False,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def aoi_summary(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
+    """Mean chip metrics per arm and AOI on the comparison target."""
+    arms = arms or Arms(m)
+    aoi = chip_blocks().str.split("/").str[0]
+    frames = []
+    for label in m.report.arms:
+        chips, n = arms.chips(label)
+        if n == 0:
+            continue
+        g = chips.groupby(aoi.reindex(chips.index).fillna("unknown"))
+        frames.append(g.mean().assign(arm=label, n_chips=g.size()).reset_index(names="aoi"))
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+TITLES = {
+    "iou": "IoU",
+    "completeness": "Completeness",
+    "correctness": "Correctness",
+    "relaxed_f1": "Relaxed F1",
+    "quality": "Quality",
+    "cldice": "clDice",
+    "apls": "APLS",
+    "apls_tile_mean": "Mean APLS",
+    "pred_width_px": "Width (px)",
+}
+
+
+def _num(v, digits: int = 3) -> str:
+    return "" if pd.isna(v) else f"{v:.{digits}f}"
+
+
+def _ci(mean, low, high) -> str:
+    if pd.isna(mean):
+        return ""
+    return f"{mean:.3f} [{_num(low)}, {_num(high)}]"
+
+
+def _sd(mean, sd) -> str:
+    if pd.isna(mean):
+        return ""
+    return f"{mean:.3f}" if pd.isna(sd) else f"{mean:.3f} ± {sd:.3f}"
+
+
+def _p(p) -> str:
+    if pd.isna(p):
+        return ""
+    return "< .001" if p < 0.001 else f"{p:.3f}".replace("0.", ".", 1)
+
+
+def _result(x) -> str:
+    if x.test == "noninferiority":
+        return "non-inferior" if x.noninferior == True else "not shown"  # noqa: E712
+    if x.kind == "difference":
+        return ""
+    return f"favors {x.a}" if x.favors_a else f"favors {x.b}" if x.favors_b else "n.s."
+
+
+def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
+    """Markdown bodies of the marked report tables, keyed by `<matrix>: <table>`."""
+    from orx.data.card import md
+
+    r, bodies = m.report, {}
+    s = out["arms"]
+    if not s.empty:
+        chip = s[s.target == r.target]
+        bodies[f"{m.name}: chip metrics"] = md(
+            pd.DataFrame(
+                {
+                    "Arm": chip.arm,
+                    "Runs": chip.n_runs,
+                    **{
+                        TITLES[k]: [
+                            _ci(*v)
+                            for v in zip(
+                                chip.get(f"chip_{k}", np.nan),
+                                chip.get(f"chip_{k}_low", np.nan),
+                                chip.get(f"chip_{k}_high", np.nan),
+                                strict=True,
+                            )
+                        ]
+                        for k in ("iou", "relaxed_f1", "cldice", "apls")
+                    },
+                }
+            )
+        )
+        bodies[f"{m.name}: pooled metrics"] = md(
+            pd.DataFrame(
+                {
+                    "Arm": s.arm,
+                    "Target": s.target,
+                    "Runs": s.n_runs,
+                    **{
+                        TITLES[k]: [_sd(a, b) for a, b in zip(s[k], s[f"{k}_sd"], strict=True)]
+                        for k in POOLED_METRICS
+                    },
+                }
+            )
+        )
+    sel = out["selections"]
+    if not sel.empty:
+        bodies[f"{m.name}: selection"] = md(
+            pd.DataFrame(
+                {
+                    "Selection": sel.selection,
+                    "Candidate": sel.candidate,
+                    "Runs": sel.n_runs,
+                    "Validation value": [_num(v) for v in sel.value],
+                    "Baseline": sel.baseline,
+                    "Baseline value": [_num(v) for v in sel.baseline_value],
+                    "Chosen": np.where(sel.chosen, "yes", ""),
+                    "Above baseline": [
+                        "" if n == 0 else "yes" if b else "no"
+                        for n, b in zip(sel.n_runs, sel.beats_baseline, strict=True)
+                    ],
+                }
+            )
+        )
+    t = out["comparisons"]
+    for kind, title in (("test", "tests"), ("exploratory", "exploratory tests")):
+        k = t[t.kind == kind] if not t.empty else t
+        if k.empty:
+            continue
+        p = k.p_holm if kind == "test" else k.p
+        bodies[f"{m.name}: {title}"] = md(
+            pd.DataFrame(
+                {
+                    "Hypothesis": k.hypothesis,
+                    "Comparison": k.a + " vs " + k.b,
+                    "Metric": k.metric.map(TITLES),
+                    "Check": k.test,
+                    "Pairs": k.n_pairs,
+                    "Dropped": k.n_dropped,
+                    "Mean difference [95% CI]": [
+                        _ci(*v) for v in zip(k.mean_diff, k.ci_low, k.ci_high, strict=True)
+                    ],
+                    "Median difference": [_num(v) for v in k.median_diff],
+                    "W": [_num(v, 0) for v in k.w],
+                    "p (Holm)" if kind == "test" else "p": [_p(v) for v in p],
+                    "r": [_num(v, 2) for v in k.r_rb],
+                    "Result": [_result(x) for x in k.itertuples()],
+                }
+            )
+        )
+    d = t[t.kind == "difference"] if not t.empty else t
+    if not d.empty:
+        bodies[f"{m.name}: differences"] = md(
+            pd.DataFrame(
+                {
+                    "Comparison": d.a + " vs " + d.b,
+                    "Metric": d.metric.map(TITLES),
+                    "Pairs": d.n_pairs,
+                    "Mean difference [95% CI]": [
+                        _ci(*v) for v in zip(d.mean_diff, d.ci_low, d.ci_high, strict=True)
+                    ],
+                }
+            )
+        )
+    h = out["hypotheses"]
+    if not h.empty:
+        bodies[f"{m.name}: hypotheses"] = md(
+            h.rename(columns=str.capitalize).rename(columns={"Holding": "Comparisons holding"})
+        )
+    a = out["aoi"]
+    if not a.empty:
+        cols = [k for k in ("iou", "relaxed_f1", "apls") if k in a]
+        bodies[f"{m.name}: per AOI"] = md(
+            pd.DataFrame(
+                {
+                    "Arm": a.arm,
+                    "AOI": a.aoi.str.capitalize(),
+                    "Chips": a.n_chips,
+                    **{TITLES[k]: [_num(v) for v in a[k]] for k in cols},
+                }
+            )
+        )
+    return bodies
+
+
+def analyze(m: DictConfig) -> dict[str, pd.DataFrame]:
+    """Compute every Phase 3 table of matrix `m` and write it to `results/<matrix>/`."""
+    from orx.paths import results_dir
+
+    arms = Arms(m)
+    t = comparisons(m, arms)
+    out = {
+        "arms": arm_summary(m, arms),
+        "selections": selections(m),
+        "comparisons": t,
+        "hypotheses": decide(t),
+        "aoi": aoi_summary(m, arms),
+    }
+    d = results_dir() / m.name
+    d.mkdir(parents=True, exist_ok=True)
+    for key, df in out.items():
+        df.to_csv(d / f"{key}.csv", index=False, lineterminator="\n", float_format="%.6g")
+    return out
+
+
+def figures(m: DictConfig, out: dict[str, pd.DataFrame]) -> list:
+    """The figures of `report.figures`, written to `results/<matrix>/figures/`.
+
+    `bars: {reference}` draws the chip metrics of the arms on `target` with their CIs.
+    `grid: {a, b, metric, n}` shows the chips at evenly spaced quantiles of the difference b minus
+    a, and `failures: {arm, metric, n}` the chips where the arm scores lowest, ties going to the
+    chips with more human road. Both use the run with seed `seed` (default 0) for the selection,
+    the notes, and the predictions, which they read from the runs directory. A grid is skipped
+    when the probabilities are missing.
+    """
+    from orx import figures as fig
+    from orx.config import data_root, load_config
+    from orx.paths import results_dir, runs_dir
+
+    r = m.report
+    spec = r.get("figures") or {}
+    seed = int(spec.get("seed", 0))
+    d = results_dir() / m.name / "figures"
+    made = []
+    if spec.get("bars") is not None and not out["arms"].empty:
+        ref = (spec.bars or {}).get("reference")
+        made.append(fig.metric_bars(out["arms"], d / "metric_bars.png", r.target, reference=ref))
+
+    def name(label: str) -> str:
+        return run_name(r.arms[label])
+
+    def probs(label: str):
+        return runs_dir() / name(label) / f"seed{seed}" / f"probs_{_stem(r.target, r.ckpt)}.npz"
+
+    def grid(labels: list[str], ids: list[str], metric: str, path) -> None:
+        files = [probs(x) for x in labels]
+        missing = [str(f) for f in files if not f.is_file()]
+        if missing:
+            log.info("skip %s: no probabilities %s", path.name, missing)
+            return
+        values = {x: run_chips(name(x), seed, r.target, r.ckpt)[metric] for x in labels}
+        notes = {
+            i: {x: f"{TITLES[metric]} {values[x].get(i, np.nan):.2f}" for x in labels} for i in ids
+        }
+        root = data_root(load_config(r.arms[labels[0]]))
+        arms = list(zip(labels, files, strict=True))
+        made.append(fig.chip_grid(ids, root, arms, path, notes=notes))
+
+    g = spec.get("grid")
+    if g:
+        a = run_chips(name(g.a), seed, r.target, r.ckpt)
+        b = run_chips(name(g.b), seed, r.target, r.ckpt)
+        if a is not None and b is not None:
+            ids = fig.quantile_chips(b[g.metric] - a[g.metric], int(g.get("n", 8)))
+            grid([g.a, g.b], ids, g.metric, d / "qualitative_grid.jpg")
+    f = spec.get("failures")
+    if f:
+        tiles = run_tiles(name(f.arm), seed, r.target, r.ckpt)
+        if tiles is not None:
+            chips = tile_scores(tiles.reset_index()).set_index("id")
+            ids = fig.failure_chips(chips[f.metric], int(f.get("n", 8)), tiles["ref_len"])
+            grid([f.arm], ids, f.metric, d / "failure_cases.jpg")
+    return made
+
+
+def run(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Analyze a Phase 3 matrix, fill its tables in `docs/report.md`, and draw its figures."""
+    from orx.data.card import fill
+    from orx.paths import repo_root
+
+    out = analyze(m)
+    doc = doc or repo_root() / "docs" / "report.md"
+    if doc.is_file():
+        text = doc.read_text(encoding="utf-8")
+        doc.write_text(fill(text, tables(m, out)), encoding="utf-8", newline="\n")
+    if m.report.get("figures"):
+        figures(m, out)
+    return out["arms"], out["comparisons"]

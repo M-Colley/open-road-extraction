@@ -4,3 +4,31 @@
 # setup learns before the DINOv3 run spends three hours on it.
 experiments: [p3_b0_dinov2, p3_b0, p3_b0_bn, p3_b0_convnext, p3_b0_satlas, p3_b0_dinov3]
 seeds: [0]
+report:
+  kind: phase3 # orx.analysis
+  ckpt: best
+  targets: [val, test]
+  target: test
+  select_on: val
+  arms:
+    B0: p3_b0
+    B0 BatchNorm: p3_b0_bn
+    B0+ConvNeXt-T: p3_b0_convnext
+    B0+Satlas: p3_b0_satlas
+    B0+DINOv2: p3_b0_dinov2
+    B0+DINOv3: p3_b0_dinov3
+  # M1 is the candidate with the highest validation APLS. It enters F when it exceeds B0.
+  select:
+    M1: {candidates: [B0+ConvNeXt-T, B0+Satlas, B0+DINOv2, B0+DINOv3], baseline: B0,
+      metric: apls_tile_mean}
+  # E-A2 is descriptive: differences with block bootstrap CIs, without tests.
+  differences:
+    - {a: B0 BatchNorm, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+    - {a: B0+ConvNeXt-T, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+    - {a: B0+Satlas, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+    - {a: B0+DINOv2, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+    - {a: B0+DINOv3, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+  seed: 0 # bootstrap seed
+  n_resamples: 10000
+  alpha: 0.05
+  figures: {bars: {reference: B0}} # results/e_a2/figures/metric_bars.png and .pdf

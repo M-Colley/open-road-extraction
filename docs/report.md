@@ -34,14 +34,14 @@ Our OSM arm stays below the paper by 0.058 (Paris) to 0.176 (Vegas) on the Space
 <!-- table: e_a1: paired tests -->
 | Comparison | Target | Pairs | Blocks | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Supported |
 |---|---|---|---|---|---|---|---|---|---|
-| OSM vs DeepGlobe | Vegas | 939 | 219 | 0.043 [0.039, 0.046] | 0.048 | 33106 | < .001 | 0.85 | yes |
-| OSM vs DeepGlobe | Paris | 235 | 78 | -0.060 [-0.072, -0.034] | -0.032 | 4044 | < .001 | -0.65 | no |
-| OSM vs DeepGlobe | Shanghai | 997 | 233 | -0.091 [-0.103, -0.076] | -0.071 | 79633 | < .001 | -0.67 | no |
-| OSM vs DeepGlobe | Khartoum | 248 | 78 | -0.072 [-0.096, -0.059] | -0.073 | 5207 | < .001 | -0.65 | no |
+| OSM vs DeepGlobe | Vegas | 939 | 219 | 0.043 [0.040, 0.046] | 0.048 | 33106 | < .001 | 0.85 | yes |
+| OSM vs DeepGlobe | Paris | 235 | 78 | -0.060 [-0.078, -0.044] | -0.032 | 4044 | < .001 | -0.65 | no |
+| OSM vs DeepGlobe | Shanghai | 997 | 233 | -0.091 [-0.105, -0.078] | -0.071 | 79633 | < .001 | -0.67 | no |
+| OSM vs DeepGlobe | Khartoum | 248 | 78 | -0.072 [-0.093, -0.052] | -0.073 | 5207 | < .001 | -0.65 | no |
 | OSM vs DeepGlobe | Massachusetts | 49 | 49 | -0.166 [-0.194, -0.144] | -0.144 | 1 | < .001 | -1.00 | no |
 <!-- /table -->
 
-H1 holds on Vegas with a mean tile IoU difference of 0.043 (95% CI [0.039, 0.046], r = 0.85). The DeepGlobe arm leads on Paris by 0.060 (r = -0.65), on Shanghai by 0.091 (r = -0.67), on Khartoum by 0.072 (r = -0.65), and on Massachusetts by 0.166 (r = -1.00). On Massachusetts, the DeepGlobe arm reaches the higher tile IoU on 48 of the 49 tiles. The CIs come from BCa bootstraps over the block means.
+H1 holds on Vegas with a mean tile IoU difference of 0.043 (95% CI [0.040, 0.046], r = 0.85). The DeepGlobe arm leads on Paris by 0.060 (r = -0.65), on Shanghai by 0.091 (r = -0.67), on Khartoum by 0.072 (r = -0.65), and on Massachusetts by 0.166 (r = -1.00). On Massachusetts, the DeepGlobe arm reaches the higher tile IoU on 48 of the 49 tiles. The CIs come from BCa bootstraps that resample whole blocks. Each resample takes the mean over its tiles.
 
 ### Secondary metrics
 
@@ -91,3 +91,55 @@ The batch deviated from the preregistered protocol in three points.
 1. The DeepGlobe run of seed 0 was stopped at step 1,599, because slow data loading left the GPU idle. It was repeated from step 0 with the same seed after the fix. The preregistration allows a repeat only after a software failure.
 2. The Massachusetts evaluation of the Paris-held-out run of seed 1 failed with a GPU out-of-memory error. It ran again in a new process with the same checkpoint.
 3. The four SpaceNet runs of seed 0 ran at commit 9a8fd7c, and the other 11 runs ran at commit cdba1f8. Both commits read identical arrays from 839 of 839 sampled rasters.
+
+## Phase 3: modernization and ablation
+
+The designs, hypotheses, and analysis plans of E-A2 to E-A5 are in `docs/preregistration.md`, committed before the first Phase 3 run. Every run trains on the spatial block split of the six SpaceNet AOIs. The test chips carry the SpaceNet human labels. Chip metrics are averaged over the seeds of a configuration. Each CI is a BCa bootstrap over zoom 15 blocks with 10,000 resamples. Figures show SpaceNet imagery under CC BY-SA 4.0.
+
+### E-A2: encoder pilot and BatchNorm check
+
+E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candidate. Its results are descriptive.
+
+#### Selection of M1
+
+<!-- table: e_a2: selection -->
+<!-- /table -->
+
+#### Test chip metrics
+
+<!-- table: e_a2: chip metrics -->
+<!-- /table -->
+
+#### Differences from B0 on the test chips
+
+<!-- table: e_a2: differences -->
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_a2: pooled metrics -->
+<!-- /table -->
+
+#### Test chip metrics per AOI
+
+<!-- table: e_a2: per AOI -->
+<!-- /table -->
+
+### E-A4: label quantity and tile filter
+
+E-A4 trains one seed of B0 on block subsets of the training set and with other tile filter thresholds. Its results are descriptive.
+
+#### Test chip metrics
+
+<!-- table: e_a4: chip metrics -->
+<!-- /table -->
+
+#### Differences from B0 on the test chips
+
+<!-- table: e_a4: differences -->
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_a4: pooled metrics -->
+<!-- /table -->

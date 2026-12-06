@@ -2,7 +2,7 @@
 
 Each tile's metric is averaged over runs first. The Wilcoxon signed-rank test then runs across
 tiles, with Holm correction over a family of tests. The matched-pairs rank-biserial correlation
-is the effect size. 95% CIs bootstrap the mean over spatial blocks of block-level means.
+is the effect size. 95% CIs of a mean over tiles resample whole spatial blocks (BCa).
 """
 
 from __future__ import annotations
@@ -48,6 +48,10 @@ def block_means(values: np.ndarray, blocks: np.ndarray) -> np.ndarray:
     return s.dropna().to_numpy()
 
 
+def _ratio(sums: np.ndarray, counts: np.ndarray, axis: int = -1) -> np.ndarray:
+    return sums.sum(axis=axis) / counts.sum(axis=axis)
+
+
 def block_ci(
     values: np.ndarray,
     blocks: np.ndarray,
@@ -55,13 +59,24 @@ def block_ci(
     confidence: float = 0.95,
     seed: int = 0,
 ) -> tuple[float, float]:
-    """Bootstrap CI of the mean over block-level means (BCa, `scipy.stats.bootstrap`)."""
-    means = block_means(values, blocks)
-    if means.size < 2 or np.all(means == means[0]):
+    """BCa bootstrap CI of the mean of the finite values, resampling whole blocks.
+
+    Each resample draws blocks with replacement and takes the mean over the values of the drawn
+    blocks: the sum of their block sums over the sum of their counts (`scipy.stats.bootstrap`,
+    paired). The interval therefore belongs to the mean over values that the tables report. With
+    equal block sizes it is the interval of the mean of the block means.
+    """
+    v = np.asarray(values, dtype=float)
+    ok = np.isfinite(v)
+    g = pd.Series(v[ok]).groupby(np.asarray(blocks)[ok]).agg(["sum", "count"])
+    means = g["sum"] / g["count"]
+    if len(g) < 2 or np.all(means == means.iloc[0]):
         return float("nan"), float("nan")
     res = stats.bootstrap(
-        (means,),
-        np.mean,
+        (g["sum"].to_numpy(), g["count"].to_numpy(dtype=float)),
+        _ratio,
+        paired=True,
+        vectorized=True,
         n_resamples=n_resamples,
         confidence_level=confidence,
         method="BCa",
