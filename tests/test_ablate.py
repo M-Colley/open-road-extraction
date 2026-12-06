@@ -32,12 +32,13 @@ def fakes(tmp_path, monkeypatch):
     import orx.evaluate
     import orx.train
 
-    calls = {"fit": [], "eval": []}
+    calls = {"fit": [], "eval": [], "free": 0}
     monkeypatch.setattr(
         ablate,
         "load_config",
         lambda exp: OmegaConf.create({"name": exp, "eval": {"targets": {"t1": {}, "t2": {}}}}),
     )
+    monkeypatch.setattr(ablate, "free_cuda_memory", lambda: calls.update(free=calls["free"] + 1))
 
     def fit(cfg, seed, force=False):
         calls["fit"].append((cfg.name, seed))
@@ -61,6 +62,7 @@ def test_run_records_failures_and_continues(fakes):
     assert calls["fit"] == [("a", 0), ("b", 0), ("a", 1), ("b", 1)]
     assert len(calls["eval"]) == 8
     assert calls["eval"][0] == ("a", 0, "t1", "cpu")
+    assert calls["free"] == 12  # after every fit and every evaluation, failed ones included
 
 
 def test_run_stage_selection(fakes):

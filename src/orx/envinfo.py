@@ -163,6 +163,17 @@ def limit_cuda_memory(fraction: float = 0.85) -> None:
             torch.cuda.set_per_process_memory_fraction(fraction * free / total, i)
 
 
+def free_cuda_memory() -> None:
+    """Collect reference cycles and return cached CUDA blocks to the driver.
+
+    Lightning modules sit in reference cycles. Their GPU memory stays allocated after a run or an
+    evaluation returns, until the cyclic garbage collector runs.
+    """
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def _sync(dev: torch.device) -> None:
     if dev.type == "cuda":
         torch.cuda.synchronize(dev)

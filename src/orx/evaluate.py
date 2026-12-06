@@ -31,9 +31,10 @@ log = logging.getLogger(__name__)
 def load_module(run: Path, ckpt: str, device: torch.device) -> RoadSegModule:
     cfg = OmegaConf.load(run / "config.yaml")
     cfg.model.weights = None  # the checkpoint holds all weights
+    # Load on the CPU: the checkpoint also holds the optimizer state, which the GPU does not need.
     module = RoadSegModule.load_from_checkpoint(
         run / "checkpoints" / f"{ckpt}.ckpt",
-        map_location=device,
+        map_location="cpu",
         cfg=OmegaConf.to_container(cfg, resolve=True),
     )
     return module.eval().to(device)

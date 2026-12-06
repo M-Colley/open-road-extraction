@@ -56,12 +56,14 @@ def cmd_train(args: argparse.Namespace) -> int:
 
 def cmd_eval(args: argparse.Namespace) -> int:
     from orx.config import load_config
+    from orx.envinfo import free_cuda_memory
     from orx.evaluate import evaluate
 
     cfg = load_config(args.exp, args.overrides)
     targets = list(cfg.eval.targets) if args.target == ["all"] else args.target or [None]
     for target in targets:
         summary = evaluate(cfg, args.seed, args.split, args.ckpt, args.force, args.device, target)
+        free_cuda_memory()
         print(json.dumps(summary, indent=2))
     return 0
 

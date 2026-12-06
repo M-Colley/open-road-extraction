@@ -72,6 +72,28 @@ def test_evaluate_writes_csv(env):
     assert (run / "eval_test_best.json").is_file()
 
 
+def test_evaluate_releases_module(env, monkeypatch):
+    import weakref
+
+    import orx.evaluate
+    from orx.envinfo import free_cuda_memory
+
+    cfg, _ = env
+    refs = []
+    real = orx.evaluate.load_module
+
+    def spy(*args, **kw):
+        module = real(*args, **kw)
+        refs.append(weakref.ref(module))
+        return module
+
+    monkeypatch.setattr(orx.evaluate, "load_module", spy)
+    evaluate(cfg, 0, split="val", device="cpu", force=True)
+    free_cuda_memory()
+    assert len(refs) == 1
+    assert refs[0]() is None
+
+
 def test_evaluate_target(env):
     cfg, run = env
     cfg = OmegaConf.merge(cfg, {})

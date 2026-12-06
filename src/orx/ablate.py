@@ -8,14 +8,13 @@ resumes from its last checkpoint. A failed run is logged and the batch continues
 
 from __future__ import annotations
 
-import gc
 import logging
 from pathlib import Path
 
-import torch
 from omegaconf import DictConfig, OmegaConf
 
 from orx.config import load_config
+from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
@@ -54,9 +53,7 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
                 log.exception("train failed: %s seed %d", exp, seed)
                 failed.append(f"train {exp} seed {seed}")
             finally:
-                gc.collect()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                free_cuda_memory()
     if "eval" in stages:
         for exp, seed in runs(m):
             cfg = load_config(exp)
@@ -66,4 +63,6 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
                 except Exception:
                     log.exception("eval failed: %s seed %d target %s", exp, seed, target)
                     failed.append(f"eval {exp} seed {seed} {target}")
+                finally:
+                    free_cuda_memory()
     return failed
