@@ -18,6 +18,7 @@ import lightning as L
 import torch
 from lightning.pytorch.callbacks import LearningRateMonitor, ModelCheckpoint
 from lightning.pytorch.loggers import CSVLogger
+from lightning.pytorch.plugins.io import TorchCheckpointIO
 from omegaconf import DictConfig, OmegaConf
 from torchmetrics.classification import BinaryJaccardIndex
 
@@ -31,6 +32,23 @@ from orx.optim import param_groups
 from orx.paths import runs_dir
 
 log = logging.getLogger(__name__)
+
+
+class LocalCheckpointIO(TorchCheckpointIO):
+    """Write each checkpoint to a temporary file beside its target, then rename it.
+
+    Lightning stages checkpoints in the system temp directory. That fails when the system drive is
+    full and copies every checkpoint across drives when the runs directory is elsewhere.
+    """
+
+    def save_checkpoint(self, checkpoint: dict, path, storage_options=None) -> None:
+        if storage_options is not None:
+            raise TypeError("storage_options is not supported")
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        torch.save(checkpoint, tmp)
+        tmp.replace(path)
 
 
 class RoadSegModule(L.LightningModule):
@@ -169,6 +187,7 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         accumulate_grad_batches=t.grad_accum,
         logger=CSVLogger(run, name="logs"),
         callbacks=[best, latest, LearningRateMonitor(logging_interval="step")],
+        plugins=[LocalCheckpointIO()],
         log_every_n_steps=t.log_every_steps,
         num_sanity_val_steps=0,
         benchmark=torch.cuda.is_available(),

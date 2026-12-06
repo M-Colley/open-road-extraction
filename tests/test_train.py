@@ -138,3 +138,20 @@ def test_resumed_run_with_changed_manifest_raises(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="different manifest"):
         fit(longer, 0)
     assert json.loads((run_dir(cfg, 0) / "done.json").read_text())["max_steps"] == 4
+
+
+def test_checkpoint_io_writes_beside_target(tmp_path, monkeypatch):
+    import tempfile
+
+    import torch
+
+    from orx.train import LocalCheckpointIO
+
+    # A missing temp directory makes any write through the system temp directory fail.
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
+    path = tmp_path / "checkpoints" / "last.ckpt"
+    io = LocalCheckpointIO()
+    io.save_checkpoint({"w": torch.ones(2)}, path)
+    io.save_checkpoint({"w": torch.zeros(2)}, path)
+    assert torch.equal(torch.load(path)["w"], torch.zeros(2))
+    assert [p.name for p in path.parent.iterdir()] == ["last.ckpt"]
