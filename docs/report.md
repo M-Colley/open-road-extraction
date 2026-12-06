@@ -68,7 +68,7 @@ Pixel precision, pixel recall, and the two widths entered the report after the r
 
 The skeleton metrics favor the DeepGlobe arm on all five test targets. The DeepGlobe arm has the higher completeness, quality, and clDice on Vegas, Paris, Shanghai, Khartoum, and Massachusetts. On Vegas, it also has the higher correctness (0.650 against 0.612). The OSM advantage on Vegas appears only in the pixel metrics. There, the OSM arm has the higher pixel precision (0.308 against 0.233), and the DeepGlobe arm has the higher pixel recall (0.640 against 0.567).
 
-Both arms predict wider roads than the test labels. The SpaceNet labels measure 5.1 to 5.6 px. The OSM arm predicts 8.9 to 13.9 px on the SpaceNet cities, although it trained on 5 px lines. The DeepGlobe arm predicts 13.4 to 18.5 px. The DeepGlobe arm predicts the wider roads on every target. Both arms predict their widest roads on Vegas, and there the pixel metrics favor the narrower OSM predictions.
+Both arms predict wider roads than the test labels. The SpaceNet labels measure 5.1 to 5.6 px. The OSM arm predicts 8.8 to 13.9 px on the SpaceNet cities, although it trained on 5 px lines. The DeepGlobe arm predicts 13.4 to 18.5 px. The DeepGlobe arm predicts the wider roads on every target. Both arms predict their widest roads on Vegas, and there the pixel metrics favor the narrower OSM predictions.
 
 Each OSM configuration trains on 350 to 438 km² of valid imagery. The DeepGlobe arm trains on 1,305 km², three to four times as much. In the paper, the OSM model trained on about 1.8 million tiles of 2048 px. This is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles.
 
