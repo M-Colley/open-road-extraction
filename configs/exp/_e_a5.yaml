@@ -1,0 +1,12 @@
+# E-A5 fine-tuning (docs/preregistration.md). The human labels of a chip subset of the training
+# split, sampled per AOI by blocks in the order of a seeded hash. Training starts from the best
+# checkpoint of the final model with a fresh optimizer at 0.1 times its learning rate (2e-4 in
+# every Phase 3 recipe), runs 2,000 steps, and validates every 200 steps. A warmup, if the recipe
+# has one, lasts 100 steps. Self-training is off. Each arm extends the final model and this file
+# and sets `data.train_subset.fraction` and `train.init_from.exp`. Not a runnable experiment.
+data:
+  label_train: human_fixed
+  train_subset: {unit: chips, seed: 0}
+optim: {lr: 2.0e-5, warmup_steps: 100}
+train: {max_steps: 2000, val_every_steps: 200, init_from: {ckpt: best}}
+pseudo: null

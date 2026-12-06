@@ -1,0 +1,4 @@
+# E-A4 (docs/preregistration.md): B0 seed 0 on 10% and 30% of the training blocks and with tile
+# filter thresholds of 0, 10, and 50 ways. B0 seed 0 is the 100% arm and the threshold of 25 ways.
+experiments: [p3_b0_sub10, p3_b0_sub30, p3_b0_ways0, p3_b0_ways10, p3_b0_ways50]
+seeds: [0]

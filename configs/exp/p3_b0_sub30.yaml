@@ -1,0 +1,3 @@
+# E-A4: B0 on 30% of the training blocks of each AOI, chosen in the order of a seeded hash.
+extends: _p3
+data: {train_subset: {fraction: 0.3, unit: blocks, seed: 0}}

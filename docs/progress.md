@@ -226,6 +226,11 @@ The designs and tests of E-A2 to E-A5 (H2a to H2e) are in `docs/preregistration.
 | Pilot APLS evaluation | `orx eval --exp p3_b0_convnext --seed 0 name=pilot_p3_b0_convnext train.max_steps=20 train.val_every_steps=20 --target val` | The first attempt failed in the vendored APLS code: `AttributeError: 'MultiGraph' object has no attribute 'node'`. See problem 3. |
 | APLS runtime | `orx eval --exp p3_b0 --seed 0 name=_probe_p3_b0 --target val` on a copy of the B0 checkpoint at step 15,000 | 365 s in total. The APLS stage took 162 s for 483 chips with 8 worker processes, while E-A2 trained. The probe run was deleted. |
 | M5 dry run | `pseudo_labels(load_config('p3_b0_m5', ['pseudo.teacher=_tmp_pilot_teacher']), 0)` with the ConvNeXt pilot as a temporary teacher | The first attempt failed in skan: `ValueError: index pointer size 0 should be 1`. See problem 4. After the fix, the table of tau_high, the choice of 0.9, and 2,795 targets were written. The targets keep every OSM road pixel. The dry-run labels and the temporary config were deleted. |
+| CI | push of commit 0e6e75e | Run 47648285134 passes on Ubuntu, Windows, and macOS. |
+| E-A2 B0 | the E-A2 batch | B0 finished 20,000 steps in 3,425 s. Its best validation IoU is 0.2846. |
+| Queue | scratch launcher in the worktree `D:/orx/wt/p3b` at 0e6e75e: `orx ablate --matrix e_a2 --stage train`, then `--stage eval`, then `orx ablate --matrix e_a3_stage1 --stage train` and `--stage eval` | Waits for the E-A2 batch to exit. The DINOv2 run left no checkpoint and restarts from step 0. The config hashes of the six E-A2 runs are equal under e9f6ae8 and 0e6e75e. |
+| E-A4 configs | `configs/matrix/e_a4.yaml` | The arms train on 294 chips (10% of the blocks), 857 chips (30%), and 3,447, 3,067, and 2,313 chips at tile filter thresholds of 0, 10, and 50 ways. B0 trains on 2,795 chips at 25 ways. The counts match the preregistration. |
+| E-A5 template | `configs/exp/_e_a5.yaml`, checked on B0+M5 and B0+M6 as stand-ins for the final model | The fine-tuning sets hold 48, 187, and 354 of the 3,324 training chips with human labels, and each lies inside the next. The template sets the human labels, the learning rate of 2e-5, 100 warmup steps, 2,000 steps, validation every 200 steps, and no self-training. The arms are written once the final model is known. |
 
 ### Decisions and deviations
 
@@ -241,8 +246,9 @@ The designs and tests of E-A2 to E-A5 (H2a to H2e) are in `docs/preregistration.
 3. The vendored APLS code used `Graph.node`, removed in networkx 2.4, in `apls_utils.py`. The k-d tree path that uses it runs only for graphs with more than 1,000 nodes, so the unit tests had missed it. The five uses now read `G_.nodes[n]`. `PATCHES.md` records the change, and a test forces the k-d tree path.
 4. The M5 targets passed isolated candidate pixels to skan, which fails on a skeleton without edges. Single-pixel components are now dropped first. They have no length.
 5. The APLS wrapper returned 0 for an empty proposal when no ground truth path reached 10 m. Such chips are now undefined in every case, as the preregistration states.
+6. C: fell to 3 GB free. The pytest temp folders held 11 GB: each run of the suite leaves 3.8 GB, mostly checkpoints of the training tests, and pytest keeps three runs. The folders were deleted, and `tmp_path_retention_policy = "failed"` now keeps the folders of failed tests only. C: then had 14 GB free.
 
 ### Open issues
 
-1. The page file on C: is system managed at 118 GB. It shrinks only after a reboot. C: has 11 GB free.
+1. The page file on C: is system managed at 118 GB. It shrinks only after a reboot. C: has 14 GB free.
 2. APLS on noisy predictions is slow. The APLS stage of the 20-step pilot evaluation ran for more than 40 min on 483 chips and was stopped. A trained B0 took 162 s for the same chips.

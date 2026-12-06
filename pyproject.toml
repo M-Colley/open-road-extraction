@@ -84,6 +84,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "NPY", "RUF"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# Training tests write checkpoints of several hundred MB. Keep temp dirs of failed tests only.
+tmp_path_retention_policy = "failed"
 
 [dependency-groups]
 dev = [
