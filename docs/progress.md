@@ -153,6 +153,17 @@ The design and the analysis plan of E-A1 are in `docs/preregistration.md`, commi
 | Pilot evaluation | `orx eval --exp e_a1_osm_vegas --seed 0 --split val name=pilot_e_a1_osm_vegas train.max_steps=2000` | 384 val chips in 35.6 s. The pooled IoU of 0.2026 equals the best validation IoU during training. The pilots never touched a test split. |
 | Evaluation memory | forward pass on random input (scratch script) | Peak GPU memory 3.18 GiB for one 2,528 px tile (Massachusetts size) and 1.75 GiB for four 864 px tiles (DeepGlobe size). |
 | Unit tests | `uv run pytest` | All 200 tests pass in 23.6 s. A Sonnet subagent wrote the 48 new tests for the manifests, evaluation targets, statistics, report, matrix runner, and CLI. |
+| CI | push of commit a47027c | Run 47573200714 passes on Ubuntu, Windows, and macOS. |
+| DeepGlobe pilot | `orx train --exp e_a1_deepglobe --seed 0 name=pilot_e_a1_deepglobe train.max_steps=1000` | Training ran at about 0.44 s per step, against 0.094 s on SpaceNet. The pilot was stopped at about step 550 to fix the raster layout (problem 3). |
+| Raster layout | scratch scripts on 60 DeepGlobe images and on 60 training samples per dataset, one thread, no other load | A training sample took 105.0 ms on DeepGlobe (image 50.1 ms, mask 46.4 ms) and 32.4 ms on SpaceNet (image 13.4 ms, mask 8.2 ms). The DeepGlobe images read in 49.7 ms as written, 18.7 ms as 256 px deflate tiles, 17.9 ms with horizontal differencing added, and 9.4 ms uncompressed. |
+| CI | push of commit 9a8fd7c | Run 47574114180 passes on Ubuntu, Windows, and macOS. |
+| Tiled rewrite | `python -c "from orx.data import deepglobe, massachusetts; deepglobe.prepare(force=True); massachusetts.prepare(force=True)"` | 6,226 DeepGlobe and 49 Massachusetts tiles rewritten in 40.7 min, while the first E-A1 run trained. The SHA-256 of the pixel arrays of 96 sampled images and masks and both manifests are identical before and after. |
+| E-A1 start | `orx ablate --matrix e_a1` (commit 9a8fd7c) | Started at 21:57. The first run records commit 9a8fd7c without changed code (`git_dirty_code: []`). |
+| E-A1 seed 0, SpaceNet | the same batch | The four SpaceNet runs of seed 0 trained 20,000 steps in 2,096 to 2,367 s each. The best validation IoU was 0.234 with Vegas held out (step 4,000), 0.283 with Paris (step 10,000), 0.302 with Shanghai (step 7,000), and 0.273 with Khartoum (step 11,000). With Vegas held out, the validation IoU fell to between 0.196 and 0.209 from step 14,000 on. |
+| E-A1 seed 0, DeepGlobe | the same batch | Training ran at 0.605 s per step (steps 1,049 to 1,249 in 121 s). The GPU was at 1 % utilization, and each of the 6 workers used about 0.2 cores. The validation IoU after 1,000 steps was 0.474. The batch was stopped at step 1,599 on 2026-12-06 at 00:42. See problem 4. |
+| Open time | scratch script `read_bench.py 30`, with and without `GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR`, while the DeepGlobe run trained | Opening a raster took 254.6 ms on DeepGlobe and 47.2 ms on SpaceNet. With the option, it took 4.2 ms and 5.3 ms. The image read after the open took 5 to 15 ms. |
+| Read check | scratch script `verify_read_env.py 150 100`, no other load | `read_raster` with the option returns the same arrays as a plain read for 839 of 839 rasters: DeepGlobe and Massachusetts images and masks, SpaceNet images, and both SpaceNet label sets. One augmented training sample takes 31.6 ms on DeepGlobe and 43.3 ms on SpaceNet in one process. |
+| Unit tests | `uv run pytest` | All 203 tests pass in 21.8 s. |
 
 ### Decisions and deviations
 
@@ -162,12 +173,16 @@ The design and the analysis plan of E-A1 are in `docs/preregistration.md`, commi
 4. `orx ablate --matrix <name>` trains every experiment and seed of a matrix file, seed by seed, and then evaluates every target. A failed run is logged, and the batch continues. `orx report --matrix <name>` copies the run outputs into `results/runs` and writes `runs.csv`, `summary.csv`, and `tests.csv` to `results/<matrix>/`. The statistics are in `orx.stats`.
 5. The config hash leaves out `train.max_steps`, `train.progress_bar`, `eval.targets`, and `eval.num_workers`. A finished run then stays valid when an evaluation target is added.
 6. An experiment file can extend another with `extends: <name>`. The E-A1 files extend `configs/exp/_e_a1.yaml`.
+7. The DeepGlobe run of seed 0 restarts from step 0 after the fix of problem 4. The stopped run is kept in `runs/_aborted/e_a1_deepglobe/seed0_readdir`. The four SpaceNet runs of seed 0 ran before the fix and record commit 9a8fd7c. The fix leaves every pixel array unchanged.
 
 ### Problems found and fixed
 
 1. Pilot 1 ran out of commit memory. The commit limit is 179 GB (64 GB RAM and a 115 GB page file). The lighting app SignalRgb held 92 GB of committed memory (running since 2026-11-18, growing by about 0.6 GB per hour), and Windows Terminal held 13 GB. Each DataLoader worker commits about 1.8 GB, because importing torch loads the CUDA libraries. The 8 training workers and the 8 validation workers exceeded the free commit at the first validation. Training now uses 6 workers, and validation and `orx eval` use 2 (`eval.num_workers`).
 2. Windows starts DataLoader workers one after another, each in about 10 s, because each worker imports torch. `orx.data.dataset` also imported Lightning, for 11.0 s per import. `TileDataModule` moved to `orx.data.datamodule`, and the import of `orx.data.dataset` now takes 8.7 s. Both times were measured while the pilot trained.
+3. `write_tif` wrote the DeepGlobe and Massachusetts rasters in the default GeoTIFF layout of 3-row strips, which made DeepGlobe training data-bound. The writer now uses 256 px deflate tiles with horizontal differencing, as the SpaceNet chips do. `deepglobe.prepare(force=True)` and `massachusetts.prepare(force=True)` rewrote all files.
+4. The tiled layout left DeepGlobe training data-bound at 0.605 s per step. On every open, GDAL lists the directory of the file to look for sidecar files. The data drive D: is formatted exFAT, and each DeepGlobe folder holds 6,226 files. While 6 workers read at once, an open took 254.6 ms. `read_raster` now sets `GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR`, and an open takes 4.2 ms. The processed rasters have no sidecar files. Problem 3 had measured reads in a single process. The tiled layout shortened an image read from 49.7 ms to 18.7 ms there, and the cost of the open under concurrent workers stayed unmeasured.
 
 ### Open issues
 
 1. SignalRgb keeps growing in committed memory. A restart of SignalRgb by the user would free about 92 GB of commit. The E-A1 runs fit in the remaining commit with 8 workers in total.
+2. C: has 10 GB free. The page file on C: is system managed at 118 GB, and the commit limit is 192 GB. During E-A1 training the committed memory reached 182 GB. If the page file cannot grow, a run can fail with WinError 1455. A failed run resumes from its last checkpoint.

@@ -73,6 +73,24 @@ def test_mask_values_binary(tmp_path):
     assert m.sum() > 0
 
 
+def test_read_raster_skips_directory_listing(tmp_path, monkeypatch):
+    import rasterio
+
+    from orx.data import dataset
+
+    synth_roads.make_dataset(tmp_path, {"train": 1, "val": 0, "test": 0}, size=64)
+    seen = []
+    real_open = rasterio.open
+
+    def spy(path, *args, **kw):
+        seen.append(rasterio.env.getenv().get("GDAL_DISABLE_READDIR_ON_OPEN"))
+        return real_open(path, *args, **kw)
+
+    monkeypatch.setattr(dataset.rasterio, "open", spy)
+    assert read_raster(tmp_path / "images/train_000.tif").shape == (3, 64, 64)
+    assert seen == ["EMPTY_DIR"]
+
+
 def test_train_mode_sample(tmp_path):
     synth_roads.make_dataset(tmp_path, size=96)
     ds = _dataset(tmp_path, train=True)

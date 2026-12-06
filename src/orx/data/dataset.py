@@ -23,10 +23,14 @@ from torchvision.transforms.v2 import functional as TF
 
 from orx.config import data_root
 
+# GDAL lists the whole directory on every open to look for sidecar files. On the exFAT data drive
+# a folder of 6,226 tiles made each open take 255 ms. Tile rasters have no sidecar files.
+READ_ENV = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
+
 
 def read_raster(path: Path) -> np.ndarray:
     """Return a (bands, height, width) array."""
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), rasterio.Env(**READ_ENV):
         warnings.simplefilter("ignore", NotGeoreferencedWarning)
         with rasterio.open(path) as src:
             return src.read()
