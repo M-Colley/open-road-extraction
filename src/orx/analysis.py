@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 from omegaconf import DictConfig
 
+from orx import report
 from orx.metrics import tile_scores
 from orx.report import chip_blocks, results_run_dir, run_name
 from orx.stats import block_ci, holm, paired_test
@@ -492,8 +493,6 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
 
 def analyze(m: DictConfig) -> dict[str, pd.DataFrame]:
     """Compute every Phase 3 table of matrix `m` and write it to `results/<matrix>/`."""
-    from orx.paths import results_dir
-
     arms = Arms(m)
     t = comparisons(m, arms)
     out = {
@@ -503,7 +502,8 @@ def analyze(m: DictConfig) -> dict[str, pd.DataFrame]:
         "hypotheses": decide(t),
         "aoi": aoi_summary(m, arms),
     }
-    d = results_dir() / m.name
+    # The outputs go through the same `results_dir` as the inputs (`orx.report`).
+    d = report.results_dir() / m.name
     d.mkdir(parents=True, exist_ok=True)
     for key, df in out.items():
         df.to_csv(d / f"{key}.csv", index=False, lineterminator="\n", float_format="%.6g")
@@ -522,12 +522,12 @@ def figures(m: DictConfig, out: dict[str, pd.DataFrame]) -> list:
     """
     from orx import figures as fig
     from orx.config import data_root, load_config
-    from orx.paths import results_dir, runs_dir
+    from orx.paths import runs_dir
 
     r = m.report
     spec = r.get("figures") or {}
     seed = int(spec.get("seed", 0))
-    d = results_dir() / m.name / "figures"
+    d = report.results_dir() / m.name / "figures"
     made = []
     if spec.get("bars") is not None and not out["arms"].empty:
         ref = (spec.bars or {}).get("reference")

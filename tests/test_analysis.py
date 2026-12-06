@@ -839,3 +839,14 @@ def test_figures_skip_grid_without_probabilities(two_arms, tmp_path, monkeypatch
         figures={"grid": {"a": "B", "b": "A", "metric": "apls", "n": 4}},
     )
     assert analysis.figures(m, analysis.analyze(m)) == []
+
+
+def test_analyze_writes_where_report_reads(tmp_path, monkeypatch):
+    # Redirecting orx.report.results_dir alone must redirect the outputs too. A synthetic check
+    # that patched only this name once wrote its tables into the real results/ tree.
+    monkeypatch.setattr(analysis, "run_name", lambda exp: exp)
+    monkeypatch.setattr(report, "results_dir", lambda: tmp_path)
+    write_chips(tmp_path)
+    write_run(tmp_path, "exp_a", 0, "test", arm_a_df())
+    analysis.analyze(matrix(arms={"A": "exp_a"}, targets=["test"]))
+    assert (tmp_path / "t" / "arms.csv").is_file()
