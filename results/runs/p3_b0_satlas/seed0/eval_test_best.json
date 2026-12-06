@@ -1,0 +1,34 @@
+{
+  "name": "p3_b0_satlas",
+  "seed": 0,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": {
+      "apls": true
+    }
+  },
+  "n_tiles": 967,
+  "iou": 0.280868711395253,
+  "precision": 0.39478284655510504,
+  "recall": 0.49325614795413014,
+  "tile_iou_mean": 0.2482664300000905,
+  "completeness": 0.44226477677222265,
+  "correctness": 0.6884107857646375,
+  "relaxed_f1": 0.5385450125245143,
+  "quality": 0.3656873464190915,
+  "cldice": 0.5388984911704182,
+  "pred_width_px": 10.463254091597848,
+  "label_width_px": 5.29248987290703,
+  "relaxed_f1_tile_mean": 0.4563164961407414,
+  "cldice_tile_mean": 0.4490080742001454,
+  "apls_tile_mean": 0.2702552012259421,
+  "apls_n": 881
+}

@@ -1,0 +1,5 @@
+selection,candidate,metric,target,n_runs,value,baseline,baseline_value,chosen,beats_baseline
+M1,B0+ConvNeXt-T,apls_tile_mean,val,1,0.311499,B0,0.314329,True,False
+M1,B0+Satlas,apls_tile_mean,val,1,0.274604,B0,0.314329,False,False
+M1,B0+DINOv2,apls_tile_mean,val,1,0.213056,B0,0.314329,False,False
+M1,B0+DINOv3,apls_tile_mean,val,1,0.200502,B0,0.314329,False,False

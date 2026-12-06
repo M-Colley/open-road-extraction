@@ -1,0 +1,34 @@
+{
+  "name": "p3_b0_dinov3",
+  "seed": 0,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": {
+      "apls": true
+    }
+  },
+  "n_tiles": 967,
+  "iou": 0.256246020150537,
+  "precision": 0.3815471765984844,
+  "recall": 0.4382905031083737,
+  "tile_iou_mean": 0.21776314140375902,
+  "completeness": 0.36165185131149763,
+  "correctness": 0.6797518177885989,
+  "relaxed_f1": 0.47211952603937646,
+  "quality": 0.3042217863113241,
+  "cldice": 0.49576809653236525,
+  "pred_width_px": 11.756298656387395,
+  "label_width_px": 5.29248987290703,
+  "relaxed_f1_tile_mean": 0.3873851958983231,
+  "cldice_tile_mean": 0.39250095480934777,
+  "apls_tile_mean": 0.19592351755548407,
+  "apls_n": 881
+}

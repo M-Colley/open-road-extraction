@@ -103,26 +103,151 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 #### Selection of M1
 
 <!-- table: e_a2: selection -->
+| Selection | Candidate | Runs | Validation value | Baseline | Baseline value | Chosen | Above baseline |
+|---|---|---|---|---|---|---|---|
+| M1 | B0+ConvNeXt-T | 1 | 0.311 | B0 | 0.314 | yes | no |
+| M1 | B0+Satlas | 1 | 0.275 | B0 | 0.314 |  | no |
+| M1 | B0+DINOv2 | 1 | 0.213 | B0 | 0.314 |  | no |
+| M1 | B0+DINOv3 | 1 | 0.201 | B0 | 0.314 |  | no |
 <!-- /table -->
 
 #### Test chip metrics
 
 <!-- table: e_a2: chip metrics -->
+| Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
+|---|---|---|---|---|---|
+| B0 | 1 | 0.239 [0.220, 0.260] | 0.433 [0.399, 0.469] | 0.415 [0.384, 0.449] | 0.301 [0.266, 0.341] |
+| B0 BatchNorm | 1 | 0.237 [0.219, 0.258] | 0.434 [0.400, 0.470] | 0.414 [0.383, 0.447] | 0.292 [0.257, 0.331] |
+| B0+ConvNeXt-T | 1 | 0.241 [0.222, 0.260] | 0.430 [0.397, 0.465] | 0.423 [0.393, 0.455] | 0.300 [0.267, 0.338] |
+| B0+Satlas | 1 | 0.248 [0.231, 0.267] | 0.456 [0.425, 0.491] | 0.449 [0.421, 0.480] | 0.270 [0.238, 0.308] |
+| B0+DINOv2 | 1 | 0.225 [0.206, 0.245] | 0.405 [0.372, 0.443] | 0.395 [0.365, 0.429] | 0.206 [0.178, 0.241] |
+| B0+DINOv3 | 1 | 0.218 [0.201, 0.235] | 0.387 [0.355, 0.421] | 0.393 [0.364, 0.422] | 0.196 [0.173, 0.223] |
 <!-- /table -->
 
 #### Differences from B0 on the test chips
 
 <!-- table: e_a2: differences -->
+| Comparison | Metric | Pairs | Mean difference [95% CI] |
+|---|---|---|---|
+| B0 BatchNorm vs B0 | IoU | 882 | -0.006 [-0.011, -0.002] |
+| B0 BatchNorm vs B0 | Relaxed F1 | 882 | -0.006 [-0.014, 0.003] |
+| B0 BatchNorm vs B0 | clDice | 882 | -0.008 [-0.016, 0.001] |
+| B0 BatchNorm vs B0 | APLS | 881 | -0.009 [-0.016, -0.003] |
+| B0+ConvNeXt-T vs B0 | IoU | 884 | 0.002 [-0.003, 0.007] |
+| B0+ConvNeXt-T vs B0 | Relaxed F1 | 884 | -0.004 [-0.013, 0.007] |
+| B0+ConvNeXt-T vs B0 | clDice | 884 | 0.008 [-0.001, 0.017] |
+| B0+ConvNeXt-T vs B0 | APLS | 881 | -0.001 [-0.009, 0.008] |
+| B0+Satlas vs B0 | IoU | 884 | 0.007 [0.002, 0.012] |
+| B0+Satlas vs B0 | Relaxed F1 | 884 | 0.020 [0.010, 0.031] |
+| B0+Satlas vs B0 | clDice | 884 | 0.030 [0.021, 0.041] |
+| B0+Satlas vs B0 | APLS | 881 | -0.031 [-0.040, -0.021] |
+| B0+DINOv2 vs B0 | IoU | 881 | -0.019 [-0.024, -0.014] |
+| B0+DINOv2 vs B0 | Relaxed F1 | 881 | -0.035 [-0.045, -0.024] |
+| B0+DINOv2 vs B0 | clDice | 881 | -0.027 [-0.036, -0.017] |
+| B0+DINOv2 vs B0 | APLS | 881 | -0.095 [-0.108, -0.083] |
+| B0+DINOv3 vs B0 | IoU | 881 | -0.026 [-0.034, -0.019] |
+| B0+DINOv3 vs B0 | Relaxed F1 | 881 | -0.053 [-0.065, -0.041] |
+| B0+DINOv3 vs B0 | clDice | 881 | -0.030 [-0.042, -0.018] |
+| B0+DINOv3 vs B0 | APLS | 881 | -0.105 [-0.123, -0.088] |
 <!-- /table -->
 
 #### Pooled metrics
 
 <!-- table: e_a2: pooled metrics -->
+| Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| B0 | val | 1 | 0.285 | 0.439 | 0.661 | 0.527 | 0.356 | 0.521 | 0.314 | 9.620 |
+| B0 | test | 1 | 0.282 | 0.441 | 0.678 | 0.534 | 0.363 | 0.523 | 0.301 | 9.210 |
+| B0 BatchNorm | val | 1 | 0.278 | 0.423 | 0.658 | 0.515 | 0.344 | 0.510 | 0.301 | 9.798 |
+| B0 BatchNorm | test | 1 | 0.280 | 0.434 | 0.682 | 0.530 | 0.358 | 0.519 | 0.292 | 9.399 |
+| B0+ConvNeXt-T | val | 1 | 0.281 | 0.434 | 0.644 | 0.519 | 0.349 | 0.524 | 0.311 | 10.309 |
+| B0+ConvNeXt-T | test | 1 | 0.279 | 0.434 | 0.660 | 0.523 | 0.353 | 0.524 | 0.300 | 9.935 |
+| B0+Satlas | val | 1 | 0.280 | 0.429 | 0.673 | 0.524 | 0.352 | 0.533 | 0.275 | 10.902 |
+| B0+Satlas | test | 1 | 0.281 | 0.442 | 0.688 | 0.539 | 0.366 | 0.539 | 0.270 | 10.463 |
+| B0+DINOv2 | val | 1 | 0.267 | 0.371 | 0.724 | 0.491 | 0.320 | 0.498 | 0.213 | 10.079 |
+| B0+DINOv2 | test | 1 | 0.268 | 0.383 | 0.735 | 0.504 | 0.332 | 0.501 | 0.206 | 9.623 |
+| B0+DINOv3 | val | 1 | 0.259 | 0.358 | 0.664 | 0.466 | 0.299 | 0.498 | 0.201 | 12.297 |
+| B0+DINOv3 | test | 1 | 0.256 | 0.362 | 0.680 | 0.472 | 0.304 | 0.496 | 0.196 | 11.756 |
 <!-- /table -->
 
 #### Test chip metrics per AOI
 
 <!-- table: e_a2: per AOI -->
+| Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
+|---|---|---|---|---|---|
+| B0 | Khartoum | 50 | 0.334 | 0.616 | 0.400 |
+| B0 | Moscow | 272 | 0.163 | 0.298 | 0.201 |
+| B0 | Mumbai | 197 | 0.149 | 0.257 | 0.114 |
+| B0 | Paris | 48 | 0.205 | 0.379 | 0.260 |
+| B0 | Shanghai | 213 | 0.176 | 0.336 | 0.138 |
+| B0 | Vegas | 187 | 0.467 | 0.825 | 0.735 |
+| B0 BatchNorm | Khartoum | 50 | 0.338 | 0.627 | 0.382 |
+| B0 BatchNorm | Moscow | 272 | 0.155 | 0.285 | 0.183 |
+| B0 BatchNorm | Mumbai | 197 | 0.172 | 0.287 | 0.127 |
+| B0 BatchNorm | Paris | 48 | 0.209 | 0.395 | 0.263 |
+| B0 BatchNorm | Shanghai | 213 | 0.169 | 0.334 | 0.129 |
+| B0 BatchNorm | Vegas | 187 | 0.452 | 0.809 | 0.720 |
+| B0+ConvNeXt-T | Khartoum | 50 | 0.342 | 0.615 | 0.414 |
+| B0+ConvNeXt-T | Moscow | 272 | 0.165 | 0.293 | 0.198 |
+| B0+ConvNeXt-T | Mumbai | 197 | 0.182 | 0.301 | 0.163 |
+| B0+ConvNeXt-T | Paris | 48 | 0.245 | 0.457 | 0.311 |
+| B0+ConvNeXt-T | Shanghai | 213 | 0.159 | 0.292 | 0.127 |
+| B0+ConvNeXt-T | Vegas | 187 | 0.455 | 0.815 | 0.696 |
+| B0+Satlas | Khartoum | 50 | 0.326 | 0.605 | 0.334 |
+| B0+Satlas | Moscow | 272 | 0.162 | 0.303 | 0.158 |
+| B0+Satlas | Mumbai | 197 | 0.179 | 0.298 | 0.098 |
+| B0+Satlas | Paris | 48 | 0.252 | 0.484 | 0.296 |
+| B0+Satlas | Shanghai | 213 | 0.199 | 0.384 | 0.137 |
+| B0+Satlas | Vegas | 187 | 0.452 | 0.814 | 0.670 |
+| B0+DINOv2 | Khartoum | 50 | 0.301 | 0.558 | 0.254 |
+| B0+DINOv2 | Moscow | 272 | 0.137 | 0.241 | 0.099 |
+| B0+DINOv2 | Mumbai | 197 | 0.159 | 0.259 | 0.082 |
+| B0+DINOv2 | Paris | 48 | 0.210 | 0.391 | 0.213 |
+| B0+DINOv2 | Shanghai | 213 | 0.163 | 0.316 | 0.083 |
+| B0+DINOv2 | Vegas | 187 | 0.443 | 0.795 | 0.563 |
+| B0+DINOv3 | Khartoum | 50 | 0.279 | 0.497 | 0.201 |
+| B0+DINOv3 | Moscow | 272 | 0.162 | 0.277 | 0.129 |
+| B0+DINOv3 | Mumbai | 197 | 0.185 | 0.257 | 0.120 |
+| B0+DINOv3 | Paris | 48 | 0.228 | 0.438 | 0.271 |
+| B0+DINOv3 | Shanghai | 213 | 0.131 | 0.247 | 0.069 |
+| B0+DINOv3 | Vegas | 187 | 0.396 | 0.745 | 0.462 |
+<!-- /table -->
+
+### E-A3: ablation
+
+M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. B0+RS is Satlas. Every arm runs three seeds.
+
+#### Selection of the final model
+
+<!-- table: e_a3: selection -->
+<!-- /table -->
+
+#### Test chip metrics
+
+<!-- table: e_a3: chip metrics -->
+<!-- /table -->
+
+#### Hypothesis tests
+
+<!-- table: e_a3: tests -->
+<!-- /table -->
+
+<!-- table: e_a3: hypotheses -->
+<!-- /table -->
+
+#### Exploratory tests
+
+<!-- table: e_a3: exploratory tests -->
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_a3: pooled metrics -->
+<!-- /table -->
+
+#### Results per AOI
+
+<!-- table: e_a3: per AOI -->
 <!-- /table -->
 
 ### E-A4: label quantity and tile filter

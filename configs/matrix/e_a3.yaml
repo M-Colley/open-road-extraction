@@ -1,0 +1,52 @@
+# E-A3 ablation (docs/preregistration.md), composed after stage 1 (docs/progress.md, Phase 3).
+# M1 is ConvNeXt-T, and no component reached a higher seed 0 validation APLS than B0, so F is
+# B0, F+M5 is B0+M5, and no F-Mi arm exists. ConvNeXt-T is not an RS encoder, so Satlas, the RS
+# candidate with the higher validation APLS, trains seeds 1 and 2 as B0+RS. Spent plus projected
+# compute stays below 110 GPU-hours, so every arm runs three seeds. Runs go seed by seed, and B0
+# precedes B0+M5, because the teacher of B0+M5 is B0 with the same seed.
+experiments: [p3_b0, p3_b0_m5, p3_b0_m2, p3_b0_m3, p3_b0_m4, p3_b0_m6, p3_b0_convnext, p3_b0_satlas]
+seeds: [0, 1, 2]
+# M7 runs on B0 (also F) and on B0+M5, the two candidates for the final model.
+m7: [p3_b0, p3_b0_m5]
+report:
+  kind: phase3 # orx.analysis
+  ckpt: best
+  targets: [val, test]
+  target: test
+  select_on: val
+  arms:
+    B0: p3_b0
+    B0+M1: p3_b0_convnext
+    B0+RS: p3_b0_satlas
+    B0+M2: p3_b0_m2
+    B0+M3: p3_b0_m3
+    B0+M4: p3_b0_m4
+    B0+M5: p3_b0_m5
+    B0+M6: p3_b0_m6
+  # The final model is F+M5 (B0+M5) when its mean validation APLS over seeds exceeds that of F
+  # (B0), and F otherwise.
+  select:
+    final: {candidates: [B0+M5], baseline: B0, metric: apls_tile_mean}
+  # The Holm family: the superiority tests of the hypothesis table whose arms exist (12 tests).
+  # H2a uses B0+RS, because M1 is not an RS encoder. F+M5 vs F is B0+M5 vs B0 and enters once.
+  tests:
+    - {hypothesis: H2a, a: B0+RS, b: B0, metrics: [iou, apls]}
+    - {hypothesis: H2b, a: B0+M2, b: B0, metrics: [apls]}
+    - {hypothesis: H2c (M3), a: B0+M3, b: B0, metrics: [iou, relaxed_f1]}
+    - {hypothesis: H2c (M4), a: B0+M4, b: B0, metrics: [iou, relaxed_f1]}
+    - {hypothesis: H2d, a: B0+M5, b: B0, metrics: [completeness], noninferior: {correctness: 0.02}}
+    - {hypothesis: H2e, a: B0+M6, b: B0, metrics: [iou, relaxed_f1, cldice, apls]}
+  # Outside the Holm family: the selected encoder, which is not an RS encoder, and M7.
+  exploratory:
+    - {a: B0+M1, b: B0, metrics: [iou, apls]}
+    - {a: B0, a_tag: m7, b: B0, metrics: [apls]}
+    - {a: B0+M5, a_tag: m7, b: B0+M5, metrics: [apls]}
+  seed: 0 # bootstrap seed
+  n_resamples: 10000
+  alpha: 0.05
+  # The grid and the failure cases show the final model. B0+M5 stands in until the selection
+  # above is known; the report is redrawn after it.
+  figures:
+    bars: {reference: B0}
+    grid: {a: B0, b: B0+M5, metric: apls, n: 8}
+    failures: {arm: B0+M5, metric: apls, n: 8}

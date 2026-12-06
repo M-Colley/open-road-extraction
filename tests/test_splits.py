@@ -225,6 +225,18 @@ def test_track_a_manifest_human_labels():
 
 
 @pytest.mark.usefixtures("configs")
+def test_track_a_manifest_pseudo_labels_keep_the_tile_filter():
+    # M5 targets exist for the training chips of the OSM teacher, so the student keeps them
+    osm, _ = manifest()
+    m, _ = manifest("label_train=pseudo_p3_b0_seed0")
+    rows = rows_of(m)
+    assert set(rows) == set(rows_of(osm))
+    assert rows["v2"] == ("train", "labels/pseudo_p3_b0_seed0/v2.tif")
+    assert "v1" not in rows
+    assert rows["v4"] == ("val", "labels/human_fixed/v4.tif")
+
+
+@pytest.mark.usefixtures("configs")
 def test_track_a_manifest_loco():
     m, _ = manifest("split.scheme=loco_vegas")
     rows = rows_of(m)
