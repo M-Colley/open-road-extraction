@@ -27,6 +27,7 @@ from orx.data.dataset import load_manifest
 from orx.envinfo import limit_cuda_memory, provenance
 from orx.losses import RoadLoss
 from orx.models.factory import build_model
+from orx.optim import param_groups
 from orx.paths import runs_dir
 
 log = logging.getLogger(__name__)
@@ -61,8 +62,14 @@ class RoadSegModule(L.LightningModule):
         self.log("val/iou", self.val_iou, prog_bar=True, batch_size=bs)
 
     def configure_optimizers(self):
-        o = self.cfg.optim
-        params = [p for p in self.parameters() if p.requires_grad]
+        o, m = self.cfg.optim, self.cfg.model
+        params = param_groups(
+            self.model,
+            o.lr,
+            o.weight_decay,
+            encoder_lr_mult=m.get("encoder_lr_mult", 1.0),
+            layer_decay=m.get("layer_decay"),
+        )
         optimizers = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW}
         opt = optimizers[o.name](params, lr=o.lr, weight_decay=o.weight_decay)
         sched = torch.optim.lr_scheduler

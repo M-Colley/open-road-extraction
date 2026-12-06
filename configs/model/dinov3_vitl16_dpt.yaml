@@ -1,10 +1,15 @@
-# M1 candidate: DINOv3 ViT-L/16 pretrained on SAT-493M (Maxar, about 0.6 m GSD) with a DPT head on four
-# intermediate layers, built as smp.DPT around the timm encoder. Weights: timm/vit_large_patch16_dinov3.sat493m
-# on Hugging Face under the DINOv3 License, gated until the user accepts it. Any non-null `weights` loads them.
+# M1 candidate: DINOv3 ViT-L/16 pretrained on SAT-493M (Maxar, about 0.6 m GSD) with a DPT head on
+# four intermediate layers, built as smp.DPT around the timm encoder. Weights:
+# timm/vit_large_patch16_dinov3.sat493m on Hugging Face under the DINOv3 License. The decoder
+# BatchNorm becomes GroupNorm. The encoder trains at 0.1 times the base rate with layer-wise decay.
 arch: dpt
 encoder: tu-vit_large_patch16_dinov3.sat493m
 weights: pretrained
-norm: batch # keep the DPT decoder's BatchNorm
+norm: group
+gn_groups: 32
+encoder_lr_mult: 0.1
+layer_decay: 0.9
+grad_checkpointing: true # recompute encoder activations so batch 8 fits
 kwargs:
   dynamic_img_size: true
 mean: [0.430, 0.411, 0.296]

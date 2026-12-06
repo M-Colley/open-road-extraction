@@ -1,0 +1,17 @@
+# M1 candidate: DINOv2 ViT-B/14 (Oquab et al., 2024; LVD-142M weights, Apache-2.0) with a DPT head.
+# timm resamples the patch embedding to 16 px, so the feature strides match the DPT head. The
+# encoder trains at 0.1 times the base rate with layer-wise decay.
+arch: dpt
+encoder: tu-vit_base_patch14_dinov2.lvd142m
+weights: pretrained
+norm: group
+gn_groups: 32
+encoder_lr_mult: 0.1
+layer_decay: 0.9
+grad_checkpointing: true # recompute encoder activations so batch 8 fits
+kwargs:
+  patch_size: 16
+  img_size: 512
+  dynamic_img_size: true
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]

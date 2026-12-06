@@ -1,0 +1,9 @@
+# E-A2 fidelity check: B0 with the BatchNorm layers of D-LinkNet (Zhou et al., 2018) in place of
+# GroupNorm.
+arch: dlinknet
+encoder: resnet34
+weights: imagenet
+norm: batch
+dilations: [1, 2, 4, 8]
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]

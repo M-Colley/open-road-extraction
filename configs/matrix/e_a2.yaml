@@ -1,0 +1,5 @@
+# E-A2 encoder pilot (M1) and BatchNorm fidelity check (plan Section 9, docs/preregistration.md).
+# Seed 0 only. The M1 candidate with the highest validation APLS becomes M1. The B0 run is also
+# seed 0 of the E-A3 baseline.
+experiments: [p3_b0, p3_b0_bn, p3_b0_convnext, p3_b0_dinov2, p3_b0_satlas, p3_b0_dinov3]
+seeds: [0]

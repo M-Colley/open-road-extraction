@@ -85,8 +85,18 @@ def data_root(cfg: DictConfig) -> Path:
 
 
 # Keys that leave a trained model unchanged: the step count (a run may be extended), the progress
-# bar, and the evaluation targets and their loader.
-HASH_EXCLUDE = ("train.max_steps", "train.progress_bar", "eval.targets", "eval.num_workers")
+# bar, the evaluation targets and their loader, and settings that only apply after training
+# (test-time augmentation, sliding windows, saved probabilities, graph metrics).
+HASH_EXCLUDE = (
+    "train.max_steps",
+    "train.progress_bar",
+    "eval.targets",
+    "eval.num_workers",
+    "eval.tta",
+    "eval.sliding_window",
+    "eval.save_probs",
+    "eval.graph",
+)
 
 
 def config_hash(cfg: DictConfig, exclude: tuple[str, ...] = HASH_EXCLUDE) -> str:

@@ -1,0 +1,13 @@
+# M1 candidate: SatlasPretrain Swin-V2-B (Bastani et al., 2023) with the NAIP aerial single-image
+# RGB weights (ODC-BY) and the smp U-Net decoder. The backbone takes RGB scaled to [0, 1] without
+# mean and std normalization. The encoder trains at 0.1 times the base rate with layer-wise decay.
+arch: satlas_unet
+encoder: satlas_swinv2_b
+weights: satlas_naip_si
+norm: group
+gn_groups: 32
+encoder_lr_mult: 0.1
+layer_decay: 0.9
+grad_checkpointing: true # recompute encoder activations so batch 8 fits
+mean: [0.0, 0.0, 0.0]
+std: [1.0, 1.0, 1.0]

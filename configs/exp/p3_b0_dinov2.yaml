@@ -1,0 +1,3 @@
+# E-A2 M1 candidate: DINOv2 ViT-B with a DPT head on the B0 recipe.
+extends: _p3
+model_config: dinov2_vitb_dpt
