@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 0,
+  "target": "paris",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 235,
+  "iou": 0.29673408008327445,
+  "tile_iou_mean": 0.2213273417962545,
+  "completeness": 0.5574009557832635,
+  "correctness": 0.7493457170790404,
+  "quality": 0.46792099294177314,
+  "cldice": 0.6487051344731875
+}

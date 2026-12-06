@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_vegas",
+  "seed": 1,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 49,
+  "iou": 0.35824475020320246,
+  "tile_iou_mean": 0.2887696346530636,
+  "completeness": 0.38852723670371064,
+  "correctness": 0.625638603121282,
+  "quality": 0.31136832953667865,
+  "cldice": 0.6227388199043469
+}

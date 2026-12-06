@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_khartoum",
+  "seed": 1,
+  "target": "deepglobe",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 623,
+  "iou": 0.1347034726499779,
+  "tile_iou_mean": 0.10060044058751451,
+  "completeness": 0.14552822145920263,
+  "correctness": 0.6405958793944191,
+  "quality": 0.1262712551035146,
+  "cldice": 0.24059081648806227
+}

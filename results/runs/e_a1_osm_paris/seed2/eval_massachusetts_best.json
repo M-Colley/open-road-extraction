@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_paris",
+  "seed": 2,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 49,
+  "iou": 0.27663089882750486,
+  "tile_iou_mean": 0.23383969845262595,
+  "completeness": 0.32395655825254593,
+  "correctness": 0.6900716731472346,
+  "quality": 0.2756169872781573,
+  "cldice": 0.520586577535318
+}

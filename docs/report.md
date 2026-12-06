@@ -4,19 +4,90 @@ This report gives the results of the experiments in `docs/plan.md`. `orx report 
 
 ## E-A1: reproduction
 
-The design, the outcomes, and the analysis plan are in `docs/preregistration.md`. The paper values come from Bonafilia et al. (2019). DeepGlobe results appear as metrics only, and no figure shows DeepGlobe imagery or masks.
+The design, the outcomes, and the analysis plan are in `docs/preregistration.md`. OpenStreetMap (OSM) road labels of five SpaceNet areas of interest (AOIs) train the OSM arm. Each of its four leave-one-city-out (LOCO) configurations holds out one SpaceNet 3 city. The DeepGlobe arm trains on the human road masks of DeepGlobe tiles. The paper values come from Bonafilia et al. (2019). DeepGlobe results appear as metrics only, and no figure shows DeepGlobe imagery or masks.
+
+### Summary
+
+H1 is not supported. The OSM arm reaches a higher tile IoU than the DeepGlobe arm on Vegas. The DeepGlobe arm reaches a higher tile IoU on Paris, Shanghai, Khartoum, and Massachusetts, which contradicts H1 on these four targets. The Holm-adjusted p is below .001 on all five targets. In pooled IoU, the ordering of the two arms matches Bonafilia et al. (2019) on Vegas only. Our OSM arm stays below the paper on all six targets. Our DeepGlobe arm exceeds the paper on all five targets with a paper value.
+
+### Runs
+
+All 15 runs trained for 20,000 steps, and all 54 evaluations completed. Every test tile has a defined IoU in both arms, so no tile was dropped. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. `docs/progress.md` gives the commands and the problems found during the batch. The per-run outputs are in `results/runs/`, and the analysis tables are in `results/e_a1/`.
 
 ### Pooled IoU
 
 <!-- table: e_a1: pooled IoU -->
+| Target | OSM paper | OSM ours | OSM runs | DeepGlobe paper | DeepGlobe ours | DeepGlobe runs | Same order as paper |
+|---|---|---|---|---|---|---|---|
+| Vegas | 0.425 | 0.249 ± 0.012 | 3 | 0.172 | 0.206 ± 0.007 | 3 | yes |
+| Paris | 0.324 | 0.266 ± 0.014 | 3 | 0.161 | 0.300 ± 0.010 | 3 | no |
+| Shanghai | 0.249 | 0.178 ± 0.006 | 3 | 0.171 | 0.236 ± 0.004 | 3 | no |
+| Khartoum | 0.312 | 0.186 ± 0.017 | 3 | 0.184 | 0.257 ± 0.001 | 3 | no |
+| Massachusetts | 0.464 | 0.359 ± 0.043 | 12 | 0.399 | 0.499 ± 0.023 | 3 | no |
+| DeepGlobe | 0.565 | 0.190 ± 0.068 | 12 |  | 0.601 ± 0.001 | 3 |  |
 <!-- /table -->
+
+Our OSM arm stays below the paper by 0.058 (Paris) to 0.176 (Vegas) on the SpaceNet cities, by 0.105 on Massachusetts, and by 0.375 on the DeepGlobe test split. Our DeepGlobe arm exceeds the paper by 0.034 (Vegas) to 0.139 (Paris) on the SpaceNet cities and by 0.100 on Massachusetts. On its own test split, the DeepGlobe arm reaches 0.601, which is the in-domain reference. The OSM arm reaches 0.190 there. The OSM model of the paper reached 0.565 on the DeepGlobe validation set. Our DeepGlobe test split comes from the original training tiles (deviation 7).
 
 ### Paired tests of H1
 
 <!-- table: e_a1: paired tests -->
+| Comparison | Target | Pairs | Blocks | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Supported |
+|---|---|---|---|---|---|---|---|---|---|
+| OSM vs DeepGlobe | Vegas | 939 | 219 | 0.043 [0.039, 0.046] | 0.048 | 33106 | < .001 | 0.85 | yes |
+| OSM vs DeepGlobe | Paris | 235 | 78 | -0.060 [-0.072, -0.034] | -0.032 | 4044 | < .001 | -0.65 | no |
+| OSM vs DeepGlobe | Shanghai | 997 | 233 | -0.091 [-0.103, -0.076] | -0.071 | 79633 | < .001 | -0.67 | no |
+| OSM vs DeepGlobe | Khartoum | 248 | 78 | -0.072 [-0.096, -0.059] | -0.073 | 5207 | < .001 | -0.65 | no |
+| OSM vs DeepGlobe | Massachusetts | 49 | 49 | -0.166 [-0.194, -0.144] | -0.144 | 1 | < .001 | -1.00 | no |
 <!-- /table -->
+
+H1 holds on Vegas with a mean tile IoU difference of 0.043 (95% CI [0.039, 0.046], r = 0.85). The DeepGlobe arm leads on Paris by 0.060 (r = -0.65), on Shanghai by 0.091 (r = -0.67), on Khartoum by 0.072 (r = -0.65), and on Massachusetts by 0.166 (r = -1.00). On Massachusetts, the DeepGlobe arm reaches the higher tile IoU on 48 of the 49 tiles. The CIs come from BCa bootstraps over the block means.
 
 ### Secondary metrics
 
 <!-- table: e_a1: secondary metrics -->
+| Group | Target | Mean tile IoU | Pixel precision | Pixel recall | Completeness | Correctness | Quality | clDice | Predicted width (px) | Label width (px) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| OSM | Vegas | 0.246 ± 0.013 | 0.308 ± 0.011 | 0.567 ± 0.057 | 0.426 ± 0.057 | 0.612 ± 0.025 | 0.332 ± 0.040 | 0.520 ± 0.035 | 13.903 ± 0.061 | 5.122 ± 0.000 |
+| OSM | Paris | 0.171 ± 0.008 | 0.445 ± 0.010 | 0.397 ± 0.027 | 0.380 ± 0.023 | 0.747 ± 0.036 | 0.330 ± 0.024 | 0.495 ± 0.029 | 10.188 ± 0.245 | 5.612 ± 0.000 |
+| OSM | Shanghai | 0.150 ± 0.009 | 0.343 ± 0.028 | 0.272 ± 0.029 | 0.255 ± 0.020 | 0.580 ± 0.029 | 0.211 ± 0.012 | 0.354 ± 0.014 | 10.128 ± 0.959 | 5.412 ± 0.000 |
+| OSM | Khartoum | 0.165 ± 0.016 | 0.451 ± 0.028 | 0.243 ± 0.036 | 0.236 ± 0.030 | 0.727 ± 0.038 | 0.210 ± 0.022 | 0.357 ± 0.031 | 8.846 ± 0.413 | 5.124 ± 0.000 |
+| OSM | Massachusetts | 0.313 ± 0.052 | 0.647 ± 0.062 | 0.458 ± 0.090 | 0.437 ± 0.076 | 0.658 ± 0.053 | 0.349 ± 0.048 | 0.626 ± 0.057 | 12.881 ± 1.758 | 11.734 ± 0.000 |
+| OSM | DeepGlobe | 0.141 ± 0.066 | 0.800 ± 0.052 | 0.203 ± 0.081 | 0.190 ± 0.064 | 0.724 ± 0.043 | 0.168 ± 0.055 | 0.327 ± 0.097 | 10.481 ± 1.365 | 10.265 ± 0.000 |
+| DeepGlobe | Vegas | 0.203 ± 0.009 | 0.233 ± 0.004 | 0.640 ± 0.038 | 0.499 ± 0.025 | 0.650 ± 0.016 | 0.392 ± 0.021 | 0.587 ± 0.027 | 18.468 ± 0.717 | 5.122 ± 0.000 |
+| DeepGlobe | Paris | 0.232 ± 0.010 | 0.354 ± 0.016 | 0.666 ± 0.027 | 0.581 ± 0.020 | 0.733 ± 0.028 | 0.478 ± 0.013 | 0.654 ± 0.009 | 13.441 ± 0.360 | 5.612 ± 0.000 |
+| DeepGlobe | Shanghai | 0.241 ± 0.004 | 0.313 ± 0.003 | 0.491 ± 0.018 | 0.425 ± 0.014 | 0.681 ± 0.010 | 0.350 ± 0.008 | 0.544 ± 0.011 | 13.917 ± 0.601 | 5.412 ± 0.000 |
+| DeepGlobe | Khartoum | 0.236 ± 0.005 | 0.317 ± 0.011 | 0.579 ± 0.036 | 0.471 ± 0.013 | 0.675 ± 0.011 | 0.381 ± 0.008 | 0.576 ± 0.015 | 13.679 ± 0.818 | 5.124 ± 0.000 |
+| DeepGlobe | Massachusetts | 0.479 ± 0.044 | 0.620 ± 0.013 | 0.719 ± 0.031 | 0.679 ± 0.036 | 0.736 ± 0.006 | 0.543 ± 0.025 | 0.799 ± 0.019 | 14.986 ± 0.421 | 11.734 ± 0.000 |
+| DeepGlobe | DeepGlobe | 0.584 ± 0.004 | 0.754 ± 0.004 | 0.747 ± 0.005 | 0.766 ± 0.012 | 0.801 ± 0.001 | 0.642 ± 0.008 | 0.816 ± 0.003 | 10.771 ± 0.165 | 10.265 ± 0.000 |
 <!-- /table -->
+
+### Exploratory analysis
+
+Pixel precision, pixel recall, and the two widths entered the report after the results were known. They are exploratory. A width is the number of road pixels per skeleton pixel at 0.6 m.
+
+The skeleton metrics favor the DeepGlobe arm on all five test targets. The DeepGlobe arm has the higher completeness, quality, and clDice on Vegas, Paris, Shanghai, Khartoum, and Massachusetts. On Vegas, it also has the higher correctness (0.650 against 0.612). The OSM advantage on Vegas appears only in the pixel metrics. There, the OSM arm has the higher pixel precision (0.308 against 0.233), and the DeepGlobe arm has the higher pixel recall (0.640 against 0.567).
+
+Both arms predict wider roads than the test labels. The SpaceNet labels measure 5.1 to 5.6 px. The OSM arm predicts 8.9 to 13.9 px on the SpaceNet cities, although it trained on 5 px lines. The DeepGlobe arm predicts 13.4 to 18.5 px. The DeepGlobe arm predicts the wider roads on every target. Both arms predict their widest roads on Vegas, and there the pixel metrics favor the narrower OSM predictions.
+
+Each OSM configuration trains on 350 to 438 km² of valid imagery. The DeepGlobe arm trains on 1,305 km², three to four times as much. In the paper, the OSM model trained on about 1.8 million tiles of 2048 px. This is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles.
+
+### Deviations
+
+The deviations from Bonafilia et al. (2019) follow `docs/preregistration.md`.
+
+1. Data scale: each LOCO configuration trains on 2,799 to 3,488 chips of at most 760 px. Meta trained on about 1.8 million tiles of 2048 px.
+2. Crop size: 512 px. Meta used 1024 px crops.
+3. Imagery source: SpaceNet WorldView-3 chips with a per-chip 2nd to 98th percentile stretch to 8 bit, resampled to 0.6 m. Meta used zoom 15 tiles rendered at 2048 px, about 0.6 m at the equator.
+4. Label dates: the OSM labels come from 2026-12-05. The imagery dates from 2015-04-13 (Khartoum) to 2018-02-13 (Moscow).
+5. Training geography: five SpaceNet AOIs. Meta trained on OSM worldwide.
+6. Test labels: SpaceNet centerlines rasterized as 3 m lines. The paper followed Singh et al. (2018), whose line width is unverified (Phase 1 open issue 2 in `docs/progress.md`).
+7. DeepGlobe: the DeepGlobe arm trains on 80% of the labeled tiles, and the DeepGlobe test split comes from the original training set.
+8. Compute: both arms train for 20,000 steps of batch 8.
+9. Massachusetts: the OSM arm averages the 12 runs of four LOCO configurations. The paper evaluated one OSM model. The Massachusetts labels are 5 to 7 m wide, and the OSM training labels are 3 m wide (`docs/data_card.md`).
+
+The batch deviated from the preregistered protocol in three points.
+
+1. The DeepGlobe run of seed 0 was stopped at step 1,599, because slow data loading left the GPU idle. It was repeated from step 0 with the same seed after the fix. The preregistration allows a repeat only after a software failure.
+2. The Massachusetts evaluation of the Paris-held-out run of seed 1 failed with a GPU out-of-memory error. It ran again in a new process with the same checkpoint.
+3. The four SpaceNet runs of seed 0 ran at commit 9a8fd7c, and the other 11 runs ran at commit cdba1f8. Both commits read identical arrays from 839 of 839 sampled rasters.

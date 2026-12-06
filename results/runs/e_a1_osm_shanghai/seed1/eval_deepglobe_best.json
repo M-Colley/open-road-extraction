@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_shanghai",
+  "seed": 1,
+  "target": "deepglobe",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 623,
+  "iou": 0.1541833844524605,
+  "tile_iou_mean": 0.08518520256201063,
+  "completeness": 0.1659299796534063,
+  "correctness": 0.7700437568452743,
+  "quality": 0.15040101770967784,
+  "cldice": 0.2913594286485187
+}

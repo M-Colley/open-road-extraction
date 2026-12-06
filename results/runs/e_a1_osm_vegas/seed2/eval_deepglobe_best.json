@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_vegas",
+  "seed": 2,
+  "target": "deepglobe",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 623,
+  "iou": 0.22798083128802815,
+  "tile_iou_mean": 0.1774901881227277,
+  "completeness": 0.19191941913393887,
+  "correctness": 0.6663586648702043,
+  "quality": 0.17013644339042946,
+  "cldice": 0.3630899680255668
+}

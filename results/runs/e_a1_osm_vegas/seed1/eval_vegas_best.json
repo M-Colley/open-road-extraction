@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_vegas",
+  "seed": 1,
+  "target": "vegas",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 939,
+  "iou": 0.23521240093145435,
+  "tile_iou_mean": 0.23154907617483741,
+  "completeness": 0.37822991786542726,
+  "correctness": 0.5841145252364908,
+  "quality": 0.2943327820816711,
+  "cldice": 0.4848683657784672
+}

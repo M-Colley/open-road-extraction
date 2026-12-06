@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_paris",
+  "seed": 2,
+  "target": "deepglobe",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 623,
+  "iou": 0.12557424036727396,
+  "tile_iou_mean": 0.08063681682078819,
+  "completeness": 0.12300289801048982,
+  "correctness": 0.7156648358229386,
+  "quality": 0.10837365924338263,
+  "cldice": 0.22956028331050818
+}

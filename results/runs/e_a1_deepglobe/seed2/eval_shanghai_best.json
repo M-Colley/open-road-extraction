@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 2,
+  "target": "shanghai",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 997,
+  "iou": 0.24058294647661727,
+  "tile_iou_mean": 0.24587195866012357,
+  "completeness": 0.44050479709630214,
+  "correctness": 0.6731170435960226,
+  "quality": 0.3598268923920867,
+  "cldice": 0.5513735477993041
+}

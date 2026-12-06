@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_shanghai",
+  "seed": 1,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 49,
+  "iou": 0.3896999711463465,
+  "tile_iou_mean": 0.3717550993901879,
+  "completeness": 0.56253720025765,
+  "correctness": 0.5734494318767762,
+  "quality": 0.3945217158180062,
+  "cldice": 0.6793559081424009
+}

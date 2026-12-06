@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_osm_khartoum",
+  "seed": 1,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 49,
+  "iou": 0.3433558817554147,
+  "tile_iou_mean": 0.2954352142283476,
+  "completeness": 0.4262419790129396,
+  "correctness": 0.6058203314387854,
+  "quality": 0.3324829354052352,
+  "cldice": 0.5889774356934929
+}

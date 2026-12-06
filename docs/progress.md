@@ -12,7 +12,7 @@ The user approved these defaults before Phase 1.
 6. No Phase 1 download exceeds 50 GB. The Dutch imagery in Phase 5 needs a new check.
 7. SkyScapes registration and manual annotation are decided in Phase 5.
 
-GPU-hours used: below 0.1 (benchmark only).
+GPU-hours used: 7.5 in Phase 2 and below 0.1 before.
 
 ## Phase 0: scaffold and environment (2026-12-05)
 
@@ -132,10 +132,10 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 
 1. Massachusetts labels are 5 to 7 m wide, and the fixed OSM labels are 3 m wide. Pixel IoU on Massachusetts therefore depends on the label width, and DeepGlobe surface masks are wider than the OSM labels. Phase 4 checks how the paper evaluated Massachusetts and reports the label width it uses.
 2. The paper rasterized SpaceNet labels as Singh et al. (2018) did. Phase 4 checks that rasterization against `human_fixed` and reports both versions if they differ.
-3. The Phase 2 manifests must apply the `pass_valid` and `pass_tile_filter` flags of `results/data/chips.csv`.
+3. The Phase 2 manifests must apply the `pass_valid` and `pass_tile_filter` flags of `results/data/chips.csv`. Closed by Phase 2 decision 2.
 4. Moscow and Mumbai have the largest 3 to 10 m classes, with 43.0% and 42.9% of human length against current OSM. Their AOI median shift components lie below 1.0 m. Divided roads do not explain the class: human samples nearest to a one-way OSM way fall at 3 to 10 m less often than samples nearest to a two-way OSM way (Moscow 48.3% against 53.8%, Mumbai 43.6% against 50.8%). In Moscow, the 3 to 10 m commission lies between 38.1% and 51.3% in each class group with more than 5% of the OSM length. Local misregistration is untested as the cause. Per-chip shifts exceed 2 m in 35.1% of Moscow chips and 26.7% of Mumbai chips. A test recomputes the distance classes after removing the median shift of each chip.
 5. Vegas has the lowest omission (13.4%) and commission (20.1%) against current OSM. Its median per-chip shift is 0.10 m, against 0.68 to 1.52 m elsewhere. Training never uses the OSM labels of test chips, in the block split or in the LOCO schemes, so a shared source cannot leak test labels. If current OSM in Vegas derives from the SpaceNet labels, the Vegas OSM training labels would be close to human labels, and Vegas would overstate what OSM supervision gives in other AOIs. The median offset of 1.09 m argues against a direct copy. A check of the changeset sources of the Vegas ways added after 2015-10-22 can settle the question.
-6. In every AOI, service ways have the largest commission beyond 10 m, from 18.0% in Vegas to 50.3% in Mumbai. The SpaceNet labels may omit driveways and parking aisles that OSM maps. Phase 2 decides whether service ways stay in the OSM training labels, and M3 needs the same decision.
+6. In every AOI, service ways have the largest commission beyond 10 m, from 18.0% in Vegas to 50.3% in Mumbai. The SpaceNet labels may omit driveways and parking aisles that OSM maps. Phase 2 decides whether service ways stay in the OSM training labels, and M3 needs the same decision. Phase 2 keeps service ways (Phase 2 decision 1). M3 remains open.
 7. `orx split` recomputes all outputs on every run and ignores `--force`. A full run takes about 4 min.
 
 Phase 1 acceptance status on 2026-12-05: SpaceNet 3, SpaceNet 5, both OSM snapshots, DeepGlobe, and Massachusetts are downloaded with SHA-256 manifests. Labels, the tile filter, the splits, the QA mosaic, and the data card are complete. DeepGlobe is used by the user's decision despite its expired license agreements (decisions 17 and 18). Phase 1 passed its acceptance criteria on 2026-12-05.
@@ -170,6 +170,10 @@ The design and the analysis plan of E-A1 are in `docs/preregistration.md`, commi
 | Failed evaluation | `python -c "evaluate(load_config('e_a1_osm_paris'), 1, target='massachusetts')"` in a new process (commit cdba1f8) | IoU 0.316 on the 49 Massachusetts test tiles. Peak GPU memory was 3.20 GiB. After the call returned, 0.48 GiB stayed allocated until `gc.collect()` freed it. |
 | Memory check | scratch: `load_module` and one forward pass on a 2,528 px tile, after the fix of problem 5 | 0.12 GiB allocated after loading, a peak of 2.83 GiB, 0.12 GiB after `del`, and 0 after `free_cuda_memory()`. |
 | Unit tests | `uv run pytest` | All 204 tests pass in 27.7 s. |
+| Report | `orx report --matrix e_a1` | The first attempt failed: `omegaconf.errors.ConfigAttributeError: Missing key on full_key: report.tests[0].on`. See problem 6. After the fix, the report collected 15 runs into `results/runs/` and wrote `results/e_a1/` and the tables of `docs/report.md`. |
+| Exploratory metrics | `orx report --matrix e_a1 --no-collect` after adding pixel precision, pixel recall, and the predicted and label widths | The added metrics come from the tile counts of the existing evaluations. The preregistered metrics are unchanged. |
+| Unit tests | `uv run pytest` | All 206 tests pass in 21.5 s. |
+| Prose check | `mechcheck check` on `docs/report.md`, converted with the scratch script `md2tex.py` | 0 errors and 0 warnings. Four notes concern the spacing after `et al.` in LaTeX. One note flags `OSM` as never introduced after "OpenStreetMap (OSM)". A minimal file reproduces this note with mechcheck 0.2.0, while "Areas of interest (AOIs)" passes. See open issue 4. |
 
 ### Decisions and deviations
 
@@ -188,8 +192,19 @@ The design and the analysis plan of E-A1 are in `docs/preregistration.md`, commi
 3. `write_tif` wrote the DeepGlobe and Massachusetts rasters in the default GeoTIFF layout of 3-row strips, which made DeepGlobe training data-bound. The writer now uses 256 px deflate tiles with horizontal differencing, as the SpaceNet chips do. `deepglobe.prepare(force=True)` and `massachusetts.prepare(force=True)` rewrote all files.
 4. The tiled layout left DeepGlobe training data-bound at 0.605 s per step. On every open, GDAL lists the directory of the file to look for sidecar files. The data drive D: is formatted exFAT, and each DeepGlobe folder holds 6,226 files. While 6 workers read at once, an open took 254.6 ms. `read_raster` now sets `GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR`, and an open takes 4.2 ms. The processed rasters have no sidecar files. Problem 3 had measured reads in a single process. The tiled layout shortened an image read from 49.7 ms to 18.7 ms there, and the cost of the open under concurrent workers stayed unmeasured.
 5. The evaluation stage of `orx ablate` ran out of GPU memory. `load_module` loaded the whole checkpoint onto the GPU, the optimizer state included, and the loaded module sits in a reference cycle. Each evaluation left 0.48 GiB allocated until the cyclic garbage collector ran. The failed evaluation was the 22nd of the stage, and training had capped the process at 12.36 GiB. `load_module` now loads on the CPU and moves only the model to the GPU. `orx ablate` and `orx eval` call `free_cuda_memory()` after every evaluation. The leak changed no computed value, so the 53 other evaluations stand.
+6. YAML 1.1 reads the key `on` as the boolean `true`. The test key `on` of `configs/matrix/e_a1.yaml` therefore never reached `orx report`. The unit tests wrote their matrix with `OmegaConf.to_yaml`, which quotes the key, so they passed. The key is now `targets`, and a test loads the real matrix file and checks that its groups and targets resolve.
+
+### Results
+
+H1 is not supported. The OSM arm reaches a higher tile IoU than the DeepGlobe arm on Vegas (r = 0.85). The DeepGlobe arm reaches a higher tile IoU on Paris (r = -0.65), Shanghai (r = -0.67), Khartoum (r = -0.65), and Massachusetts (r = -1.00). All Holm-adjusted p values are below .001. The pooled IoU of our OSM arm lies below the paper on all six targets, and that of our DeepGlobe arm lies above the paper on all five targets with a paper value. `docs/report.md` gives the tables, the exploratory analysis, and the deviations.
+
+Phase 2 used 7.5 GPU-hours: 2.75 h for the first batch until its stop, 4.55 h for the restarted batch, 0.20 h for the last pilot sessions, and about 1 min for the repeated evaluation. Pilot 1 was not timed.
+
+Phase 2 acceptance status on 2026-12-06: E-A1 is complete with 15 runs and 54 evaluations. `docs/report.md` compares the results with the table of the paper, reports the test of H1, and lists the nine deviations from the paper and three from the preregistered protocol. Phase 2 passed its acceptance criteria on 2026-12-06.
 
 ### Open issues
 
 1. SignalRgb keeps growing in committed memory. A restart of SignalRgb by the user would free about 92 GB of commit. The E-A1 runs fit in the remaining commit with 8 workers in total.
 2. C: has 10 GB free. The page file on C: is system managed at 118 GB, and the commit limit is 192 GB. During E-A1 training the committed memory reached 182 GB. If the page file cannot grow, a run can fail with WinError 1455. A failed run resumes from its last checkpoint.
+3. On the SpaceNet cities, the OSM arm predicts roads 1.7 to 2.7 times as wide as the test labels, although it trained on 3 m lines. The DeepGlobe arm predicts 2.4 to 3.6 times the label width. The cause of the width of the OSM arm is untested.
+4. mechcheck 0.2.0 flags an abbreviation as never introduced when its full term is one CamelCase word, as in "OpenStreetMap (OSM)". The fix belongs upstream in M-Colley/mechcheck.

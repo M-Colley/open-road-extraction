@@ -1,0 +1,14 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 0,
+  "target": "vegas",
+  "split": "test",
+  "ckpt": "best",
+  "n_tiles": 939,
+  "iou": 0.2086002821970426,
+  "tile_iou_mean": 0.2074562246842088,
+  "completeness": 0.5093031120765747,
+  "correctness": 0.660100943806575,
+  "quality": 0.40180223812702953,
+  "cldice": 0.6058391786974539
+}
