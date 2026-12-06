@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sys
 import warnings
@@ -209,8 +210,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def use_expandable_segments() -> None:
+    """Let the CUDA caching allocator grow segments instead of splitting fixed ones.
+
+    Split segments fragment. One DINOv3 run held 2.4 GiB of reserved but unused memory and failed
+    under the cap of `orx.envinfo.limit_cuda_memory`. torch reads the setting at CUDA
+    initialization, so it is set before any command runs. A setting from the user stays.
+    """
+    if not any(k in os.environ for k in ("PYTORCH_ALLOC_CONF", "PYTORCH_CUDA_ALLOC_CONF")):
+        os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    use_expandable_segments()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

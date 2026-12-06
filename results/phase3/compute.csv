@@ -1,0 +1,3 @@
+stage,command,commit,start,end,wall_s,exit,note
+pre_batch,encoder benchmark and E-A2 pilots,c21f674 to e9f6ae8,2026-12-06 10:27:14,2026-12-06 11:02:18,2104,,upper bound from the preregistration commit to the E-A2 start
+e_a2_train,orx ablate --matrix e_a2 --stage train,e9f6ae8,2026-12-06 11:02:18,2026-12-06 16:19:53,19055,1,DINOv2 failed at 11:08 (MemoryError in a DataLoader worker); DINOv3 failed at 16:19 (CUDA out of memory)

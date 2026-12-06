@@ -1,4 +1,5 @@
 import json
+import os
 
 import pandas as pd
 import pytest
@@ -132,3 +133,32 @@ def test_git_state_lists_changed_code(monkeypatch):
     assert state["git_commit"] == "abc123"
     assert state["git_dirty"] is True
     assert state["git_dirty_code"] == ["src/orx/train.py", "configs/defaults.yaml"]
+
+
+ALLOC_KEYS = ("PYTORCH_ALLOC_CONF", "PYTORCH_CUDA_ALLOC_CONF")
+
+
+@pytest.fixture
+def no_alloc_conf(monkeypatch):
+    """Remove both allocator settings and restore them after the test."""
+    for k in ALLOC_KEYS:
+        monkeypatch.setenv(k, "")  # records the original value for the teardown
+        monkeypatch.delenv(k)
+    return monkeypatch
+
+
+def test_expandable_segments_set_when_absent(no_alloc_conf):
+    from orx.cli import use_expandable_segments
+
+    use_expandable_segments()
+    assert os.environ["PYTORCH_ALLOC_CONF"] == "expandable_segments:True"
+
+
+@pytest.mark.parametrize("key", ALLOC_KEYS)
+def test_expandable_segments_keeps_user_setting(no_alloc_conf, key):
+    from orx.cli import use_expandable_segments
+
+    no_alloc_conf.setenv(key, "max_split_size_mb:128")
+    use_expandable_segments()
+    assert os.environ[key] == "max_split_size_mb:128"
+    assert not (set(ALLOC_KEYS) - {key}) & set(os.environ)
