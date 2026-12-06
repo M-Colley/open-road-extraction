@@ -13,6 +13,7 @@ from orx.data.splits import (
     MANIFEST_COLUMNS,
     block_splits,
     scheme_split,
+    subset_train,
     tile_way_counts,
     track_a_manifest,
 )
@@ -261,3 +262,70 @@ def test_track_a_manifest_reads_chips_csv(tmp_path):
     make_chips().to_csv(out / "chips.csv", index=False)
     data = load_data_config("spacenet")
     assert track_a_manifest(data).equals(track_a_manifest(data, make_chips()))
+
+
+def _train_rows(seed=0):
+    rng = np.random.default_rng(seed)
+    rows = []
+    for aoi in ("a", "b"):
+        for x in range(20):
+            rows += [(f"{aoi}{x}_{j}", aoi, x, 0, "train") for j in range(int(rng.integers(1, 6)))]
+        for s in ("val", "test"):
+            rows += [(f"{aoi}_{s}{i}", aoi, 100 + i, 0, s) for i in range(3)]
+    return pd.DataFrame(rows, columns=["id", "aoi", "tile_x", "tile_y", "split"])
+
+
+def _kept(rows, keep):
+    return set(rows.loc[keep & (rows["split"] == "train"), "id"])
+
+
+def _selected(rows, keep, aoi):
+    return rows[keep & (rows["aoi"] == aoi) & (rows["split"] == "train")]
+
+
+def test_subset_train_keeps_non_train_rows():
+    rows = _train_rows()
+    n_train = (rows["split"] == "train").sum()
+    for unit in ("blocks", "chips"):
+        keep = subset_train(rows, 0.1, unit)
+        assert keep[rows["split"] != "train"].all()
+        assert 0 < keep[rows["split"] == "train"].sum() < n_train
+
+
+def test_subset_train_blocks_count():
+    import math
+
+    rows = _train_rows()
+    for f in (0.1, 0.3, 0.55):
+        keep = subset_train(rows, f, "blocks")
+        for aoi in ("a", "b"):
+            assert _selected(rows, keep, aoi)["tile_x"].nunique() == math.ceil(f * 20)
+
+
+def test_subset_train_chips_prefix():
+    rows = _train_rows()
+    sizes = {"a": [], "b": []}
+    for f in (0.001, 0.1, 0.3, 0.6, 1.0):
+        keep = subset_train(rows, f, "chips")
+        for aoi in ("a", "b"):
+            sel = _selected(rows, keep, aoi)
+            total = ((rows["aoi"] == aoi) & (rows["split"] == "train")).sum()
+            assert sel["tile_x"].nunique() >= 1
+            assert len(sel) >= f * total
+            sizes[aoi].append(len(sel))
+    for aoi in sizes:
+        assert sizes[aoi] == sorted(sizes[aoi])
+        assert sizes[aoi][-1] == ((rows["aoi"] == aoi) & (rows["split"] == "train")).sum()
+
+
+def test_subset_train_nesting_and_seed():
+    rows = _train_rows()
+    for unit in ("blocks", "chips"):
+        small, large = subset_train(rows, 0.1, unit), subset_train(rows, 0.3, unit)
+        assert _kept(rows, small) < _kept(rows, large)
+        assert _kept(rows, subset_train(rows, 0.3, unit, seed=1)) != _kept(rows, large)
+
+
+def test_subset_train_unknown_unit():
+    with pytest.raises(ValueError, match="unit"):
+        subset_train(_train_rows(), 0.5, "pixels")

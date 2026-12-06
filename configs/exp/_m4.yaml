@@ -1,0 +1,5 @@
+# M4 (date-matched OSM): labels from the OSM snapshot at the imagery date of each AOI. The tile
+# filter keeps counting current OSM ways. With M3: osm_date_noise.
+data:
+  label_snapshot: date
+  label_train: osm_${oc.select:data.label_snapshot,now}_${oc.select:data.label_noise,fixed}

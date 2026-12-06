@@ -208,3 +208,41 @@ Phase 2 acceptance status on 2026-12-06: E-A1 is complete with 15 runs and 54 ev
 2. C: has 10 GB free. The page file on C: is system managed at 118 GB, and the commit limit is 192 GB. During E-A1 training the committed memory reached 182 GB. If the page file cannot grow, a run can fail with WinError 1455. A failed run resumes from its last checkpoint.
 3. On the SpaceNet cities, the OSM arm predicts roads 1.7 to 2.7 times as wide as the test labels, although it trained on 3 m lines. The DeepGlobe arm predicts 2.4 to 3.6 times the label width. The cause of the width of the OSM arm is untested.
 4. mechcheck 0.2.0 flags an abbreviation as never introduced when its full term is one CamelCase word, as in "OpenStreetMap (OSM)". The fix belongs upstream in M-Colley/mechcheck.
+
+## Phase 3: modernization and ablation (2026-12-06)
+
+The designs and tests of E-A2 to E-A5 (H2a to H2e) are in `docs/preregistration.md`, committed in c21f674 before the first Phase 3 run. The matrix files are in `configs/matrix/`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| CI | push of commit c21f674 | Run 47638544607 passes on Ubuntu, Windows, and macOS. |
+| Encoder benchmark | scratch script `bench_candidates.py`, bf16, 512 px crops, model step only | Step time at batch 8: B0 0.0754 s, B0 with BatchNorm 0.0627 s, ConvNeXt-T U-Net 0.0753 s (4.46 GB), Satlas Swin-V2-B U-Net 0.327 s (10.55 GB), DINOv2 ViT-B DPT 0.188 s (9.34 GB) and 0.215 s with activation checkpointing (6.81 GB). DINOv3 ViT-L DPT ran out of memory at batch 8 without checkpointing and took 0.51 s with it (11.06 GB). |
+| Pilots | `orx train --exp p3_b0_<encoder> --seed 0 --force name=pilot_p3_b0_<encoder> train.max_steps=20 train.val_every_steps=20 train.progress_bar=false` | ConvNeXt 178 s and validation IoU 0.096, DINOv2 173 s and 0.0, Satlas 181 s and 0.090. The first DINOv3 pilot failed while saving its checkpoint: `OSError: [Errno 28] No space left on device`. See problem 1. The second DINOv3 pilot took 192 s, and its validation IoU was 0.0. Both DINO pilots predicted no road pixel after 20 steps. |
+| CI | push of commit e9f6ae8 (with 4c5ab38) | Run 47641593274 passes on Ubuntu, Windows, and macOS. |
+| E-A2 start | `orx ablate --matrix e_a2 --stage train` in the worktree `D:/orx/wt/e_a2` at e9f6ae8 | Started at 11:02. The batch runs from a frozen worktree, because DataLoader workers on Windows import the code from disk. `PYTHONPATH` points to the worktree. The environment variables `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0=safe.directory`, and `GIT_CONFIG_VALUE_0` let git read the worktree on the exFAT drive, so `run.json` records the commit. |
+| E-A2 DINOv2 | the same batch | The run failed at its first validation (step 1,000) at 11:08: `RuntimeError: DataLoader worker (pid(s) 31436) exited unexpectedly`. The worker had raised `MemoryError` while importing scipy. See problem 2. Its training Dice loss at step 999 was 0.592, against 0.790 for B0, so the DPT setup learns. The batch continued with B0. |
+| Centerlines | `python -c "from orx.data.labels import centerlines; centerlines()"` | 4,918 chips with human labels in 2 min 4 s. 432 chips have no road. The clipped centerlines total 8,882 km. |
+| Unit tests | `uv run pytest` and `orx smoke` | All 253 tests pass in 234 s while E-A2 trained. The smoke run passes every check except the time limit: 366 s under the load of E-A2 training and the pilot evaluation. A Sonnet subagent wrote the tests for the evaluation, the metrics conventions, the components M2 to M6, the block subsets, and the M5 targets. |
+| Pilot APLS evaluation | `orx eval --exp p3_b0_convnext --seed 0 name=pilot_p3_b0_convnext train.max_steps=20 train.val_every_steps=20 --target val` | The first attempt failed in the vendored APLS code: `AttributeError: 'MultiGraph' object has no attribute 'node'`. See problem 3. |
+| APLS runtime | `orx eval --exp p3_b0 --seed 0 name=_probe_p3_b0 --target val` on a copy of the B0 checkpoint at step 15,000 | 365 s in total. The APLS stage took 162 s for 483 chips with 8 worker processes, while E-A2 trained. The probe run was deleted. |
+| M5 dry run | `pseudo_labels(load_config('p3_b0_m5', ['pseudo.teacher=_tmp_pilot_teacher']), 0)` with the ConvNeXt pilot as a temporary teacher | The first attempt failed in skan: `ValueError: index pointer size 0 should be 1`. See problem 4. After the fix, the table of tau_high, the choice of 0.9, and 2,795 targets were written. The targets keep every OSM road pixel. The dry-run labels and the temporary config were deleted. |
+
+### Decisions and deviations
+
+1. Evaluation caches the road probabilities of every evaluation set as 8-bit maps (`probs_<set>_<ckpt>.npz`). The metrics, APLS, M5, and M7 read the cached maps. Each evaluation output stores its settings, and a change of settings recomputes it. Evaluations written before this change count as having the default settings.
+2. APLS ignores pixels without imagery in the proposal as in the ground truth: the proposal graph is the skeleton of the thresholded prediction on valid pixels.
+3. Component fragments (`configs/exp/_m2.yaml` to `_m6.yaml`) combine with `extends: [...]`. M3 and M4 set `data.label_noise` and `data.label_snapshot`, so their combination selects `osm_date_noise`. The config hashes of all E-A1 and E-A2 runs are unchanged.
+4. The E-A5 subsets take whole blocks in the order of a seeded hash until they hold the fraction of the chips. Every AOI keeps at least one block. The 1%, 5%, and 10% subsets hold 48, 187, and 354 chips. The E-A4 subsets of 10% and 30% of the blocks hold 294 chips in 65 blocks and 857 chips in 189 blocks.
+
+### Problems found and fixed
+
+1. Lightning stages each checkpoint in the system temp directory on C:. The DINOv3 checkpoint with its optimizer state is 4.1 GB, and C: had 4.7 GB free. `LocalCheckpointIO` now writes a temporary file beside the target and renames it.
+2. The commit charge reached 172.1 GB of a 185.6 GB limit, and C: had 0.25 GB free, so the page file could not grow. SignalRgb held 95 GB of committed memory. It restarted at 11:09:08, 14 s after the failure, and the committed memory fell to 80 GB. This session did not restart it. The pytest temp folders of this session held 4.2 GB on C: and were deleted. C: then had 11 GB free.
+3. The vendored APLS code used `Graph.node`, removed in networkx 2.4, in `apls_utils.py`. The k-d tree path that uses it runs only for graphs with more than 1,000 nodes, so the unit tests had missed it. The five uses now read `G_.nodes[n]`. `PATCHES.md` records the change, and a test forces the k-d tree path.
+4. The M5 targets passed isolated candidate pixels to skan, which fails on a skeleton without edges. Single-pixel components are now dropped first. They have no length.
+5. The APLS wrapper returned 0 for an empty proposal when no ground truth path reached 10 m. Such chips are now undefined in every case, as the preregistration states.
+
+### Open issues
+
+1. The page file on C: is system managed at 118 GB. It shrinks only after a reboot. C: has 11 GB free.
+2. APLS on noisy predictions is slow. The APLS stage of the 20-step pilot evaluation ran for more than 40 min on 483 chips and was stopped. A trained B0 took 162 s for the same chips.

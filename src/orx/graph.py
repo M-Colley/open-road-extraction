@@ -156,18 +156,19 @@ def _to_apls_graph(g: nx.MultiGraph, offset: int) -> nx.MultiGraph:
 def apls(gt: nx.MultiGraph, prop: nx.MultiGraph) -> float:
     """APLS (Van Etten et al., 2018) of a proposal graph against a ground truth graph.
 
-    Returns NaN without ground truth edges and 0.0 without proposal edges. Returns NaN also
-    when no ground truth path reaches APLS_MIN_PATH_LENGTH: no path enters the score. Upstream
-    returns 0.0 in that case.
+    Returns NaN without ground truth edges, and NaN when no ground truth path reaches
+    APLS_MIN_PATH_LENGTH: no path enters the score. Upstream returns 0.0 in that case.
+    Otherwise an empty proposal scores 0.0.
     """
     if gt.number_of_edges() == 0:
         return float("nan")
-    if prop.number_of_edges() == 0:
-        return 0.0
     from .third_party.apls import apls as _apls
 
+    empty = prop.number_of_edges() == 0
     g = _to_apls_graph(gt, 0)
-    p = _to_apls_graph(prop, _PROP_ID_OFFSET)
+    # The ground truth path lengths do not depend on the proposal. An empty proposal is replaced
+    # by the ground truth only to obtain them.
+    p = _to_apls_graph(gt if empty else prop, _PROP_ID_OFFSET)
     with contextlib.redirect_stdout(io.StringIO()):
         out = _apls.make_graphs(
             g,
@@ -183,6 +184,8 @@ def apls(gt: nx.MultiGraph, prop: nx.MultiGraph) -> float:
         gt_lengths = out[6]  # shortest path lengths between ground truth control points
         if not any(d >= APLS_MIN_PATH_LENGTH for row in gt_lengths.values() for d in row.values()):
             return float("nan")
+        if empty:
+            return 0.0
         c_tot, _, _ = _apls.compute_apls_metric(
             out[6], out[7], out[8], out[9], out[4], out[5], min_path_length=APLS_MIN_PATH_LENGTH
         )

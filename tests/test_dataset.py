@@ -166,3 +166,41 @@ def test_pad_collate_same_size_unchanged():
     batch = pad_collate([_item(4, 4, 0), _item(4, 4, 1)])
     assert (batch["image"] == 1).all()
     assert (batch["mask"] == 1).all()
+
+
+def _augment_cfg(**extra):
+    from omegaconf import OmegaConf
+
+    base = {
+        "hflip": False,
+        "vflip": False,
+        "transpose": False,
+        "affine": {"p": 0.0, "degrees": 0, "translate": 0.0, "scale": [1.0, 1.0]},
+        "color": {"p": 1.0, "brightness": 0.2, "contrast": 0.2, "saturation": 0.2, "hue": 0.08},
+    }
+    return OmegaConf.create(base | extra)
+
+
+def _has_blur(aug):
+    from torchvision.transforms import v2
+
+    def is_blur(o):
+        inner = o.transforms[0] if isinstance(o, v2.RandomApply) else o
+        return isinstance(inner, v2.GaussianBlur)
+
+    return any(is_blur(o) for o in aug.transforms)
+
+
+def test_augment_blur_and_color_change_image_not_mask():
+    aug = build_augment(_augment_cfg(blur={"p": 1.0, "sigma": [1.0, 1.5]}), 255)
+    assert _has_blur(aug)
+    torch.manual_seed(0)
+    img = tv_tensors.Image(torch.randint(0, 255, (3, 32, 32), dtype=torch.uint8))
+    mask = tv_tensors.Mask(torch.randint(0, 2, (1, 32, 32), dtype=torch.uint8))
+    out_img, out_mask = aug(img, mask)
+    assert torch.equal(out_mask, mask)
+    assert not torch.equal(out_img, img)
+
+
+def test_augment_without_blur_has_no_gaussian_blur():
+    assert not _has_blur(build_augment(_augment_cfg(), 255))

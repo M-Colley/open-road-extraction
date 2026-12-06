@@ -181,3 +181,36 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
     if not frames:
         raise RuntimeError("no chips processed; download imagery with `orx data spacenet` first")
     return frames[0]
+
+
+def centerlines(force: bool = False) -> pd.DataFrame:
+    """SpaceNet centerlines of every chip with human labels, clipped to its valid imagery.
+
+    APLS takes its ground truth graph from these lines. The table is cached as
+    `centerlines.parquet` in the Track A root. Columns: `id`, `crs`, and `wkb`, a 2D
+    MultiLineString in the chip's projected CRS that is empty when the chip has no roads.
+    """
+    cfg = load_data_config("spacenet")
+    root = data_dir() / cfg.root
+    path = root / "centerlines.parquet"
+    if path.is_file() and not force:
+        return pd.read_parquet(path)
+    table = gpd.read_parquet(root / "processed.parquet")
+    rows = []
+    for aoi, chips in table.groupby("aoi", sort=True):
+        crs = chips["crs"].iloc[0]
+        labels = chip_index(aoi, zoom=cfg.tile_filter.zoom).set_index("id")["raw_label"]
+        footprints = gpd.GeoSeries(chips.geometry.values, crs=table.crs).to_crs(crs)
+        for cid, footprint in zip(chips["id"], footprints, strict=True):
+            label = labels.get(cid)
+            if not isinstance(label, str):  # NaN for chips without labels
+                continue
+            lines = shapely.force_2d(human_lines(raw_dir() / label, crs))
+            parts = shapely.get_parts(shapely.get_parts(shapely.intersection(lines, footprint)))
+            keep = (shapely.get_type_id(parts) == 1) & (shapely.length(parts) > 0)
+            wkb = shapely.to_wkb(shapely.MultiLineString(list(parts[keep])))
+            rows.append({"id": cid, "crs": crs, "wkb": wkb})
+    out = pd.DataFrame(rows).sort_values("id", ignore_index=True)
+    out.to_parquet(path, index=False)
+    log.info("centerlines: %d chips", len(out))
+    return out

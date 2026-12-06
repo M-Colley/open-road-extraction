@@ -1,0 +1,4 @@
+# M3 (noise-aware targets): class-aware widths and an ignore band. With M4: osm_date_noise.
+data:
+  label_noise: noise
+  label_train: osm_${oc.select:data.label_snapshot,now}_${oc.select:data.label_noise,fixed}

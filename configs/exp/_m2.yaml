@@ -1,0 +1,3 @@
+# M2 (topology loss): BCE + 0.5 Dice + 0.5 soft clDice (MONAI, 10 skeleton iterations).
+# A component fragment: experiments combine fragments with `extends: [...]`.
+loss: {bce: 1.0, dice: 0.5, cldice: 0.5, cldice_iters: 10}

@@ -155,3 +155,49 @@ def test_checkpoint_io_writes_beside_target(tmp_path, monkeypatch):
     io.save_checkpoint({"w": torch.zeros(2)}, path)
     assert torch.equal(torch.load(path)["w"], torch.zeros(2))
     assert [p.name for p in path.parent.iterdir()] == ["last.ckpt"]
+
+
+def _variant(cfg, name, **train):
+    return OmegaConf.merge(cfg, {"name": name, "train": train})
+
+
+def test_ema_checkpoint_keeps_current_weights(env):
+    import torch
+
+    cfg, _ = env
+    run = fit(_variant(cfg, "smoke_ema", ema_decay=0.999), 0)
+    assert (run / "done.json").is_file()
+    ckpt = torch.load(run / "checkpoints" / "last.ckpt", map_location="cpu", weights_only=False)
+    assert "current_model_state" in ckpt
+    assert "state_dict" in ckpt
+
+
+def test_init_from_loads_source_weights(env, monkeypatch):
+    import torch
+
+    from orx.train import RoadSegModule
+
+    cfg, src_run = env
+    calls = []
+    real = RoadSegModule.load_state_dict
+
+    def spy(self, state, *args, **kw):
+        calls.append(state)
+        return real(self, state, *args, **kw)
+
+    monkeypatch.setattr(RoadSegModule, "load_state_dict", spy)
+    init = {"exp": cfg.name, "ckpt": "best"}
+    run = fit(_variant(cfg, "smoke_init", init_from=init), 0)
+    assert (run / "done.json").is_file()
+    assert len(calls) == 1
+    src = torch.load(src_run / "checkpoints" / "best.ckpt", map_location="cpu", weights_only=False)
+    assert calls[0].keys() == src["state_dict"].keys()
+    for k, v in src["state_dict"].items():
+        assert torch.equal(calls[0][k], v)
+
+
+def test_init_from_missing_checkpoint_raises(env):
+    cfg, _ = env
+    init = {"exp": "does_not_exist", "ckpt": "best"}
+    with pytest.raises(FileNotFoundError):
+        fit(_variant(cfg, "smoke_init_missing", init_from=init), 0)

@@ -1,0 +1,4 @@
+# E-A3 stage 1 (docs/preregistration.md): seed 0 of the add-one-in arms B0+M2 to B0+M6. B0 and
+# B0+M1 come from E-A2. B0+M5 runs last, because its teacher is B0 seed 0.
+experiments: [p3_b0_m2, p3_b0_m3, p3_b0_m4, p3_b0_m6, p3_b0_m5]
+seeds: [0]

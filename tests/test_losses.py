@@ -43,3 +43,22 @@ def test_gradients_reach_logits_and_ignored_get_zero():
     assert logits.grad is not None
     assert logits.grad.abs().sum() > 0
     assert torch.all(logits.grad[target == 255] == 0)
+
+
+def test_cldice_part_and_total():
+    logits, target = _batch()
+    base, base_parts = RoadLoss()(logits, target)
+    total, parts = RoadLoss(cldice=0.5)(logits, target)
+    assert "cldice" not in base_parts
+    assert set(parts) == {"bce", "dice", "cldice"}
+    assert total >= base
+    assert torch.isclose(total, base + 0.5 * parts["cldice"], atol=1e-6)
+
+
+def test_cldice_ignores_ignored_pixels():
+    logits, target = _batch()
+    other = logits.clone()
+    other[target == 255] += 100.0
+    fn = RoadLoss(cldice=0.5)
+    a, b = fn(logits, target)[1]["cldice"], fn(other, target)[1]["cldice"]
+    assert torch.allclose(a, b, atol=1e-6)

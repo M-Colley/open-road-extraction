@@ -71,7 +71,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 def cmd_ablate(args: argparse.Namespace) -> int:
     from orx.ablate import run
 
-    stages = ("train", "eval") if args.stage == "all" else (args.stage,)
+    stages = ("train", "eval", "m7") if args.stage == "all" else (args.stage,)
     failed = run(args.matrix, stages=stages, device=args.device)
     for f in failed:
         print(f"failed: {f}")
@@ -193,7 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
     p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
-    p.add_argument("--stage", default="all", choices=["train", "eval", "all"])
+    p.add_argument("--stage", default="all", choices=["train", "eval", "m7", "all"])
     p.add_argument("--device", default=None, help="evaluation device")
     p.set_defaults(func=cmd_ablate)
 

@@ -115,3 +115,21 @@ def test_config_hash_ignores_eval_targets_and_progress_bar():
     b.eval.targets = {"x": {"data": "smoke", "split": "test"}}
     b.train.progress_bar = not bool(a.train.progress_bar)
     assert config_hash(a) == config_hash(b)
+
+
+def test_extends_list_later_wins(tmp_path):
+    (tmp_path / "a.yaml").write_text("k: 1\nm: 1\nb: {x: 1, y: 1}\n")
+    (tmp_path / "b.yaml").write_text("k: 2\nn: 2\nb: {y: 2}\n")
+    (tmp_path / "c.yaml").write_text("extends: [a, b]\nb: {z: 3}\np: 3\n")
+    cfg = load_exp(tmp_path / "c.yaml")
+    assert (cfg.k, cfg.m, cfg.n, cfg.p) == (2, 1, 2, 3)
+    assert (cfg.b.x, cfg.b.y, cfg.b.z) == (1, 2, 3)
+    (tmp_path / "d.yaml").write_text("extends: [b, a]\n")
+    assert load_exp(tmp_path / "d.yaml").k == 1
+
+
+def test_extends_list_cycle_raises(tmp_path):
+    (tmp_path / "a.yaml").write_text("extends: [b]\n")
+    (tmp_path / "b.yaml").write_text("extends: [a]\n")
+    with pytest.raises(ValueError, match="circular"):
+        load_exp(tmp_path / "a.yaml")

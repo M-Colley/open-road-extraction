@@ -2,8 +2,11 @@
 
 A matrix file in `configs/matrix/` lists `experiments` and `seeds`. Training runs seed by seed,
 so the first seed of every experiment finishes first. Evaluation covers every target in each
-experiment's `eval.targets`. Finished runs and evaluations are skipped, and an interrupted run
-resumes from its last checkpoint. A failed run is logged and the batch continues.
+experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the experiments
+listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and evaluates
+every target with the tuned settings (outputs tagged `m7`). Finished runs and evaluations are
+skipped, and an interrupted run resumes from its last checkpoint. A failed step is logged and
+the batch continues.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval")
+STAGES = ("train", "eval", "m7")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -65,4 +68,20 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
                     failed.append(f"eval {exp} seed {seed} {target}")
                 finally:
                     free_cuda_memory()
+    if "m7" in stages:
+        from orx.evaluate import tune_graph
+
+        for exp in m.get("m7") or []:
+            cfg = load_config(exp)
+            try:
+                params = tune_graph(cfg, m.seeds, device=device)
+                cfg.eval.graph = {**(cfg.eval.graph or {}), "apls": True, "postprocess": params}
+                for seed in m.seeds:
+                    for target in cfg.eval.targets:
+                        evaluate(cfg, int(seed), target=target, device=device, tag="m7")
+            except Exception:
+                log.exception("m7 failed: %s", exp)
+                failed.append(f"m7 {exp}")
+            finally:
+                free_cuda_memory()
     return failed

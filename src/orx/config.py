@@ -4,6 +4,8 @@ Merge order: `configs/defaults.yaml`, then `configs/data/<data_config>.yaml` int
 `configs/model/<model_config>.yaml` into `model`, then the experiment file, then CLI overrides
 in OmegaConf dotlist form (for example `train.max_steps=100`). An experiment file with
 `extends: <exp>` is merged over that experiment file, which may extend another one.
+`extends: [<exp>, ...]` merges the listed files in order, then the file itself. Component
+fragments (`_m2.yaml` and so on) combine this way.
 """
 
 from __future__ import annotations
@@ -32,12 +34,17 @@ def load_exp(exp_path: Path, seen: tuple[Path, ...] = ()) -> DictConfig:
     if exp_path in seen:
         raise ValueError(f"circular extends: {exp_path}")
     exp_cfg = OmegaConf.load(exp_path)
-    parent = exp_cfg.pop("extends", None)
-    if parent is None:
+    parents = exp_cfg.pop("extends", None)
+    if parents is None:
         return exp_cfg
-    sibling = exp_path.parent / f"{parent}.yaml"
-    parent_path = sibling if sibling.is_file() else resolve_exp_path(parent)
-    return OmegaConf.merge(load_exp(parent_path, (*seen, exp_path)), exp_cfg)
+    if isinstance(parents, str):
+        parents = [parents]
+    merged = []
+    for parent in parents:
+        sibling = exp_path.parent / f"{parent}.yaml"
+        parent_path = sibling if sibling.is_file() else resolve_exp_path(parent)
+        merged.append(load_exp(parent_path, (*seen, exp_path)))
+    return OmegaConf.merge(*merged, exp_cfg)
 
 
 def load_config(exp: str | Path, overrides: list[str] | None = None) -> DictConfig:
@@ -86,7 +93,7 @@ def data_root(cfg: DictConfig) -> Path:
 
 # Keys that leave a trained model unchanged: the step count (a run may be extended), the progress
 # bar, the evaluation targets and their loader, and settings that only apply after training
-# (test-time augmentation, sliding windows, saved probabilities, graph metrics).
+# (test-time augmentation, sliding windows, graph metrics).
 HASH_EXCLUDE = (
     "train.max_steps",
     "train.progress_bar",
@@ -94,7 +101,6 @@ HASH_EXCLUDE = (
     "eval.num_workers",
     "eval.tta",
     "eval.sliding_window",
-    "eval.save_probs",
     "eval.graph",
 )
 

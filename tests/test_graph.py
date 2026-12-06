@@ -178,3 +178,14 @@ def test_apls_nan_when_no_ground_truth_path_reaches_min_length():
 
     short = lines_to_graph([LineString([(0, 0), (APLS_MIN_PATH_LENGTH / 2, 0)])])
     assert np.isnan(apls(short, short))
+    assert np.isnan(apls(short, nx.MultiGraph()))  # also with an empty proposal
+
+
+def test_apls_kdtree_path_with_large_graphs():
+    """insert_control_points builds a k-d tree for graphs above n_nodes_for_kd nodes."""
+    from orx.graph import _to_apls_graph
+    from orx.third_party.apls import apls as vendored
+
+    g = _to_apls_graph(_network(), 0)
+    out = vendored.insert_control_points(g, [], n_nodes_for_kd=1)[0]
+    assert out.number_of_nodes() == g.number_of_nodes()

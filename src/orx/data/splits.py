@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 
 import geopandas as gpd
 import mercantile
@@ -55,6 +56,37 @@ def block_splits(index: pd.DataFrame, seed: int, fractions) -> pd.Series:
     return out
 
 
+def subset_train(
+    rows: pd.DataFrame, fraction: float, unit: str = "blocks", seed: int = 0
+) -> pd.Series:
+    """True for the rows outside the train split and for the train rows of a block subsample.
+
+    Within each AOI, the train blocks are ordered by a seeded hash. `unit: blocks` keeps the first
+    ceil(fraction * blocks). `unit: chips` keeps the shortest prefix of blocks that holds at least
+    fraction * chips, and at least one block. A smaller fraction gives a subset of a larger one.
+    """
+    if unit not in ("blocks", "chips"):
+        raise ValueError(f"unknown subset unit {unit!r}")
+    keep = pd.Series(True, index=rows.index)
+    for aoi, chips in rows[rows["split"] == "train"].groupby("aoi"):
+        sizes = chips.groupby(["tile_x", "tile_y"]).size()
+        digest = [
+            hashlib.sha256(f"{seed}/subset/{aoi}/{x}/{y}".encode()).hexdigest()
+            for x, y in sizes.index
+        ]
+        order = np.argsort(digest)
+        n = sizes.to_numpy()[order]
+        if unit == "blocks":
+            k = math.ceil(fraction * len(n))
+        else:
+            k = int(np.searchsorted(np.cumsum(n), fraction * n.sum(), side="left")) + 1
+        chosen = set(sizes.index[order[: min(k, len(n))]])
+        keep[chips.index] = [
+            (x, y) in chosen for x, y in zip(chips.tile_x, chips.tile_y, strict=True)
+        ]
+    return keep
+
+
 def scheme_split(chips: pd.DataFrame, scheme: str) -> pd.Series:
     """Split labels for `block` or `loco_<aoi>`.
 
@@ -95,7 +127,8 @@ def track_a_manifest(data, chips: pd.DataFrame | None = None) -> pd.DataFrame:
     Train rows take `data.label_train` and need valid imagery. OSM training labels also need the
     tile filter. Val and test rows take `data.label_eval` and need valid imagery and human labels.
     The flags are recomputed from `data`, so experiments can change the filter thresholds.
-    `chips` defaults to `results/data/chips.csv`.
+    `data.train_subset` ({fraction, unit, seed}) keeps a block subsample of the train rows
+    (`subset_train`). `chips` defaults to `results/data/chips.csv`.
     """
     if chips is None:
         chips = pd.read_csv(results_dir() / "data" / "chips.csv")
@@ -112,6 +145,9 @@ def track_a_manifest(data, chips: pd.DataFrame | None = None) -> pd.DataFrame:
         image="images/" + chips["id"] + ".tif",
         mask="labels/" + pd.Series(label, index=chips.index) + "/" + chips["id"] + ".tif",
     )[keep]
+    sub = data.get("train_subset")
+    if sub:
+        out = out[subset_train(out, sub.fraction, sub.get("unit", "blocks"), sub.get("seed", 0))]
     return out[MANIFEST_COLUMNS].reset_index(drop=True)
 
 

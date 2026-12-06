@@ -1,0 +1,10 @@
+# M6 (training recipe): AdamW with weight decay 1e-4 (none on biases, norms, and tokens), 500
+# warmup steps and a cosine decay to 0, an EMA of the weights (decay 0.999) for validation,
+# checkpoints, and inference, the M6 augmentation, and D4 test-time augmentation with a Gaussian
+# sliding window. Validation during training stays a single pass.
+extends: _m6_aug
+optim: {name: adamw, weight_decay: 1.0e-4, schedule: cosine, warmup_steps: 500}
+train: {ema_decay: 0.999}
+eval:
+  tta: true
+  sliding_window: {roi: 512, overlap: 0.5}

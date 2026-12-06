@@ -7,6 +7,7 @@ Images are uint8 with at least 3 bands. Masks are uint8 with 0 background, 1 roa
 
 from __future__ import annotations
 
+import math
 import warnings
 from pathlib import Path
 
@@ -69,8 +70,19 @@ def build_augment(cfg: DictConfig, ignore_index: int) -> v2.Transform:
         ops.append(v2.RandomApply([affine], p=a.p))
     c = cfg.color
     if c.p > 0:
-        jitter = v2.ColorJitter(brightness=c.brightness, saturation=c.saturation, hue=c.hue)
+        jitter = v2.ColorJitter(
+            brightness=c.brightness,
+            contrast=c.get("contrast", 0),
+            saturation=c.saturation,
+            hue=c.hue,
+        )
         ops.append(v2.RandomApply([jitter], p=c.p))
+    blur = cfg.get("blur")
+    if blur and blur.p > 0:
+        # The kernel spans 3 sigma on each side at the largest sigma. Masks pass unchanged.
+        lo, hi = blur.sigma
+        kernel = 2 * math.ceil(3 * hi) + 1
+        ops.append(v2.RandomApply([v2.GaussianBlur(kernel, sigma=(lo, hi))], p=blur.p))
     return v2.Compose(ops)
 
 

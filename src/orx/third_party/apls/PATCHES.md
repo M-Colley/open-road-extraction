@@ -17,4 +17,5 @@ Not vendored: `graphTools.py` (needs fiona), `wkt_to_G.py`, `topo_metric.py`, `s
 | `apls.py` | imports | Imports of `graphTools`, `wkt_to_G`, `topo_metric`, `sp_metric` removed | Modules are not vendored and are not on the code path. `graphTools` needs fiona. |
 | `apls.py` | `_clean_sub_graphs` | `nx.connected_component_subgraphs(G_)` replaced by `(G_.subgraph(c) for c in nx.connected_components(G_))` | Removed in networkx 2.4. Not on the code path. |
 | `apls_utils.py` | imports | `from osgeo import gdal, ogr, osr` wrapped in try/except ImportError, names set to None | GDAL Python bindings are not installed. Only functions off the code path use them. |
+| `apls_utils.py` | `_nodes_near_origin`, `G_to_kdtree`, `_get_graph_extent`, `_get_node_positions` | `G_.node[n]` replaced by `G_.nodes[n]` (5 places) | `Graph.node` was removed in networkx 2.4. `insert_control_points` calls `G_to_kdtree` for graphs with more than 1,000 nodes, which real proposal graphs reach. |
 | `apls_utils.py` | imports | `sys.path.append(...)` and `import osmnx_funcs` replaced by `from . import osmnx_funcs` | Package import. |

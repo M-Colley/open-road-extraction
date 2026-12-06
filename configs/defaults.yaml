@@ -47,6 +47,9 @@ eval:
   threshold: 0.5
   relaxed_tol_m: 2.0
   pad_multiple: 32
+  tta: false # average the eight flips and right-angle rotations of each input (D4)
+  sliding_window: null # {roi: 512, overlap: 0.5}: MONAI Gaussian sliding window; null: one pass
+  graph: null # {apls: true, postprocess: {spur_m, gap_m, angle_deg}}: APLS per tile (orx.graph)
   # Named evaluation sets: {data: <data config>, split: val or test, overrides: [data.* dotlist],
   # batch_size: optional}. `orx eval --target <name>` writes eval_<name>_<ckpt>.json in the run.
   targets: {}

@@ -6,6 +6,7 @@ Raising `train.max_steps` extends a finished run. Any other config change needs 
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import lightning as L
 import torch
-from lightning.pytorch.callbacks import LearningRateMonitor, ModelCheckpoint
+from lightning.pytorch.callbacks import EMAWeightAveraging, LearningRateMonitor, ModelCheckpoint
 from lightning.pytorch.loggers import CSVLogger
 from lightning.pytorch.plugins.io import TorchCheckpointIO
 from omegaconf import DictConfig, OmegaConf
@@ -58,7 +59,14 @@ class RoadSegModule(L.LightningModule):
         self.cfg = OmegaConf.create(cfg)
         self.model = build_model(self.cfg.model)
         ignore = self.cfg.data.ignore_index
-        self.loss_fn = RoadLoss(self.cfg.loss.bce, self.cfg.loss.dice, ignore)
+        loss = self.cfg.loss
+        self.loss_fn = RoadLoss(
+            loss.bce,
+            loss.dice,
+            ignore,
+            cldice=loss.get("cldice", 0.0),
+            cldice_iters=loss.get("cldice_iters", 10),
+        )
         self.val_iou = BinaryJaccardIndex(threshold=self.cfg.eval.threshold, ignore_index=ignore)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -138,6 +146,13 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
     if done_path.exists() and json.loads(done_path.read_text())["max_steps"] >= cfg.train.max_steps:
         log.info("skip: %s is complete", run)
         return run
+    if cfg.get("pseudo"):
+        # M5: train on the targets built from the teacher run with the same seed. The config hash
+        # above covers the teacher and the settings, and the manifest covers the label paths.
+        from orx.data.pseudo import pseudo_labels
+
+        cfg = copy.deepcopy(cfg)
+        cfg.data.label_train = pseudo_labels(cfg, seed)
     # The manifest is part of the run's identity: chips.csv or a manifest file can change.
     manifest = load_manifest(cfg).to_csv(index=False, lineterminator="\n")
     m_hash = hashlib.sha256(manifest.encode()).hexdigest()[:16]
@@ -177,6 +192,11 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
     latest = ModelCheckpoint(
         dirpath=ckpt_dir, filename="last", save_top_k=1, enable_version_counter=False
     )
+    callbacks = [best, latest, LearningRateMonitor(logging_interval="step")]
+    if t.get("ema_decay"):
+        # The average serves validation and fills the checkpoint `state_dict`, so evaluation
+        # loads it. The current weights stay in the checkpoint for resuming.
+        callbacks.append(EMAWeightAveraging(decay=t.ema_decay))
     progress = t.progress_bar if t.progress_bar is not None else sys.stderr.isatty()
     trainer = L.Trainer(
         accelerator=t.accelerator,
@@ -186,7 +206,7 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         max_epochs=-1,
         accumulate_grad_batches=t.grad_accum,
         logger=CSVLogger(run, name="logs"),
-        callbacks=[best, latest, LearningRateMonitor(logging_interval="step")],
+        callbacks=callbacks,
         plugins=[LocalCheckpointIO()],
         log_every_n_steps=t.log_every_steps,
         num_sanity_val_steps=0,
@@ -197,6 +217,21 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
     )
     module = RoadSegModule(OmegaConf.to_container(cfg, resolve=True))
     last = ckpt_dir / "last.ckpt"
+    init = t.get("init_from")
+    if init and not last.exists():
+        # Fine-tuning (E-A5): start from the weights of another run with the same seed. With EMA,
+        # its `state_dict` holds the average, the weights that its evaluation used.
+        src = (
+            runs_dir()
+            / init.exp
+            / f"seed{seed}"
+            / "checkpoints"
+            / f"{init.get('ckpt', 'best')}.ckpt"
+        )
+        module.load_state_dict(
+            torch.load(src, map_location="cpu", weights_only=False)["state_dict"]
+        )
+        log.info("initialized from %s", src)
     start = time.perf_counter()
     trainer.fit(module, datamodule=TileDataModule(cfg), ckpt_path=last if last.exists() else None)
     done = {

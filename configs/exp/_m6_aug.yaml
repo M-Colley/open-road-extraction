@@ -1,0 +1,6 @@
+# The augmentation of M6: affine scale [0.75, 1.25], color jitter at probability 0.8, and a
+# Gaussian blur at probability 0.2. M5 students train with it.
+augment:
+  affine: {scale: [0.75, 1.25]}
+  color: {p: 0.8, brightness: 0.2, contrast: 0.2, saturation: 0.2, hue: 0.08}
+  blur: {p: 0.2, sigma: [0.1, 1.5]}

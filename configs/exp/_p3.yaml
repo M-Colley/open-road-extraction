@@ -1,8 +1,9 @@
 # Phase 3 base: B0 (DLinkNet-34 with GroupNorm, E-A1 recipe) on the spatial block split of the six
-# SpaceNet AOIs, evaluated on the val and test blocks. Not a runnable experiment.
+# SpaceNet AOIs, evaluated on the val and test blocks with APLS. Not a runnable experiment.
 data_config: spacenet
 model_config: dlinknet34
 eval:
+  graph: {apls: true}
   targets:
     val: {data: spacenet, split: val}
     test: {data: spacenet, split: test}
