@@ -347,6 +347,6 @@ The flat target takes the first positive layer in the order arrow, stop, line, c
 
 `orx synth` renders scenes of 512 px at 8 cm with exact labels for the same five layers (`orx.data.synth_layers`, `configs/synth/default.yaml`). Marking dimensions follow CROW publication 207 (2024) and the Rijkswaterstaat GDR types. The source comments list each value. Scenes are composited onto 1,980 road-free windows of 409 training blocks (`backgrounds.csv` under the Track B data root): 1,701 from Hattemerbroek and 279 from Rotterdam. A window is road-free when it holds no carriageway and no paved ground without marking labels. The gallery in `results/data_nl/figures/synth_gallery.jpg` shows 16 scenes with their layers.
 
-Five sets of 10,000 scenes each share their seeds. `full` uses every component. `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` each switch one component off (E-B3).
+Five sets of 10,000 scenes each share their seeds. `full` uses every component. `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` each switch one component off (E-B3). JPEG compression belongs to the sensor model, so the `no_sensor` scenes are PNG files.
 
 Known limits of the generator: junctions are two straight roads with rounded corners, without slip roads, roundabouts, or turn-lane tapers. Vehicles are flat top-down shapes without parallax. Tree crowns are single blobs, and building shadows are half-planes. Wear is noise based. All roads of a scene share one lane width.
