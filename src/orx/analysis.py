@@ -573,13 +573,18 @@ def figures(m: DictConfig, out: dict[str, pd.DataFrame]) -> list:
 def run(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Analyze a Phase 3 matrix, fill its tables in `docs/report.md`, and draw its figures."""
     from orx.data.card import fill
-    from orx.paths import repo_root
+    from orx.paths import repo_root, results_dir
+    from orx.report import compute_table
 
     out = analyze(m)
     doc = doc or repo_root() / "docs" / "report.md"
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")
-        doc.write_text(fill(text, tables(m, out)), encoding="utf-8", newline="\n")
+        bodies = tables(m, out)
+        compute = compute_table(results_dir() / "phase3" / "compute.csv")
+        if compute:
+            bodies["phase3: compute"] = compute
+        doc.write_text(fill(text, bodies), encoding="utf-8", newline="\n")
     if m.report.get("figures"):
         figures(m, out)
     return out["arms"], out["comparisons"]

@@ -1,14 +1,16 @@
-stage,command,commit,start,end,wall_s,exit,note
-pre_batch,encoder benchmark and E-A2 pilots,c21f674 to e9f6ae8,2026-12-06 10:27:14,2026-12-06 11:02:18,2104,,upper bound from the preregistration commit to the E-A2 start
-e_a2_train,orx ablate --matrix e_a2 --stage train,e9f6ae8,2026-12-06 11:02:18,2026-12-06 16:19:53,19055,1,DINOv2 failed at 11:08 (MemoryError in a DataLoader worker); DINOv3 failed at 16:19 (CUDA out of memory)
-e_a2_train_retry,orx ablate --matrix e_a2 --stage train,0e6e75e,2026-12-06 16:20:24,2026-12-06 20:28:55,14911,0,DINOv2 and DINOv3 finished
-e_a2_eval,orx ablate --matrix e_a2 --stage eval,0e6e75e,2026-12-06 20:28:55,2026-12-06 20:39:53,658,0,
-e_a3_stage1_train,orx ablate --matrix e_a3_stage1 --stage train,0e6e75e,2026-12-06 20:39:53,2026-12-06 22:14:27,5674,1,B0+M5 failed on a missing target file (problem 10)
-e_a3_stage1_eval,orx ablate --matrix e_a3_stage1 --stage eval,0e6e75e,2026-12-06 22:14:27,2026-12-06 22:23:20,533,1,B0+M5 evaluations failed without a checkpoint
-e_a2_train_dinov3,orx ablate --matrix e_a2 --stage train,4bba8fe,2026-12-06 22:23:20,2026-12-06 22:23:34,14,0,all runs complete (skipped)
-e_a2_eval_dinov3,orx ablate --matrix e_a2 --stage eval,4bba8fe,2026-12-06 22:23:34,2026-12-06 22:23:48,14,0,all evaluations exist (skipped)
-e_a4_train,orx ablate --matrix e_a4 --stage train,4bba8fe,2026-12-06 22:24:22,2026-12-07 00:07:02,6160,0,
-e_a4_eval,orx ablate --matrix e_a4 --stage eval,4bba8fe,2026-12-07 00:07:02,2026-12-07 00:15:55,533,1,the 10 ways test evaluation failed in skan (problem 11)
-e_a3_train,orx ablate --matrix e_a3 --stage train,a5da7d4,2026-12-07 00:15:59,2026-12-07 08:52:02,30963,0,worktree moved to a3a4331 at 00:25 (graph.py only)
-e_a3_eval,orx ablate --matrix e_a3 --stage eval,a3a4331,2026-12-07 08:52:02,2026-12-07 09:32:35,2433,0,
-e_a3_m7,orx ablate --matrix e_a3 --stage m7,a3a4331,2026-12-07 09:32:35,2026-12-07 10:24:38,3123,0,CPU only on cached probabilities while E-A5 trained
+stage,experiment,device,command,commit,start,end,wall_s,exit,note
+pre_batch,Benchmark and E-A2 pilots,gpu,encoder benchmark and E-A2 pilots,c21f674 to e9f6ae8,2026-12-06 10:27:14,2026-12-06 11:02:18,2104,,upper bound from the preregistration commit to the E-A2 start
+e_a2_train,E-A2,gpu,orx ablate --matrix e_a2 --stage train,e9f6ae8,2026-12-06 11:02:18,2026-12-06 16:19:53,19055,1,DINOv2 failed at 11:08 (MemoryError in a DataLoader worker); DINOv3 failed at 16:19 (CUDA out of memory)
+e_a2_train_retry,E-A2,gpu,orx ablate --matrix e_a2 --stage train,0e6e75e,2026-12-06 16:20:24,2026-12-06 20:28:55,14911,0,DINOv2 and DINOv3 finished
+e_a2_eval,E-A2,gpu,orx ablate --matrix e_a2 --stage eval,0e6e75e,2026-12-06 20:28:55,2026-12-06 20:39:53,658,0,
+e_a3_stage1_train,E-A3 stage 1,gpu,orx ablate --matrix e_a3_stage1 --stage train,0e6e75e,2026-12-06 20:39:53,2026-12-06 22:14:27,5674,1,B0+M5 failed on a missing target file (problem 10)
+e_a3_stage1_eval,E-A3 stage 1,gpu,orx ablate --matrix e_a3_stage1 --stage eval,0e6e75e,2026-12-06 22:14:27,2026-12-06 22:23:20,533,1,B0+M5 evaluations failed without a checkpoint
+e_a2_train_dinov3,E-A2,gpu,orx ablate --matrix e_a2 --stage train,4bba8fe,2026-12-06 22:23:20,2026-12-06 22:23:34,14,0,all runs complete (skipped)
+e_a2_eval_dinov3,E-A2,gpu,orx ablate --matrix e_a2 --stage eval,4bba8fe,2026-12-06 22:23:34,2026-12-06 22:23:48,14,0,all evaluations exist (skipped)
+e_a4_train,E-A4,gpu,orx ablate --matrix e_a4 --stage train,4bba8fe,2026-12-06 22:24:22,2026-12-07 00:07:02,6160,0,
+e_a4_eval,E-A4,gpu,orx ablate --matrix e_a4 --stage eval,4bba8fe,2026-12-07 00:07:02,2026-12-07 00:15:55,533,1,the 10 ways test evaluation failed in skan (problem 11)
+e_a3_train,E-A3 stage 2,gpu,orx ablate --matrix e_a3 --stage train,a5da7d4,2026-12-07 00:15:59,2026-12-07 08:52:02,30963,0,worktree moved to a3a4331 at 00:25 (graph.py only)
+e_a3_eval,E-A3 stage 2,gpu,orx ablate --matrix e_a3 --stage eval,a3a4331,2026-12-07 08:52:02,2026-12-07 09:32:35,2433,0,
+e_a3_m7,E-A3 M7,cpu,orx ablate --matrix e_a3 --stage m7,a3a4331,2026-12-07 09:32:35,2026-12-07 10:24:38,3123,0,CPU only on cached probabilities while E-A5 trained
+e_a5_train,E-A5,gpu,orx ablate --matrix e_a5 --stage train,fe3cf8e,2026-12-07 09:36:14,2026-12-07 10:52:18,4564,0,ran while M7 used the CPU
+e_a5_eval,E-A5,gpu,orx ablate --matrix e_a5 --stage eval,fe3cf8e,2026-12-07 10:52:18,2026-12-07 11:18:07,1549,0,

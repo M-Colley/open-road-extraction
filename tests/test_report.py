@@ -184,3 +184,23 @@ def test_with_metrics_fills_missing_from_counts():
     assert out["precision"] == 0.5
     assert out["recall"] == 0.25
     assert report.with_metrics(e, tiles, ["iou"]) is e
+
+
+def test_compute_table(tmp_path):
+    assert report.compute_table(tmp_path / "missing.csv") is None
+    csv = tmp_path / "compute.csv"
+    pd.DataFrame(
+        {
+            "stage": ["a_train", "a_eval", "b_train", "b_m7"],
+            "experiment": ["A", "A", "B", "B"],
+            "device": ["gpu", "gpu", "gpu", "cpu"],
+            "wall_s": [3600, 1800, 7200, 5400],
+        }
+    ).to_csv(csv, index=False)
+    rows = report.compute_table(csv).splitlines()
+    assert rows[0] == "| Experiment | Stages | GPU-hours | CPU hours |"
+    assert rows[2:] == [
+        "| A | 2 | 1.50 | 0.00 |",
+        "| B | 2 | 2.00 | 1.50 |",
+        "| Total | 4 | 3.50 | 1.50 |",
+    ]

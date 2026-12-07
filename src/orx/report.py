@@ -299,6 +299,35 @@ def tables(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame) -> dict[str, str]:
     return out
 
 
+def compute_table(path: Path) -> str | None:
+    """GPU and CPU hours per experiment from `compute.csv`; `None` if the file is missing."""
+    from orx.data.card import md
+
+    if not path.is_file():
+        return None
+    df = pd.read_csv(path)
+    hours = df.pivot_table(index="experiment", columns="device", values="wall_s", aggfunc="sum")
+    hours = hours.reindex(columns=["gpu", "cpu"]).fillna(0) / 3600
+    hours = hours.reindex(df["experiment"].unique())
+    out = pd.DataFrame(
+        {
+            "Experiment": hours.index,
+            "Stages": df.groupby("experiment", sort=False).size().to_numpy(),
+            "GPU-hours": hours["gpu"].to_numpy(),
+            "CPU hours": hours["cpu"].to_numpy(),
+        }
+    )
+    out.loc[len(out)] = [
+        "Total",
+        out["Stages"].sum(),
+        out["GPU-hours"].sum(),
+        out["CPU hours"].sum(),
+    ]
+    for c in ("GPU-hours", "CPU hours"):
+        out[c] = out[c].map("{:.2f}".format)
+    return md(out)
+
+
 def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | None = None) -> None:
     """Rewrite the marked tables of `docs/report.md` that belong to this matrix."""
     from orx.data.card import fill

@@ -96,6 +96,22 @@ The batch deviated from the preregistered protocol in three points.
 
 The designs, hypotheses, and analysis plans of E-A2 to E-A5 are in `docs/preregistration.md`, committed before the first Phase 3 run. Every run trains on the spatial block split of the six SpaceNet AOIs. The test chips carry the SpaceNet human labels. The chip metrics are IoU, relaxed F1, clDice, and the Average Path Length Similarity (APLS). Chip metrics are averaged over the seeds of a configuration. Each CI is a BCa bootstrap over zoom 15 blocks with 10,000 resamples. Figures show SpaceNet imagery under the Creative Commons Attribution-ShareAlike 4.0 International license.
 
+### Summary
+
+Self-training (M5) is the only component that improves on B0, and B0+M5 is the final model. H2d is supported. B0+M5 raises completeness by 0.036 [0.031, 0.041], and its correctness rises by 0.044 [0.035, 0.053], which passes the non-inferiority check. B0+M5 also reaches a higher test APLS than B0 with every seed: 0.330 to 0.339 against 0.296 to 0.308.
+
+H2a, H2b, H2c, and H2e are not supported. The remote sensing (RS) encoder Satlas (B0+RS) lowers APLS by 0.034 [-0.043, -0.026], and its IoU does not differ from B0 by the Wilcoxon test. The topology loss (B0+M2) lowers APLS by 0.018 [-0.025, -0.011]. The noise-aware targets (B0+M3) and the date-matched labels (B0+M4) lower IoU by 0.044 and 0.051 and relaxed F1 by 0.016 and 0.076. The training recipe (B0+M6) raises IoU by 0.005, relaxed F1 by 0.012, and clDice by 0.019. Its APLS does not differ from B0 (Holm p = .116, r = -0.08), so H2e fails on one of its four metrics.
+
+No encoder of the E-A2 pilot reached the validation APLS of the ResNet-34 in B0 (0.314). ConvNeXt-T came closest at 0.311 and became M1. With seed 0, DINOv2 and DINOv3 lowered test APLS by 0.095 and 0.105. Over three seeds, B0+M1 lowers IoU by 0.010 and APLS by 0.035 in the exploratory tests. With seed 0 alone, its APLS difference was -0.001 [-0.009, 0.008]. B0 with BatchNorm in place of GroupNorm lowered test IoU by 0.006 [-0.011, -0.002] and APLS by 0.009 [-0.016, -0.003] with seed 0.
+
+Graph post-processing (M7) raises test APLS by 0.017 [0.015, 0.019] for B0 and by 0.012 [0.011, 0.014] for B0+M5 in the exploratory tests. Both configurations chose the smallest spur length, the largest gap, and the largest angle of the preregistered grid.
+
+Fewer training labels lower every test metric in E-A4. With 10% and 30% of the training blocks, APLS falls by 0.085 and 0.053. The tile filter threshold of 25 ways in B0 gives the highest test APLS among the thresholds of 0, 10, 25, and 50 ways. B0 reaches a test APLS between 0.296 and 0.308 over its three seeds, a range of 0.012. The APLS differences of the other thresholds lie between 0.009 and 0.021, so one seed per arm does not separate them from the variation between seeds. The APLS differences of the block subsets are more than four times this range.
+
+Fine-tuning on few human labels raises every test metric of B0+M5 in E-A5. With the human labels of 1% of the training chips (48 chips), IoU rises by 0.073 [0.065, 0.081] and APLS by 0.053 [0.040, 0.067]. With 5% and 10%, IoU rises by 0.085 and 0.092, and APLS rises by 0.056 and 0.060. All six Holm-adjusted p are below .001, with r between 0.45 and 0.93. The 1% subset gives 79% of the IoU gain and 88% of the APLS gain of the 10% subset. Fine-tuning narrows the predicted roads on the test chips from 12.1 px to between 6.9 and 7.1 px. Per AOI, APLS rises most in Shanghai, from 0.171 to at least 0.328, and in Moscow, from 0.233 to at least 0.311. It falls in Vegas and Khartoum with every fraction.
+
+Phase 3 used 24.77 of its 110 GPU-hours, and M7 used 0.87 CPU hours (see Compute).
+
 ### E-A2: encoder pilot and BatchNorm check
 
 E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candidate. Its results are descriptive.
@@ -215,7 +231,7 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 
 ### E-A3: ablation
 
-M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. Satlas is the remote sensing (RS) encoder with the higher validation APLS, and B0+RS uses it. Every arm runs three seeds.
+M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. Satlas is the RS encoder with the higher validation APLS, and B0+RS uses it. Every arm runs three seeds.
 
 #### Selection of the final model
 
@@ -425,19 +441,84 @@ E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 
 #### Test chip metrics
 
 <!-- table: e_a5: chip metrics -->
+| Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
+|---|---|---|---|---|---|
+| B0+M5 | 3 | 0.249 [0.232, 0.267] | 0.472 [0.439, 0.506] | 0.472 [0.442, 0.503] | 0.334 [0.300, 0.372] |
+| 1% human labels | 3 | 0.320 [0.303, 0.339] | 0.589 [0.561, 0.618] | 0.534 [0.508, 0.561] | 0.387 [0.359, 0.418] |
+| 5% human labels | 3 | 0.332 [0.313, 0.351] | 0.602 [0.573, 0.631] | 0.549 [0.522, 0.576] | 0.390 [0.360, 0.423] |
+| 10% human labels | 3 | 0.339 [0.321, 0.358] | 0.613 [0.585, 0.642] | 0.560 [0.533, 0.587] | 0.393 [0.364, 0.427] |
 <!-- /table -->
 
 #### Tests against B0+M5
 
 <!-- table: e_a5: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | 1% human labels vs B0+M5 | IoU | superiority | 886 | 81 | 0.073 [0.065, 0.081] | 0.072 | 28016 | < .001 | 0.85 | favors 1% human labels |
+|  | 1% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.053 [0.040, 0.067] | 0.036 | 97329 | < .001 | 0.45 | favors 1% human labels |
+|  | 5% human labels vs B0+M5 | IoU | superiority | 890 | 77 | 0.085 [0.075, 0.094] | 0.078 | 21705 | < .001 | 0.88 | favors 5% human labels |
+|  | 5% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.056 [0.042, 0.071] | 0.028 | 97587 | < .001 | 0.45 | favors 5% human labels |
+|  | 10% human labels vs B0+M5 | IoU | superiority | 889 | 78 | 0.092 [0.082, 0.102] | 0.080 | 13764 | < .001 | 0.93 | favors 10% human labels |
+|  | 10% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.060 [0.047, 0.075] | 0.031 | 90511 | < .001 | 0.49 | favors 10% human labels |
 <!-- /table -->
 
 #### Pooled metrics
 
 <!-- table: e_a5: pooled metrics -->
+| Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| B0+M5 | val | 3 | 0.286 ± 0.006 | 0.472 ± 0.004 | 0.677 ± 0.007 | 0.556 ± 0.005 | 0.383 ± 0.005 | 0.581 ± 0.002 | 0.351 ± 0.004 | 12.760 ± 0.752 |
+| B0+M5 | test | 3 | 0.284 ± 0.005 | 0.473 ± 0.005 | 0.696 ± 0.009 | 0.563 ± 0.006 | 0.390 ± 0.006 | 0.579 ± 0.006 | 0.334 ± 0.005 | 12.065 ± 0.695 |
+| 1% human labels | val | 3 | 0.352 ± 0.003 | 0.615 ± 0.011 | 0.712 ± 0.019 | 0.660 ± 0.003 | 0.490 ± 0.003 | 0.607 ± 0.005 | 0.395 ± 0.014 | 7.276 ± 0.183 |
+| 1% human labels | test | 3 | 0.349 ± 0.002 | 0.615 ± 0.013 | 0.713 ± 0.016 | 0.661 ± 0.003 | 0.491 ± 0.003 | 0.604 ± 0.004 | 0.387 ± 0.012 | 7.073 ± 0.163 |
+| 5% human labels | val | 3 | 0.369 ± 0.003 | 0.616 ± 0.008 | 0.758 ± 0.004 | 0.680 ± 0.005 | 0.512 ± 0.006 | 0.628 ± 0.006 | 0.396 ± 0.015 | 7.113 ± 0.045 |
+| 5% human labels | test | 3 | 0.365 ± 0.004 | 0.616 ± 0.009 | 0.755 ± 0.001 | 0.678 ± 0.006 | 0.510 ± 0.007 | 0.623 ± 0.006 | 0.390 ± 0.010 | 6.914 ± 0.061 |
+| 10% human labels | val | 3 | 0.373 ± 0.003 | 0.621 ± 0.007 | 0.763 ± 0.008 | 0.685 ± 0.005 | 0.517 ± 0.006 | 0.634 ± 0.004 | 0.404 ± 0.009 | 7.183 ± 0.105 |
+| 10% human labels | test | 3 | 0.370 ± 0.004 | 0.623 ± 0.009 | 0.759 ± 0.010 | 0.685 ± 0.005 | 0.517 ± 0.006 | 0.630 ± 0.004 | 0.393 ± 0.006 | 6.955 ± 0.098 |
 <!-- /table -->
 
 #### Results per AOI
 
 <!-- table: e_a5: per AOI -->
+| Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
+|---|---|---|---|---|---|
+| B0+M5 | Khartoum | 50 | 0.327 | 0.639 | 0.441 |
+| B0+M5 | Moscow | 272 | 0.177 | 0.334 | 0.233 |
+| B0+M5 | Mumbai | 197 | 0.193 | 0.324 | 0.186 |
+| B0+M5 | Paris | 48 | 0.209 | 0.421 | 0.279 |
+| B0+M5 | Shanghai | 213 | 0.191 | 0.388 | 0.171 |
+| B0+M5 | Vegas | 187 | 0.443 | 0.830 | 0.741 |
+| 1% human labels | Khartoum | 50 | 0.361 | 0.661 | 0.430 |
+| 1% human labels | Moscow | 272 | 0.270 | 0.518 | 0.312 |
+| 1% human labels | Mumbai | 197 | 0.211 | 0.406 | 0.211 |
+| 1% human labels | Paris | 48 | 0.251 | 0.473 | 0.261 |
+| 1% human labels | Shanghai | 213 | 0.309 | 0.588 | 0.328 |
+| 1% human labels | Vegas | 187 | 0.488 | 0.830 | 0.697 |
+| 5% human labels | Khartoum | 50 | 0.374 | 0.679 | 0.423 |
+| 5% human labels | Moscow | 272 | 0.283 | 0.533 | 0.311 |
+| 5% human labels | Mumbai | 197 | 0.195 | 0.382 | 0.179 |
+| 5% human labels | Paris | 48 | 0.285 | 0.524 | 0.300 |
+| 5% human labels | Shanghai | 213 | 0.334 | 0.619 | 0.335 |
+| 5% human labels | Vegas | 187 | 0.496 | 0.838 | 0.716 |
+| 10% human labels | Khartoum | 50 | 0.376 | 0.683 | 0.379 |
+| 10% human labels | Moscow | 272 | 0.296 | 0.553 | 0.326 |
+| 10% human labels | Mumbai | 197 | 0.218 | 0.421 | 0.207 |
+| 10% human labels | Paris | 48 | 0.265 | 0.491 | 0.269 |
+| 10% human labels | Shanghai | 213 | 0.335 | 0.618 | 0.330 |
+| 10% human labels | Vegas | 187 | 0.500 | 0.841 | 0.721 |
+<!-- /table -->
+
+### Compute
+
+<!-- table: phase3: compute -->
+| Experiment | Stages | GPU-hours | CPU hours |
+|---|---|---|---|
+| Benchmark and E-A2 pilots | 1 | 0.58 | 0.00 |
+| E-A2 | 5 | 9.63 | 0.00 |
+| E-A3 stage 1 | 2 | 1.72 | 0.00 |
+| E-A4 | 2 | 1.86 | 0.00 |
+| E-A3 stage 2 | 2 | 9.28 | 0.00 |
+| E-A3 M7 | 1 | 0.00 | 0.87 |
+| E-A5 | 2 | 1.70 | 0.00 |
+| Total | 15 | 24.77 | 0.87 |
 <!-- /table -->
