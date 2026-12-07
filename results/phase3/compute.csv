@@ -9,3 +9,4 @@ e_a2_train_dinov3,orx ablate --matrix e_a2 --stage train,4bba8fe,2026-12-06 22:2
 e_a2_eval_dinov3,orx ablate --matrix e_a2 --stage eval,4bba8fe,2026-12-06 22:23:34,2026-12-06 22:23:48,14,0,all evaluations exist (skipped)
 e_a4_train,orx ablate --matrix e_a4 --stage train,4bba8fe,2026-12-06 22:24:22,2026-12-07 00:07:02,6160,0,
 e_a4_eval,orx ablate --matrix e_a4 --stage eval,4bba8fe,2026-12-07 00:07:02,2026-12-07 00:15:55,533,1,the 10 ways test evaluation failed in skan (problem 11)
+e_a3_train,orx ablate --matrix e_a3 --stage train,a5da7d4,2026-12-07 00:15:59,2026-12-07 08:52:02,30963,0,worktree moved to a3a4331 at 00:25 (graph.py only)

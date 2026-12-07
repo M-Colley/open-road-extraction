@@ -94,7 +94,7 @@ The batch deviated from the preregistered protocol in three points.
 
 ## Phase 3: modernization and ablation
 
-The designs, hypotheses, and analysis plans of E-A2 to E-A5 are in `docs/preregistration.md`, committed before the first Phase 3 run. Every run trains on the spatial block split of the six SpaceNet AOIs. The test chips carry the SpaceNet human labels. Chip metrics are averaged over the seeds of a configuration. Each CI is a BCa bootstrap over zoom 15 blocks with 10,000 resamples. Figures show SpaceNet imagery under CC BY-SA 4.0.
+The designs, hypotheses, and analysis plans of E-A2 to E-A5 are in `docs/preregistration.md`, committed before the first Phase 3 run. Every run trains on the spatial block split of the six SpaceNet AOIs. The test chips carry the SpaceNet human labels. The chip metrics are IoU, relaxed F1, clDice, and the Average Path Length Similarity (APLS). Chip metrics are averaged over the seeds of a configuration. Each CI is a BCa bootstrap over zoom 15 blocks with 10,000 resamples. Figures show SpaceNet imagery under the Creative Commons Attribution-ShareAlike 4.0 International license.
 
 ### E-A2: encoder pilot and BatchNorm check
 
@@ -215,7 +215,7 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 
 ### E-A3: ablation
 
-M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. B0+RS is Satlas. Every arm runs three seeds.
+M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. Satlas is the remote sensing (RS) encoder with the higher validation APLS, and B0+RS uses it. Every arm runs three seeds.
 
 #### Selection of the final model
 
