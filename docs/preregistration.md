@@ -177,3 +177,44 @@ Each seed of the final model is fine-tuned on the human labels (`human_fixed`) o
 9. Validation during training stays a single pass for M6, and test-time augmentation applies at evaluation.
 10. E-A4 trains five runs. The 100% arm and the threshold of 25 ways are both B0 seed 0.
 11. The plan does not fix the fine-tuning schedule of E-A5. This section fixes it.
+
+## Phase 4: missing-road recovery (E-A6)
+
+This section was committed before the first E-A6 run. E-A6 is inference only. It has no hypothesis, and its results are descriptive. The matrix file is `configs/matrix/e_a6.yaml`.
+
+### Design
+
+E-A6 simulates the use case of Bonafilia et al. (2019), in which the model proposes roads that OSM lacks. Part of OSM is deleted in the test blocks. The road graph of the model is then conflated against the remaining OSM.
+
+1. Models. E-A6 uses B0 and the final model B0+M5 with seeds 0, 1, and 2 and their best checkpoints from Phase 3. F equals B0 after Phase 3. The models predict the 967 test chips with the inference of Phase 3. Their training never saw OSM in the test blocks, so the deletion leaves their predictions unchanged.
+2. Graphs. The road graph of a chip is the skeleton graph of the thresholded prediction on valid pixels after M7. M7 uses the thresholds that Phase 3 tuned on validation APLS for each configuration. `orx vectorize` writes the graphs of each run to a GeoPackage.
+3. OSM. E-A6 uses the current snapshot (2026-12-05) with the 14 road classes of the training labels. Both models trained on labels from this snapshot.
+4. Deletion. The test region of an AOI is the union of the valid footprints of its test chips. Each stratum holds the ways of one AOI and one road class (OSM `highway` value) that intersect the test region. A deletion draws ⌊0.2 n + 0.5⌋ of the n ways of each stratum uniformly without replacement. The deletion seeds are 0, 1, and 2. The remaining OSM holds every way that the deletion did not draw, including the ways outside the test region.
+5. Conflation. The candidates are the parts of the graph edges that lie farther than 5 m from every remaining way. A connected candidate piece shorter than 10 m in total is dropped. The plan prunes spurs below the same 10 m in M7.
+6. Ground truth. The ground truth is the SpaceNet human centerlines of each chip, clipped to its valid imagery, as in APLS.
+7. Missing roads. The missing roads are the parts of the human centerlines that lie farther than 5 m from every remaining way. A deleted road is a missing road within 5 m of a deleted way. An absent road is a missing road farther than 5 m from every way of the snapshot. Absent roads include roads that OSM lacks and OSM roads that lie more than 5 m from their human centerline.
+
+### Outcomes
+
+A line part within 5 m of a geometry matches it. Each outcome sums lengths over chips.
+
+1. Precision is the candidate length that matches a human centerline over the candidate length.
+2. The recall of deleted roads is the deleted road length that matches a candidate over the deleted road length. It is the primary outcome.
+3. The recall of absent roads is the same ratio for absent roads.
+4. The review load is the number of candidate pieces and the candidate length per square kilometre of valid test imagery.
+
+The report also gives the recall of deleted roads per road class of the deleted way and per AOI, and precision per AOI. A deleted road within 5 m of deleted ways of two classes counts in both classes.
+
+### Analysis
+
+1. Each ratio pools the lengths of a model over the 967 chips, the three training seeds, and the three deletion seeds.
+2. The main table gives the pooled ratio, the mean and SD of the ratios of the nine runs (training seed and deletion seed), and a 95% CI. The CI resamples zoom 15 blocks with a BCa bootstrap of 10,000 resamples (`scipy.stats.bootstrap`, seed 0). Each block contributes the sums of its chip lengths.
+3. The difference between the final model and B0 gets a paired block bootstrap CI of the same kind. The comparison is exploratory and has no test.
+4. The tables per road class and per AOI give pooled ratios without CIs.
+5. Each run and deletion seed exports its candidates as GeoJSON in the coordinate reference system with European Petroleum Survey Group (EPSG) code 4326. RapiD and the Java OpenStreetMap editor (JOSM) open these files for review. Each candidate carries the tag `highway=road`. Nobody reviews the candidates, and nothing is uploaded to OSM.
+
+### Deviations from the plan
+
+1. The plan names B0 and F. F equals B0, so E-A6 uses B0 and the final model, as the Phase 3 section states for Phase 4.
+2. The plan does not fix the strata, the rounding, the region of the deletion, the matching tolerance, or the minimum candidate length. This section fixes them.
+3. The plan reports one recall. The deletion fixes which roads are missing only for deleted roads, so the report splits recall into deleted and absent roads.

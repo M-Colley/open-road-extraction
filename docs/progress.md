@@ -276,6 +276,7 @@ The designs and tests of E-A2 to E-A5 (H2a to H2e) are in `docs/preregistration.
 | E-A5 evaluation | `orx ablate --matrix e_a5 --stage eval` in the same queue | 1,549 s, exit 0, finished at 11:18:07. The 18 evaluations of the nine runs on val and test finished. |
 | E-A5 report | `orx report --matrix e_a5` on the CPU (`CUDA_VISIBLE_DEVICES=`) | 12 s. All six tests favor fine-tuning over B0+M5 (Holm p < .001). With 1% of the human labels, IoU rises by 0.073 [0.065, 0.081] and APLS by 0.053 [0.040, 0.067]. With 5% and 10%, IoU rises by 0.085 and 0.092, and APLS rises by 0.056 and 0.060. The predicted road width on the test chips falls from 12.1 px to between 6.9 and 7.1 px. Per AOI, APLS falls in Vegas and Khartoum with every fraction. The report also filled the compute table: E-A5 used 1.70 GPU-hours. |
 | Phase 3 summary | prose in `docs/report.md`, checked with mechcheck v0.2.1 (cb1283b) | The summary states the hypothesis outcomes, the encoder pilot, M7, E-A4, E-A5, and the GPU-hours. B0 varies by 0.012 in test APLS over three seeds, so the single-seed E-A4 threshold differences of 0.009 to 0.021 are not separable from seed variation. The check reports 0 errors, 0 warnings, and the 4 notes on `et al.` |
+| CI | push of commit a3d22c9 | Run 47809185390 passes on Ubuntu, Windows, and macOS. |
 
 Phase 3 used 24.77 of its 110 GPU-hours (`results/phase3/compute.csv`): 0.58 h for the encoder benchmark and E-A2 pilots, 9.63 h for E-A2, 1.72 h for E-A3 stage 1, 9.28 h for E-A3 stage 2, 1.86 h for E-A4, and 1.70 h for E-A5. M7 used 0.87 CPU hours, while E-A5 trained on the GPU.
 
@@ -312,3 +313,11 @@ Phase 3 acceptance status on 2026-12-07: the preregistration of E-A2 to E-A5 was
 2. APLS on noisy predictions is slow. The APLS stage of the 20-step pilot evaluation ran for more than 40 min on 483 chips and was stopped. A trained B0 took 162 s for the same chips.
 3. M7 chose the smallest spur length, the largest gap, and the largest angle of the preregistered grid for both B0 and B0+M5. Validation APLS may rise further outside the grid. A wider grid would be an exploratory analysis outside the preregistration.
 4. The figures draw predictions in blue, and blue roofs in the Mumbai chips look similar, as in `8_Mumbai_chip655` of the failure cases. A color that does not occur in the imagery, or an outline, would separate them.
+
+## Phase 4: graphs and missing roads (2026-12-07)
+
+The design of E-A6 is in `docs/preregistration.md`, committed before the first E-A6 run. The matrix file is `configs/matrix/e_a6.yaml`. Phase 4 runs on the saved test predictions of Phase 3, so it needs no GPU-hours.
+
+| Step | Command | Outcome |
+|---|---|---|
+| Preregistration | section "Phase 4: missing-road recovery (E-A6)" in `docs/preregistration.md`, checked with mechcheck v0.2.1 (cb1283b) | E-A6 deletes 20% of the current OSM ways per AOI and road class in the test region with three seeds. It conflates the M7 graphs of B0 and B0+M5 against the remaining OSM with a 5 m buffer and drops candidate pieces below 10 m. Precision and the recall of deleted roads and of absent roads use the human centerlines with a 5 m tolerance. The check reports 0 errors and 0 warnings. |
