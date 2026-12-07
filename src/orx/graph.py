@@ -66,7 +66,9 @@ def mask_to_graph(mask: np.ndarray, transform: affine.Affine) -> nx.MultiGraph:
     import skan
 
     skel_img = skeletonize(np.asarray(mask, dtype=bool))
-    if skel_img.sum() < 2:
+    # A skeleton without two adjacent pixels has no path. skan 0.13.1 raises a ValueError on such
+    # a skeleton instead of returning no paths (jni/skan#90).
+    if ndi.label(skel_img, structure=np.ones((3, 3)))[1] == skel_img.sum():
         return nx.MultiGraph()
     skel = skan.Skeleton(skel_img)
     if skel.n_paths == 0:

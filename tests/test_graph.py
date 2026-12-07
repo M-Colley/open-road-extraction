@@ -85,6 +85,13 @@ def test_mask_to_graph_empty_and_single_pixel():
     assert mask_to_graph(one, IDENT).number_of_edges() == 0
 
 
+def test_mask_to_graph_isolated_pixels():
+    # skan 0.13.1 raises a ValueError on a skeleton without adjacent pixels (jni/skan#90).
+    mask = np.zeros((20, 20), dtype=bool)
+    mask[5, 5] = mask[5, 10] = mask[15, 15] = True
+    assert mask_to_graph(mask, IDENT).number_of_edges() == 0
+
+
 def test_mask_to_graph_closed_loop():
     yy, xx = np.mgrid[:60, :60]
     r = np.hypot(yy - 30, xx - 30)

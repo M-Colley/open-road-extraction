@@ -7,3 +7,5 @@ e_a3_stage1_train,orx ablate --matrix e_a3_stage1 --stage train,0e6e75e,2026-12-
 e_a3_stage1_eval,orx ablate --matrix e_a3_stage1 --stage eval,0e6e75e,2026-12-06 22:14:27,2026-12-06 22:23:20,533,1,B0+M5 evaluations failed without a checkpoint
 e_a2_train_dinov3,orx ablate --matrix e_a2 --stage train,4bba8fe,2026-12-06 22:23:20,2026-12-06 22:23:34,14,0,all runs complete (skipped)
 e_a2_eval_dinov3,orx ablate --matrix e_a2 --stage eval,4bba8fe,2026-12-06 22:23:34,2026-12-06 22:23:48,14,0,all evaluations exist (skipped)
+e_a4_train,orx ablate --matrix e_a4 --stage train,4bba8fe,2026-12-06 22:24:22,2026-12-07 00:07:02,6160,0,
+e_a4_eval,orx ablate --matrix e_a4 --stage eval,4bba8fe,2026-12-07 00:07:02,2026-12-07 00:15:55,533,1,the 10 ways test evaluation failed in skan (problem 11)
