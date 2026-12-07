@@ -1,0 +1,5 @@
+# Stage 1 of synthetic then real for the flat head.
+extends: b_flat_real
+data:
+  train_sources: [{root: synth/full, manifest: manifest.csv}]
+train: {max_steps: 10000}

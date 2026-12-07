@@ -1,0 +1,4 @@
+# E-B3: synthetic only without textures: flat asphalt and paint, no patches, cracks, manholes, tyre tracks, or joints.
+extends: b_layers_syn
+data:
+  train_sources: [{root: synth/no_textures, manifest: manifest.csv}]

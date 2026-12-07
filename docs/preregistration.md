@@ -218,3 +218,127 @@ The report also gives the recall of deleted roads per road class of the deleted 
 1. The plan names B0 and F. F equals B0, so E-A6 uses B0 and the final model, as the Phase 3 section states for Phase 4.
 2. The plan does not fix the strata, the rounding, the region of the deletion, the matching tolerance, or the minimum candidate length. This section fixes them.
 3. The plan reports one recall. The deletion fixes which roads are missing only for deleted roads, so the report splits recall into deleted and absent roads.
+
+## Phase 5: Track B layered road features (H3a to H3c)
+
+This section was committed before the first Phase 5 training run. It covers E-B1 to E-B4. E-B5 (SAM 3) and E-B6 (lane-level geometry, H3d) get their own sections before their first runs. The matrix files are `configs/matrix/e_b.yaml` and `configs/matrix/e_b3.yaml`.
+
+### Hypotheses
+
+RQ3 asks whether imagery to layered road features (drivable surface, lane lines, crossings, stop lines, arrows) yields more accurate lane-level geometry than the OSM to SUMO path. E-B1 to E-B4 test the segmentation step.
+
+- H3a: A multi-label layered head matches or outperforms a flat multi-class head.
+- H3b: Synthetic layered pretraining followed by real fine-tuning outperforms real-only training.
+- H3c: Lane-line F1 drops strongly from 8 cm to 30 cm GSD.
+- H3d: Lane count and lane width errors are lower than those of `netconvert --osm-files`. E-B6 tests H3d.
+
+### Data
+
+The real data are the Dutch blocks of `docs/data_card.md` (section "Track B: Netherlands"). A block is 1,920 px at 8 cm. Training uses the 1,204 train blocks of Rotterdam and Hattemerbroek. Validation uses their 143 val blocks. The 800 blocks of Zoetermeer form the test split. Each label has five layers: L0 surface, L1 lane line, L2 crossing, L3 stop or give-way line, and L4 arrow. A layer pixel is 0, 1, or unknown. BGT gives the surface. Rijkswaterstaat GDR markings, refined by the image, give the marking layers. The marking layers are known off paved ground, on Rijkswaterstaat road parts, and inside GDR crossing areas and marking corridors. Paved ground elsewhere has unknown marking layers, because GDR covers Rijkswaterstaat roads only. The real labels therefore supervise and test markings almost only on motorways and their ramps.
+
+The synthetic data are five sets of 10,000 scenes of 512 px at 8 cm with exact labels for the same five layers (`orx synth`). The set `full` uses every component of the generator. Each of the sets `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` switches one component off. The scenes lie on road-free windows of the train blocks.
+
+There are two test sets.
+
+1. T2 holds the automatic labels of the 800 test blocks. T2 is the primary test set. Few test blocks hold marking positives: 51 hold lines, 1 holds crossings, 7 hold stop lines, and 21 hold arrows.
+2. T1 is a gold set. It exists only if the user annotates it (`CLAUDE.md`, rule 8). T1 holds 60 tiles of 512 px from the test blocks and 20 tiles of SWISSIMAGE 10 cm (swisstopo) resampled to 8 cm by area interpolation. Of the 60 Dutch tiles, 20 are centered on OSM nodes of marked crossings, 20 on OSM nodes tagged `highway=traffic_signals`, `highway=stop`, or `highway=give_way`, and 20 on random points with at least 10% surface in the tile. The 20 Swiss tiles follow the same three rules in the proportions 7, 7, and 6, with random points on OSM roads of class residential or higher. Candidates are drawn in a seeded order. A tile lies inside one block and overlaps no other tile. The annotator labels every pixel of every layer. Pre-annotation uses the automatic labels only. A second annotator labels 16 of the 80 tiles, drawn with seed 0 in the proportions of the selection rules. Agreement is reported per layer as pixel IoU and Cohen's κ. The swisstopo terms are checked before the download.
+
+T1 repeats every comparison of T2 as an exploratory test. The Dutch and the Swiss tiles are analyzed separately.
+
+### Models and training
+
+Every run uses a U-Net (`segmentation-models-pytorch`) with the ImageNet ResNet-34 encoder of B0 and GroupNorm. The final Track A model kept this encoder in Phase 3, so it is the best Track A encoder family. The decoder returns full resolution. The layered head has five sigmoid outputs, one per layer. The flat head has a softmax over six classes: background, surface, line, crossing, stop, and arrow. The flat target takes the first positive layer in the order arrow, stop, line, crossing, surface. A flat pixel carries no label when its class depends on an unknown layer. A flat prediction maps back to layers. Every class except background is surface, and each marking class is its own layer.
+
+The layered loss sums the masked binary cross-entropy of each layer, soft Dice, and 0.5 times soft clDice on the line layer (`monai.losses.SoftclDiceLoss`, 10 iterations). The flat loss sums cross-entropy, the same soft Dice, and 0.5 times soft clDice on the line class. Soft Dice is computed per channel over the batch with smoothing 1. It covers the five layers or the five classes other than background, and it averages over the channels with positives in the batch. Every layer weight and every class weight is 1, as the pilots below chose.
+
+Training follows the B0 recipe. The optimizer is Adam at a learning rate of 2e-4 with a plateau schedule on the validation loss (factor 0.2, patience 3). A run trains 20,000 steps of batch 8 on 512 px crops in bf16 with the B0 augmentations and validates every 1,000 steps. Class-uniform sampling (Zhu et al., 2019) draws half of the real crops around a marking. Such a sample picks a marking layer uniformly, then one of its points uniformly. The crop places the point in its middle half. The points are the centroids of the marking pixels of a layer in each cell of 256 px with at least 20 such pixels. The train blocks hold 3,168 line points in 187 blocks, 75 crossing points in 23 blocks, 56 stop points in 21 blocks, and 295 arrow points in 69 blocks. The other real crops are uniform windows of uniformly drawn blocks. A synthetic scene is one crop.
+
+Each run keeps the checkpoint with the highest validation mIoU. Validation mIoU is the mean of the five layer IoUs, pooled over the real val blocks. Runs that train on synthetic scenes also validate on the real val blocks. Inference is one pass on full blocks. The layered head uses a threshold of 0.5, and the flat head uses the argmax. The seeds are 0, 1, and 2.
+
+### Regimes and arms
+
+Every regime trains 20,000 steps of batch 8.
+
+1. R (real only) trains on the real train blocks.
+2. S (synthetic only) trains on the `full` set.
+3. SR (synthetic then real) trains 10,000 steps on the `full` set. It then trains 10,000 steps on the real blocks from the best checkpoint of the first stage with a fresh optimizer.
+4. M (mixed) trains on batches of 4 real crops and 4 synthetic scenes.
+
+E-B4 trains R with the layered head at a model GSD of 15 cm and 30 cm. The 8 cm images are resampled by area interpolation. A coarse label pixel is unknown when less than half of its area has a label. Surface and crossing take the majority of the labeled area. Line, stop, and arrow are positive when any paint falls inside the coarse pixel, so thin lines stay connected. A training crop is 512 px at the model GSD. The logits are upsampled bilinearly to 8 cm, and scoring uses the 8 cm labels.
+
+| Arm | Head | Regime | GSD | Experiments |
+|---|---|---|---|---|
+| R layered | layered | R | 8 cm | `b_layers_real` |
+| R flat | flat | R | 8 cm | `b_flat_real` |
+| SR layered | layered | SR | 8 cm | `b_layers_synpre`, then `b_layers_synreal` |
+| SR flat | flat | SR | 8 cm | `b_flat_synpre`, then `b_flat_synreal` |
+| S layered | layered | S | 8 cm | `b_layers_syn` |
+| M layered | layered | M | 8 cm | `b_layers_mixed` |
+| R layered 15 cm | layered | R | 15 cm | `b_layers_gsd15` |
+| R layered 30 cm | layered | R | 30 cm | `b_layers_gsd30` |
+
+E-B1 uses the first four arms. E-B2 uses the four layered arms at 8 cm. E-B4 uses the three R layered arms. Each arm has three seeds. With the six first stages of SR, `e_b` holds 30 runs. E-B3 trains S layered without each of the four components with seed 0 (`e_b3`, 4 runs) and compares each run with S layered seed 0.
+
+### Metrics
+
+Each test tile yields these metrics over its labeled pixels. A tile is a block of T2 or a tile of T1.
+
+1. Layer IoU of the thresholded prediction. It is undefined when neither the label nor the prediction holds a positive pixel.
+2. Tile mIoU, the mean of the defined layer IoUs. It is the primary metric. Every T2 block holds surface, so tile mIoU is defined for every T2 block.
+3. Line F1 at tolerances of 1 px and 3 px. F1 combines the relaxed completeness and correctness of the line skeletons (Wiedemann et al., 1998) with the conventions of Phase 3.
+4. Instance F1 for crossings, stop lines, and arrows. An instance is a connected component of at least 20 px after a morphological closing with a radius of 4, 3, or 2 px. A predicted component with at least half of its pixels unlabeled is dropped. Matching is greedy and one to one at an IoU of at least 0.5. Instance F1 is undefined when neither the label nor the prediction holds an instance.
+
+The secondary outcomes are the pooled layer IoU and F1, the mIoU of the pooled layer IoUs, the pooled line F1, the pooled instance F1, and the mean tile mIoU of each split.
+
+### Hypothesis tests
+
+| Hypothesis | Comparisons | Metric | Check |
+|---|---|---|---|
+| H3a | R layered vs R flat; SR layered vs SR flat | tile mIoU | non-inferiority with a margin of 0.02 |
+| H3b | SR layered vs R layered | tile mIoU | superiority |
+| H3c | R layered vs R layered 30 cm | tile line F1 at 3 px | superiority and a drop above 0.10 |
+
+### Analysis
+
+1. Each test tile's metric is averaged over the seeds of each arm, over the runs where it is defined. A tile is dropped from a comparison when the metric is undefined in every run of either arm. The report gives the number of dropped tiles.
+2. A two-sided Wilcoxon signed-rank test compares the paired tile values (`scipy.stats.wilcoxon`, zero differences dropped). The effect size is the matched-pairs rank-biserial correlation r.
+3. Holm correction runs over the superiority tests of H3b and H3c at α = 0.05. E-B6 tests H3d in a family of its own.
+4. The 95% CI of the mean tile difference comes from a BCa bootstrap over blocks with 10,000 resamples (`scipy.stats.bootstrap`, seed 0). Each resample draws whole blocks and takes the mean over their tiles. A block is a group of 3 x 3 Dutch blocks (460.8 m), as in the validation split.
+5. H3a holds on a comparison when the lower bound of the 95% CI of the mean tile mIoU difference lies above -0.02. H3a is supported when it holds on both comparisons and partially supported when it holds on one.
+6. H3b is supported when its Holm-adjusted p lies below 0.05 and r is positive.
+7. H3c is supported when its Holm-adjusted p lies below 0.05, r is positive, and the lower bound of the 95% CI of the mean drop lies above 0.10.
+8. A significant effect against the predicted direction contradicts the hypothesis.
+
+Exploratory tests report unadjusted p-values. They test the superiority of the layered head in R and SR on tile mIoU. They compare S, M, and SR layered with R layered and SR layered with M layered on tile mIoU. They compare the 15 cm arm with the 8 cm and 30 cm arms on line F1 at 3 px, and R layered with the 30 cm arm on line F1 at 1 px. Descriptive differences with CIs cover the per-layer IoU, the line F1 at 3 px, and the instance F1 of the two E-B1 head comparisons and of SR layered vs R layered. E-B3 reports the difference of each leave-one-out run from S layered seed 0 on tile mIoU and line F1 at 3 px.
+
+### Pilots
+
+Seven pilots with seed 0 fixed the loss weights and the crop sampling before this section. Each pilot trained 1,500 steps and validated every 500 steps. Round 1 compared median-frequency weights with unit weights under uniform crops. The median-frequency weights come from the train blocks, clipped to [0.1, 10] (`results/data_nl/frequencies.csv`). They are 0.1, 0.1, 1, 10, and 1.64 for the five layers, and 0.1, 0.1, 0.53, 10, 10, and 10 for the six flat classes. Round 2 added class-uniform sampling and the shared soft Dice. Each head takes the weights with the higher best validation mIoU. The flat pilot of round 1 with unit weights stopped at setup, because the class-uniform sampler had landed in the code and its point file did not exist yet. The table gives the best validation mIoU, its step, and the layer IoUs at that step.
+
+| Round | Head | Weights | Best validation mIoU | Step | Surface | Line | Crossing | Stop | Arrow |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | layered | median frequency | 0.074 | 1,500 | 0.371 | 0.000 | 0.000 | 0.000 | 0.000 |
+| 1 | layered | unit | 0.193 | 1,500 | 0.366 | 0.601 | 0.000 | 0.000 | 0.000 |
+| 1 | flat | median frequency | 0.146 | 1,500 | 0.182 | 0.544 | 0.000 | 0.000 | 0.003 |
+| 2 | layered | unit | 0.223 | 1,000 | 0.340 | 0.757 | 0.016 | 0.000 | 0.000 |
+| 2 | flat | unit | 0.210 | 1,000 | 0.301 | 0.749 | 0.000 | 0.000 | 0.000 |
+| 2 | flat | median frequency | 0.207 | 1,500 | 0.322 | 0.681 | 0.003 | 0.005 | 0.027 |
+
+Unit weights won for both heads. For the layered head, the median-frequency weights kept the line IoU at 0. For the flat head, the difference of 0.003 is smaller than the changes between the validations of one pilot. Class-uniform sampling raised the best validation mIoU of the layered head from 0.193 to 0.223. The validation blocks hold crossings in 1 block and stop lines in 1 block, so the pilot IoUs of these layers rest on few pixels.
+
+### Compute
+
+Phase 5 may use 60 GPU-hours for E-B1 to E-B4. The count is the wall-clock time of the pilots, training, and evaluation on the GPU. The smoke run and the seven pilots used 0.71 GPU-hours. A pilot took 368 to 430 s. A projection from these times gives about 1 GPU-hour per run of 20,000 steps and about 32 GPU-hours for E-B1 to E-B4 with evaluation. After seed 0 of every `e_b` experiment, the remaining cost is projected from the measured run times. If the spent plus the projected cost exceeds 60 GPU-hours, M layered and R layered 15 cm keep seed 0 only, and their comparisons become descriptive.
+
+### Deviations from the plan
+
+1. The plan names inverse-frequency layer weights. Every weight is 1, because unit weights won the pilots for both heads. A layer weight scales the whole binary cross-entropy of a layer, and in a rare layer this term mostly counts negative pixels. The median-frequency weights therefore shrank the line layer and did not rebalance the rare layers.
+2. The plan does not fix the crop sampling. Class-uniform sampling counters the rarity of markings. Crossings occur in 23 and stop lines in 21 of the 1,204 train blocks.
+3. Soft Dice is the same for both heads and leaves out the background class of the flat head. The two heads share every part of the loss except the pixel term.
+4. The plan pre-annotates the gold set with the trained model and SAM 3. Pre-annotation uses the automatic labels only, so the gold set does not favor a compared model.
+5. The plan makes the gold set the final real evaluation. T2 is the primary test set, because the gold set depends on manual annotation by the user.
+6. E-B4 resamples the 8 cm imagery to 15 cm and 30 cm, so the arms differ in GSD alone.
+7. The plan does not fix the split of SR. SR spends 10,000 steps on each stage.
+8. E-B3 runs in the S regime, so real fine-tuning does not mask differences in realism.
+9. The plan allows a UNet or UPerNet decoder. The U-Net decoder reaches full resolution through a skip connection at stride 2, which keeps markings of 1 to 2 px.
+10. The plan states H3a and H3c without thresholds. This section fixes a non-inferiority margin of 0.02 in tile mIoU for H3a and a minimum drop of 0.10 in tile line F1 at 3 px for H3c.

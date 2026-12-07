@@ -345,3 +345,46 @@ The design of E-A6 is in `docs/preregistration.md`, committed before the first E
 Phase 4 used no GPU-hours. The vectorize test, E-A6, and the reports took about 3.5 min on the CPU. The total stays below 32.4 of 250 GPU-hours.
 
 Phase 4 acceptance status on 2026-12-07: the APLS of B0 and the final model on the test chips comes from Phase 3 (B0 0.302 ± 0.006, and 0.319 ± 0.005 with M7; B0+M5 0.334 ± 0.005, and 0.346 ± 0.003 with M7). F equals B0. `orx vectorize` wrote the M7 graphs of the six runs as GeoPackage files. E-A6 is complete with its preregistration (82d10fd), four tables in `docs/report.md`, and the outputs in `results/e_a6/` and `results/runs/`. Phase 4 passed its acceptance criteria on 2026-12-07.
+
+## Phase 5: Track B (2026-12-07)
+
+The user approved the Dutch PDOK imagery on 2026-12-07. The design of E-B1 to E-B4 is in `docs/preregistration.md`, committed before the first Phase 5 training run. The matrix files are `configs/matrix/e_b.yaml` and `configs/matrix/e_b3.yaml`. All commands ran with `ORX_DATA_DIR=D:/orx/data` and `ORX_RUNS_DIR=D:/orx/runs`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| CI | push of commit aaf2e01 | Run 47819047857 passes on Ubuntu, Windows, and macOS. |
+| Download | `orx data nl` | 14 min 41 s, exit 0. 2,700 image blocks of the 2026 PDOK orthophoto at 8 cm, the BGT objects of seven collections, and the GDR markings of three regions. `sha256.csv` lists 5,430 files with 1.49 GB. GDR holds 1,326, 882, and 578 line features in Rotterdam, Hattemerbroek, and Zoetermeer. |
+| Labels | `orx labels --dataset nl --workers 8` | 3 min 46 s for label version 3, exit 0. 2,147 of 2,700 blocks hold at least 1% carriageway: 1,204 train, 143 val, and 800 test blocks. `results/data_nl/blocks.csv` holds the counts per block, `shifts.csv` the shift analysis, and `frequencies.csv` the label frequencies. `docs/data_card.md` gives the tables. |
+| Shift analysis | part of `orx labels --dataset nl` | The median offsets of all regions lie within 0.16 m. For GDR, the best offset raises the NCC by a median of 0.006. Single-block offsets deviate from their reliable neighbours by about their own size, so the labels use no offset. |
+| Synthetic gallery | `orx synth --n 0 --gallery results/data_nl/figures/synth_gallery.jpg` | `backgrounds.csv` holds 1,980 road-free windows of 409 train blocks. The gallery shows 16 scenes with their five layers. |
+| Synthetic scenes | `orx synth --name <set> --n 10000 --workers 8 [<component>=false]` for `full`, `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` | `full` took 21 min 34 s and `no_textures` 15 min 9 s, exit 0, with 10,000 scenes each. The other three sets were running when this entry was written. |
+| GPU smoke run | `orx train --exp b_layers_real --seed 0 --force name=b_smoke train.max_steps=300 train.val_every_steps=100` | 226 s wall, exit 0, bf16. Validation mIoU fell from 0.038 to 0.015 over the three validations. |
+| Loss-weight pilots, round 1 | `orx train --exp <b_layers_real or b_flat_real> --seed 0 --force name=<pilot> train.max_steps=1500 train.val_every_steps=500 [loss.layer_weights=[1,1,1,1,1]]` | 368 to 387 s per pilot. Median-frequency weights left the line IoU of the layered head at 0, while unit weights reached 0.601. The flat pilot with unit weights stopped at setup, because the class-uniform sampler that had landed in the meantime needs `centroids.csv`. `docs/preregistration.md` gives the table. |
+| Centroids | `orx labels --dataset nl` | 1 min 38 s, exit 0. The labels were cached. `centroids.csv` holds the marking points of class-uniform sampling: 3,168 line, 75 crossing, 56 stop, and 295 arrow points in the train blocks. |
+| Loss-weight pilots, round 2 | as round 1, with class-uniform sampling and the shared soft Dice | 374 to 430 s per pilot. Class-uniform sampling raised the best validation mIoU of the layered head from 0.193 to 0.223. The flat head reached 0.210 with unit weights and 0.207 with median-frequency weights. Both heads use unit weights. |
+| Unit tests | five new test files, written by a Sonnet subagent and reviewed | 85 tests cover the layer metrics, the losses, the datasets and samplers, the label rules, and end-to-end fits and evaluations of both heads on the CPU. `pytest` exits with 0 in 190 s: 444 tests pass. |
+| Preregistration | section "Phase 5: Track B layered road features (H3a to H3c)" in `docs/preregistration.md`, checked with mechcheck v0.2.1 (cb1283b) | The section fixes H3a to H3c, the eight arms, the tests, and a cap of 60 GPU-hours. The check of this section, of the Phase 5 entry of this log, and of the Track B section of `docs/data_card.md` reports 0 errors and 4 warnings. All 4 warnings (STY013) flag Markdown headings followed by a numbered list or a code span. The checker reads such a heading as an unfinished sentence. |
+
+### Decisions and deviations
+
+1. The imagery comes from the PDOK WMS as JPEG tiles of 1,920 px per block. GetMap returns JPEG only.
+2. GDR comes from the Rijkswaterstaat MapServer. Its WFS and OGC API endpoints failed with a database pool error on 2026-12-07.
+3. GDR fills unknown construction dates with placeholders such as 7777-01-01. Dates from 2100 on count as unknown. Before this rule, 25% to 70% of the markings of a region counted as laid after the flights.
+4. The labels use the registered geometry without shift correction (`shift.apply: false`). The shift analysis stays in the data card.
+5. The marking layers are known inside GDR crossing areas and marking corridors (label versions 2 and 3). Before, unknown marking layers hid crossings and stop lines from the flat target: flat crossing pixels rose from 5,122 to 221,330 and flat stop pixels from 3,232 to 17,430 in the train blocks.
+6. The label cache holds a code version (`version` in `orx.data.nl_labels.DEFAULTS`), so a change of the labelling code relabels the blocks.
+7. Track B uses a U-Net with the ImageNet ResNet-34 encoder and GroupNorm (`configs/model/unet_r34.yaml`). The loss weights, the class-uniform sampling, and the shared soft Dice follow the pilots. `docs/preregistration.md` lists the deviations from the plan.
+8. `orx.analysis` gained a Track B profile (`report.kind: track_b`) with the layer metrics and bootstrap blocks of 3 x 3 Dutch blocks. A margin check (`superior_by`) tests a minimum effect.
+
+### Problems found and fixed
+
+1. The per-layer median-frequency weights scale the whole binary cross-entropy of a layer. That term mostly counts negative pixels in a rare layer, so the weights shrank the line layer (weight 0.1) and did not rebalance the rare layers. The layered pilot kept a line IoU of 0. The experiments use the weights that won the pilots.
+2. In `orx.analysis.tables`, the p-value column overwrote the profile variable `p`, and the AOI table failed. The test suite found it; the profile is now `prof`.
+3. `orx.layer_metrics.summarize_layers` raised a numpy warning when every layer IoU was undefined. The mean is now NaN without the warning.
+
+### Open issues
+
+1. The real labels supervise and test markings almost only on Rijkswaterstaat roads. The val blocks hold crossings in 1 block and stop lines in 1 block, so the checkpoint selection rests on few marking pixels. The test blocks hold crossings in 1 block and stop lines in 7. The gold set (T1) would test markings on municipal roads and needs the user's decision (rule 8).
+2. The surface IoU of the pilots stayed between 0.27 and 0.37 after 1,500 steps. BGT separates the carriageway from cycle lanes, parking, and footways, which look alike from above. The full runs will show whether the surface IoU stays low.
+3. SAM 3 (E-B5) needs the user's acceptance of its license on Hugging Face. SkyScapes needs a registration. Both wait for the user (rule 8).
+4. E-B6 needs a lane model, an OpenDRIVE export, and the netconvert baseline. Its section of the preregistration follows before its first run.

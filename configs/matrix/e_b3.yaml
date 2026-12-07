@@ -1,0 +1,27 @@
+# E-B3: synthetic realism, leave one out (docs/preregistration.md, Phase 5). Synthetic only, seed 0.
+# The reference S layered seed 0 trains in e_b.
+experiments:
+  - b_layers_syn
+  - b_layers_syn_no_textures
+  - b_layers_syn_no_occluders
+  - b_layers_syn_no_sensor
+  - b_layers_syn_no_wear
+seeds: [0]
+report:
+  kind: track_b
+  target: test
+  targets: [val, test]
+  ckpt: best
+  seed: 0
+  n_resamples: 10000
+  arms:
+    S full: b_layers_syn
+    S without textures: b_layers_syn_no_textures
+    S without occluders: b_layers_syn_no_occluders
+    S without sensor model: b_layers_syn_no_sensor
+    S without wear: b_layers_syn_no_wear
+  differences:
+    - {a: S full, b: S without textures, metrics: [miou, line_f1_3px]}
+    - {a: S full, b: S without occluders, metrics: [miou, line_f1_3px]}
+    - {a: S full, b: S without sensor model, metrics: [miou, line_f1_3px]}
+    - {a: S full, b: S without wear, metrics: [miou, line_f1_3px]}

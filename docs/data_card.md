@@ -11,12 +11,12 @@ This card lists every dataset, its license, and its role, and it describes the d
 | OpenStreetMap (OSM), two Overpass attic snapshots | Training labels | ODbL 1.0 (https://www.openstreetmap.org/copyright) | Derived databases stay ODbL; attribution "© OpenStreetMap contributors" | Downloaded |
 | DeepGlobe roads (Kaggle mirror `balraj98/deepglobe-road-extraction-dataset`) | Training data for the DeepGlobe baseline | DigitalGlobe Internal Use License and Facebook Annotation License; both expired on 2019-07-31 | No redistribution | Downloaded; used by the user's decision of 2026-12-05; section "DeepGlobe roads" |
 | Massachusetts roads (Mnih, 2013), test split | Out-of-distribution test | No license stated at https://www.cs.toronto.edu/~vmnih/data/; the page asks for a citation of the thesis | No redistribution | Downloaded |
-| PDOK aerial orthophoto RGB, 8 cm | Track B imagery | CC BY 4.0 | With attribution | Phase 5 |
-| BGT `wegdeel` | Drivable surface labels | Expected CC0 | To verify | Phase 5 |
-| Rijkswaterstaat markings (`rws_1gis`) | Real marking labels | Expected CC0 | To verify | Phase 5 |
+| PDOK aerial orthophoto RGB 2026, 8 cm (WMS layer `2026_orthoHR`) | Track B imagery | CC BY 4.0, attribution "Beeldmateriaal Nederland" | With attribution | Downloaded; section "Track B: Netherlands" |
+| BGT (Basisregistratie Grootschalige Topografie), PDOK OGC API, seven collections | Surface labels (L0); paved and Rijkswaterstaat masks | CC0 1.0 | Yes | Downloaded |
+| Rijkswaterstaat Geografische Areaalregistratie (GDR), road markings | Marking labels (L1 to L4) | CC0 1.0 | Yes | Downloaded |
 | DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Phase 5; needs the user's registration |
 | Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Phase 5 |
-| Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project) | Yes | Phase 5 |
+| Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project); backgrounds are PDOK windows under CC BY 4.0 | With the PDOK attribution | Generated; section "Track B: Netherlands" |
 | Gold test set | Final Track B evaluation | CC BY 4.0 (this project) | Yes | Phase 5; needs the user |
 
 Overture transportation segments are not used. Section "OSM snapshots" gives the reason.
@@ -269,3 +269,84 @@ Both license agreements expired on 2019-07-31. On expiration, the DigitalGlobe a
 A download with the user's Kaggle token started on 2026-12-05 and was stopped at 690 MB of 3.79 GB after this check. On 2026-12-05 the user decided to use DeepGlobe despite the expired agreements, and the download was restarted. The data and its derivatives stay internal and are never redistributed. Weights trained on DeepGlobe are never released. Figures show no DeepGlobe imagery or masks, and reports give DeepGlobe results as metrics only.
 
 `orx data deepglobe` downloaded version 2 of the mirror. `results/data/manifest_deepglobe.csv` lists 14,798 files with 4.12 GB and their SHA-256 hashes: 6,226 train images with masks, 1,243 validation images, 1,101 test images, `class_dict.csv`, and `metadata.csv`. The validation and test images have no masks. The train tiles measure 1024 x 1024 px at a GSD of 0.5 m and carry no georeference. Mask pixels of at least 128 are road. The tiles are resampled to 0.6 m (853 x 853 px), bilinearly for images and by nearest neighbour for masks.
+
+## Track B: Netherlands
+
+`orx data nl` downloads three regions of the Dutch national grid (EPSG:28992). Each region is a square of 30 x 30 blocks. A block is 1,920 px at 8 cm, which is 153.6 m. Imagery comes from the PDOK WMS as JPEG tiles of the 2026 orthophoto (flights from mid-February to mid-April 2026). BGT objects are the versions valid on 2026-03-15. GDR markings come from the Rijkswaterstaat MapServer, because its WFS and OGC API endpoints failed with a database pool error on 2026-12-07. `sha256.csv` under the data root lists every file.
+
+| Region | Kind | Center (x, y) in m | Role | Blocks | Kept | Train | Val | Test |
+|---|---|---|---|---|---|---|---|---|
+| Rotterdam | urban | (90536, 438036) | training | 900 | 831 | 747 | 84 | 0 |
+| Hattemerbroek (A28 and A50) | rural | (197433, 499298) | training | 900 | 516 | 457 | 59 | 0 |
+| Zoetermeer | suburban | (93536, 452336) | held-out test | 900 | 800 | 0 | 0 | 800 |
+| Total | | | | 2,700 | 2,147 | 1,204 | 143 | 800 |
+
+A block is kept when at least 1% of its pixels are carriageway. Validation takes 10% of the 3 x 3 block groups of each training region by a seeded hash.
+
+### Layer labels
+
+`orx labels --dataset nl` writes a five-band label raster per block (`orx.data.nl_labels`). Each band holds 0, 1, or 255 (no label).
+
+1. L0 surface: BGT `wegdeel` objects with a carriageway function (local, regional, motorway, and expressway carriageway, public transport lane, level crossing, and woonerf), painted by relative height so that the top object is visible. `transitie` parts carry no label.
+2. L1 lane lines, L3 stop and give-way lines, and L4 arrows: GDR gives each marking a corridor of its stated width plus 0.2 m on each side. Arrows get a rectangle along their bearing. The label is the visible paint inside the corridor: the white top-hat of the image above max(Otsu threshold, 20).
+3. L2 crossings: GDR crossing areas for pedestrians and cyclists, as amodal polygons.
+4. The marking layers are known off paved ground (with a 1 m margin), on BGT road parts that Rijkswaterstaat holds, and inside GDR crossing areas and marking corridors. Elsewhere on paved ground they carry no label, because GDR covers Rijkswaterstaat roads only. Paint on Rijkswaterstaat road parts that no GDR object explains (lines missing from GDR, gantries, glare) carries no label either. GDR objects without a usable type (symbols, calibration lines, objects yet to be surveyed) carry no label in a buffer around them.
+5. GDR fills unknown construction dates with placeholders such as 7777-01-01. Dates from 2100 on count as unknown. No marking with a known date was laid after the flights.
+
+| Region | Split | Surface px | Line px | Crossing px | Stop px | Arrow px | Blocks with Rijkswaterstaat roads |
+|---|---|---|---|---|---|---|---|
+| Rotterdam | train | 354,755,503 | 1,889,411 | 200,591 | 9,266 | 81,690 | 71 |
+| Rotterdam | val | 39,090,952 | 250,034 | 3,477 | 657 | 8,004 | 8 |
+| Hattemerbroek | train | 129,052,071 | 2,771,282 | 23,419 | 8,661 | 54,823 | 104 |
+| Hattemerbroek | val | 20,480,055 | 492,397 | 0 | 0 | 2,442 | 18 |
+| Zoetermeer | test | 359,867,278 | 1,771,401 | 2,027 | 6,284 | 54,163 | 47 |
+
+The real labels supervise markings almost only on motorways and their ramps. Crossings and stop lines are rare: the test region holds 2,027 crossing pixels and 6,284 stop-line pixels. `results/data_nl/blocks.csv` gives the counts per block.
+
+### Shift analysis
+
+For every block, the labelling step finds the offset within ±25 px (±2 m) that maximizes the normalized cross-correlation (NCC) between a label raster and an image response. BGT carriageway edges are matched to the gradient magnitude, and GDR markings to the white top-hat. An offset is reliable when the block has at least 2,000 label pixels, the NCC peak is at least 0.1, and the peak lies inside the search window. `results/data_nl/shifts.csv` holds the summary.
+
+| Source | Region | Estimated | Reliable | Median offset x, y (m) | Median offset size (m) | NCC at zero | NCC gain | Deviation from neighbours (m) |
+|---|---|---|---|---|---|---|---|---|
+| BGT | Rotterdam | 838 | 57 | 0.00, -0.16 | 0.24 | 0.096 | 0.037 | 0.56 |
+| BGT | Hattemerbroek | 551 | 105 | 0.08, -0.08 | 1.07 | 0.060 | 0.077 | 1.05 |
+| BGT | Zoetermeer | 807 | 61 | 0.00, -0.16 | 0.80 | 0.078 | 0.043 | 0.81 |
+| GDR | Rotterdam | 85 | 63 | -0.08, 0.00 | 0.33 | 0.241 | 0.008 | 0.57 |
+| GDR | Hattemerbroek | 118 | 110 | 0.00, 0.00 | 0.25 | 0.295 | 0.006 | 0.30 |
+| GDR | Zoetermeer | 46 | 42 | -0.04, 0.00 | 0.65 | 0.271 | 0.004 | 1.03 |
+
+The median offsets of all regions lie within 0.16 m (2 px). The offsets of single blocks are not spatially coherent: each deviates from the median of its reliable neighbours by about as much as its own size. For GDR, the best offset raises the NCC by a median of 0.006 only. Long straight lines leave the offset along the road undetermined, and weak edge responses leave the BGT peaks flat. The per-block offsets therefore measure estimation noise rather than misregistration. The labels use the registered geometry without offsets (`shift.apply: false`).
+
+### Label frequencies
+
+`results/data_nl/frequencies.csv` gives the share of positive pixels among the labeled pixels of each layer, and the share of each flat class, over the training blocks. The pilots of `docs/preregistration.md` (Phase 5) tested median-frequency loss weights from this table. The Track B experiments use unit weights.
+
+| Layer or class | Layer frequency | Flat class frequency |
+|---|---|---|
+| Background | | 0.9603 |
+| Surface | 0.1090 | 0.0375 |
+| Line | 0.00213 | 0.00194 |
+| Crossing | 0.000102 | 0.000101 |
+| Stop | 0.0000082 | 0.0000080 |
+| Arrow | 0.0000623 | 0.0000623 |
+
+The flat target takes the first positive layer in the order arrow, stop, line, crossing, surface, so the flat surface class excludes carriageway under markings. A flat pixel carries no label when its class depends on a layer without a label.
+
+### Points for class-uniform sampling
+
+`orx labels --dataset nl` also writes `centroids.csv` under the Track B data root. For each block and marking layer, the file holds the centroid of the positive pixels in each cell of 256 px with at least 20 such pixels. Training centers half of the real crops on these points (`orx.data.layer_dataset`). A sidecar file `centroids.json` holds the settings, the label settings, and the hash of the manifest.
+
+| Split | Line points (blocks) | Crossing points (blocks) | Stop points (blocks) | Arrow points (blocks) |
+|---|---|---|---|---|
+| Train | 3,168 (187) | 75 (23) | 56 (21) | 295 (69) |
+| Val | 445 (26) | 1 (1) | 2 (1) | 19 (6) |
+| Test | 952 (51) | 3 (1) | 17 (7) | 96 (21) |
+
+### Synthetic scenes
+
+`orx synth` renders scenes of 512 px at 8 cm with exact labels for the same five layers (`orx.data.synth_layers`, `configs/synth/default.yaml`). Marking dimensions follow CROW publication 207 (2024) and the Rijkswaterstaat GDR types. The source comments list each value. Scenes are composited onto 1,980 road-free windows of 409 training blocks (`backgrounds.csv` under the Track B data root): 1,701 from Hattemerbroek and 279 from Rotterdam. A window is road-free when it holds no carriageway and no paved ground without marking labels. The gallery in `results/data_nl/figures/synth_gallery.jpg` shows 16 scenes with their layers.
+
+Five sets of 10,000 scenes each share their seeds. `full` uses every component. `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` each switch one component off (E-B3).
+
+Known limits of the generator: junctions are two straight roads with rounded corners, without slip roads, roundabouts, or turn-lane tapers. Vehicles are flat top-down shapes without parallax. Tree crowns are single blobs, and building shadows are half-planes. Wear is noise based. All roads of a scene share one lane width.

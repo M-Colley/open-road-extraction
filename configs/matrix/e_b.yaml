@@ -1,0 +1,57 @@
+# E-B1, E-B2, and E-B4 (docs/preregistration.md, Phase 5). `orx ablate` trains seed by seed, so
+# seed 0 of every experiment finishes first, and each synthetic stage precedes its real stage.
+experiments:
+  - b_layers_real
+  - b_flat_real
+  - b_layers_synpre
+  - b_flat_synpre
+  - b_layers_synreal
+  - b_flat_synreal
+  - b_layers_syn
+  - b_layers_mixed
+  - b_layers_gsd30
+  - b_layers_gsd15
+seeds: [0, 1, 2]
+report:
+  kind: track_b
+  target: test # T2, the automatic labels of the held-out region
+  targets: [val, test]
+  ckpt: best
+  seed: 0
+  n_resamples: 10000
+  alpha: 0.05
+  arms:
+    R layered: b_layers_real
+    R flat: b_flat_real
+    SR layered: b_layers_synreal
+    SR flat: b_flat_synreal
+    S layered: b_layers_syn
+    M layered: b_layers_mixed
+    R layered 15 cm: b_layers_gsd15
+    R layered 30 cm: b_layers_gsd30
+  tests: # Holm family: the superiority tests of H3b and H3c
+    - {hypothesis: H3a, a: R layered, b: R flat, metrics: [], noninferior: {miou: 0.02}}
+    - {hypothesis: H3a, a: SR layered, b: SR flat, metrics: [], noninferior: {miou: 0.02}}
+    - {hypothesis: H3b, a: SR layered, b: R layered, metrics: [miou]}
+    - hypothesis: H3c
+      a: R layered
+      b: R layered 30 cm
+      metrics: [line_f1_3px]
+      superior_by: {line_f1_3px: 0.10}
+  exploratory:
+    - {hypothesis: H3a, a: R layered, b: R flat, metrics: [miou]}
+    - {hypothesis: H3a, a: SR layered, b: SR flat, metrics: [miou]}
+    - {a: S layered, b: R layered, metrics: [miou]}
+    - {a: M layered, b: R layered, metrics: [miou]}
+    - {a: SR layered, b: M layered, metrics: [miou]}
+    - {a: R layered, b: R layered 15 cm, metrics: [line_f1_3px]}
+    - {a: R layered 15 cm, b: R layered 30 cm, metrics: [line_f1_3px]}
+    - {a: R layered, b: R layered 30 cm, metrics: [line_f1_1px]}
+  differences:
+    - &layers
+      a: R layered
+      b: R flat
+      metrics: [iou_surface, iou_line, iou_crossing, iou_stop, iou_arrow, line_f1_3px,
+        inst_f1_crossing, inst_f1_stop, inst_f1_arrow]
+    - {<<: *layers, a: SR layered, b: SR flat}
+    - {<<: *layers, a: SR layered, b: R layered}

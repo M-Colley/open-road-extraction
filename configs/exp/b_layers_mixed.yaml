@@ -1,0 +1,7 @@
+# E-B2: layered head, every batch holds 4 real crops and 4 synthetic scenes.
+extends: _b
+data:
+  train_sources:
+    - {root: track_b, manifest: manifest.csv}
+    - {root: synth/full, manifest: manifest.csv}
+  mix: [4, 4]

@@ -1,6 +1,6 @@
 # Model card
 
-Phase 2 and Phase 3 runs have trained weights. None are released yet. This card lists the models, the pretrained weights they start from, and the licensing rules for released weights.
+Phase 2, Phase 3, and Phase 5 runs have trained weights. None are released yet. This card lists the models, the pretrained weights they start from, and the licensing rules for released weights.
 
 ## Models and pretrained weights
 
@@ -12,6 +12,7 @@ Phase 2 and Phase 3 runs have trained weights. None are released yet. This card 
 | M1 candidate: SatlasPretrain Swin-V2-B with U-Net | NAIP aerial RGB, single image (`aerial_swinb_si`) | `torchgeo/satlas` on Hugging Face, revision 081d6607 (pinned in `orx.models.satlas`) | ODC-BY (SatlasPretrain release). The Hugging Face card of `torchgeo/satlas` states Apache-2.0. ODC-BY governs, because it is the more restrictive of the two |
 | M1 candidate: DINOv2 ViT-B/14 with DPT head | LVD-142M | `timm/vit_base_patch14_dinov2.lvd142m` on Hugging Face, revision 4685c99dabff at download | Apache-2.0 |
 | M1 candidate: DINOv3 ViT-L/16 with DPT head | SAT-493M (Maxar imagery) | `timm/vit_large_patch16_dinov3.sat493m` on Hugging Face, revision ce148bd5ed3d at download | DINOv3 License; gated; accepted by the user |
+| Track B layered and flat heads: U-Net with GroupNorm | ImageNet ResNet-34 | torchvision through segmentation-models-pytorch | As B0. The training data are PDOK imagery (CC BY 4.0), BGT and GDR labels (CC0 1.0), and synthetic scenes on PDOK backgrounds, all commercially usable |
 | Track B zero-shot baseline: SAM 3 | Meta release | Hugging Face | SAM License; gated; needs the user's acceptance |
 
 ## Rules for released weights

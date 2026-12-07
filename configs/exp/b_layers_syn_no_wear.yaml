@@ -1,0 +1,4 @@
+# E-B3: synthetic only without wear: no wear or fading.
+extends: b_layers_syn
+data:
+  train_sources: [{root: synth/no_wear, manifest: manifest.csv}]

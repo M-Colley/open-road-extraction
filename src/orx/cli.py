@@ -107,7 +107,7 @@ def pd_options():
     return pd.option_context("display.width", 250, "display.max_columns", 50)
 
 
-DATA_SOURCES = ("spacenet", "osm", "massachusetts", "deepglobe")
+DATA_SOURCES = ("spacenet", "osm", "massachusetts", "deepglobe", "nl")
 
 
 def cmd_data(args: argparse.Namespace) -> int:
@@ -123,10 +123,40 @@ def cmd_data(args: argparse.Namespace) -> int:
 
 
 def cmd_labels(args: argparse.Namespace) -> int:
+    if args.dataset == "nl":
+        from orx.data.nl_labels import run as run_nl
+
+        table = run_nl(args.aoi, workers=args.workers, force=args.force)
+        if "split" in table:
+            print(table.groupby(["region", "split"]).size().unstack(fill_value=0).to_string())
+        else:
+            print(table.groupby("region").size().to_string())
+        return 0
     from orx.data.labels import run
 
     table = run(args.aoi, workers=args.workers, force=args.force)
     print(table.groupby("aoi").size().to_string())
+    return 0
+
+
+def cmd_synth(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from orx.data import synth_layers
+    from orx.data.nl_labels import background_csv
+    from orx.paths import data_dir
+
+    cfg = synth_layers.load_synth_cfg(args.config, args.overrides)
+    backgrounds = background_csv(px=int(cfg.px), workers=args.workers)
+    if args.gallery:
+        synth_layers.gallery(Path(args.gallery), cfg, n=16, backgrounds=backgrounds)
+        print(f"gallery: {args.gallery}")
+    if args.n:
+        out = data_dir() / "synth" / args.name
+        table = synth_layers.generate(
+            out, args.n, cfg, workers=args.workers, force=args.force, backgrounds=backgrounds
+        )
+        print(f"{len(table)} scenes in {out}")
     return 0
 
 
@@ -176,11 +206,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="download every file again")
     p.set_defaults(func=cmd_data)
 
-    p = sub.add_parser("labels", help="8-bit images and road label rasters at 0.6 m (Track A)")
-    p.add_argument("--aoi", nargs="+", help="subset of areas (default: all)")
+    p = sub.add_parser("labels", help="label rasters: Track A roads or Track B layer stacks")
+    p.add_argument(
+        "--dataset", default="track_a", choices=["track_a", "nl"], help="nl: Track B (default: A)"
+    )
+    p.add_argument("--aoi", nargs="+", help="subset of areas or regions (default: all)")
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--force", action="store_true", help="recompute existing outputs")
     p.set_defaults(func=cmd_labels)
+
+    p = sub.add_parser("synth", help="synthetic layered scenes on real backgrounds (Track B)")
+    p.add_argument("--name", default="full", help="output folder under ORX_DATA_DIR/synth")
+    p.add_argument("--config", default="default", help="name in configs/synth")
+    p.add_argument("--n", type=int, default=10000, help="number of scenes (0: gallery only)")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--gallery", help="also write a gallery of 16 scenes to this PNG or JPEG file")
+    p.add_argument("--force", action="store_true", help="render every scene again")
+    p.add_argument("overrides", nargs="*", help="config overrides such as textures=false")
+    p.set_defaults(func=cmd_synth)
 
     p = sub.add_parser("split", help="tile filter counts, block and LOCO splits, noise table")
     p.add_argument("--aoi", nargs="+", help="subset of areas; outputs then hold only these")

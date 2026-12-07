@@ -1,0 +1,20 @@
+# Track B base: the layered head on the real Dutch blocks (configs/data/nl.yaml), 20,000 steps of
+# 8 crops of 512 px. Validation selects checkpoints by the mean IoU of the five layers on the real
+# validation blocks. Not a runnable experiment.
+data_config: nl
+model_config: unet_r34
+task: layers # layers: five sigmoids; flat: one softmax over six classes
+model: {classes: 5}
+loss:
+  # Unit weights for both heads, chosen by the loss-weight pilots (docs/preregistration.md,
+  # Phase 5). Layers: surface, line, crossing, stop, arrow. Classes: background, surface, line,
+  # crossing, stop, arrow.
+  layer_weights: [1, 1, 1, 1, 1]
+  class_weights: [1, 1, 1, 1, 1, 1]
+  dice: 1.0 # B0
+  cldice: 0.5 # on lane lines, weight of M2
+  cldice_iters: 10
+eval:
+  targets:
+    val: {data: nl, split: val}
+    test: {data: nl, split: test} # T2: automatic labels of the held-out region

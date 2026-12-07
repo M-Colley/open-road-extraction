@@ -1,0 +1,49 @@
+# Track B: PDOK 8 cm orthophotos of three Dutch regions with BGT road surfaces and Rijkswaterstaat
+# road markings. Every region is a square of `region_blocks` blocks of `block_px` pixels on a grid
+# of the Dutch national CRS (EPSG:28992) with its origin at (0, 0).
+root: track_b # relative to ORX_DATA_DIR
+manifest: manifest.csv
+crs: EPSG:28992
+gsd_m: 0.08
+# 1,920 px at 8 cm is 153.6 m, which is 1,024 px at 15 cm and 512 px at 30 cm (E-B4).
+block_px: 1920
+region_blocks: 30 # 4,608 m squares
+split:
+  # The test region's blocks are the test split. Validation takes 10% of the 3 x 3 block groups of
+  # each training region by a seeded hash. Blocks with less than 1% carriageway are left out.
+  val_frac: 0.1
+  group_blocks: 3
+  min_surface_frac: 0.01
+  seed: 0
+sampling:
+  # Class-uniform sampling of training crops (orx.data.layer_dataset): the share of crops centered
+  # on a marking point, as in Zhu et al. (CVPR 2019). Points are the centroids of the marking pixels
+  # of each layer in cells of `cell_px`, written by `orx labels --dataset nl` to centroids.csv.
+  class_uniform: 0.5
+  cell_px: 256
+  min_px: 20
+regions:
+  rotterdam: {kind: urban, center: [90536, 438036], split: train}
+  hattemerbroek: {kind: rural, center: [197433, 499298], split: train}
+  zoetermeer: {kind: suburban, center: [93536, 452336], split: test}
+imagery:
+  # Beeldmateriaal Nederland, CC BY 4.0. GetMap returns JPEG only, at most 2,500 px per side.
+  wms: https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0
+  layer: 2026_orthoHR
+  workers: 4
+bgt:
+  # Basisregistratie Grootschalige Topografie, OGC API Features, CC0 1.0. The datetime filter
+  # returns the object versions valid during the 2026 flights (mid-February to mid-April).
+  api: https://api.pdok.nl/kadaster/bgt/ogc/v1/collections
+  datetime: "2026-03-15T00:00:00Z"
+  # Road parts, paved terrain (private yards and parking), and the objects that can lie above a
+  # road: bridges, buildings, and other structures.
+  collections: [wegdeel, ondersteunendwegdeel, onbegroeidterreindeel, overbruggingsdeel, pand,
+    overigbouwwerk, kunstwerkdeel_vlak]
+  page: 1000
+gdr:
+  # Rijkswaterstaat Geografische Areaalregistratie, CC0 1.0. The WFS and OGC API endpoints failed
+  # with a database pool error on 2026-12-07; the MapServer answered.
+  mapserver: https://geo.rijkswaterstaat.nl/arcgis/rest/services/GDR/geografische_areaalregistratie/MapServer
+  layers: {line: 30, area: 48, point: 7}
+  page: 500

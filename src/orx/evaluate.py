@@ -218,6 +218,10 @@ def evaluate(
     `workers` processes compute the tile metrics (default: up to 8). `tag` names outputs whose
     settings differ from the plain evaluation. They share its cached probabilities.
     """
+    if cfg.get("task"):  # Track B
+        from orx.markings import evaluate_layers
+
+        return evaluate_layers(cfg, seed, split, ckpt, force, device, target, workers or 8)
     run = run_dir(cfg, seed)
     stem = f"{target or split}_{ckpt}"
     out_stem = f"{stem}_{tag}" if tag else stem

@@ -1,0 +1,5 @@
+# E-B1: synthetic then real for the flat head.
+extends: b_flat_real
+train:
+  max_steps: 10000
+  init_from: {exp: b_flat_synpre, ckpt: best}

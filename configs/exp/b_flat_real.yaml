@@ -1,0 +1,4 @@
+# E-B1: flat head (softmax over background, surface, line, crossing, stop, arrow), real only.
+extends: _b
+task: flat
+model: {classes: 6}

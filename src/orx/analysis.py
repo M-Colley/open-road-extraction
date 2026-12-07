@@ -1,13 +1,16 @@
-"""Phase 3 analysis (docs/preregistration.md): chip metrics per arm, paired comparisons,
-hypothesis decisions, and selections.
+"""Phase 3 and Track B analysis (docs/preregistration.md): chip metrics per arm, paired
+comparisons, hypothesis decisions, and selections.
 
-The `report` section of a Phase 3 matrix (`kind: phase3`) holds:
+`report.kind` selects the profile: `phase3` scores SpaceNet chips with `orx.metrics.tile_scores`
+and resamples zoom 15 blocks; `track_b` scores Dutch blocks with `orx.layer_metrics.layer_scores`
+and resamples 3 x 3 block groups. The `report` section of a matrix holds:
 
 - `arms`: label to experiment. An arm uses the matrix seeds, or the `seeds` of a comparison.
 - `targets`: the evaluation targets of the arm summary, `target`: the target of the
   comparisons, `select_on`: the target of the selections, and `ckpt`.
 - `tests`: the Holm family of superiority tests. An entry has `a`, `b`, `metrics`, and
-  optionally `hypothesis`, `seeds`, `a_tag`, `b_tag`, and `noninferior` ({metric: margin}).
+  optionally `hypothesis`, `seeds`, `a_tag`, `b_tag`, `noninferior` ({metric: margin}), and
+  `superior_by` ({metric: margin}). `metrics` may be empty.
 - `exploratory`: comparisons with unadjusted p-values, in the same format.
 - `differences`: descriptive comparisons, in the same format. The tables show their CIs only.
 - `select`: {name: {candidates: [labels], baseline: label, metric, seeds}}. The candidate with
@@ -17,20 +20,24 @@ Each chip's metric is averaged over the runs of an arm where it is defined. A co
 the chips that are undefined in every run of either arm and reports their number. The Wilcoxon
 signed-rank test runs over the paired chip values, and the effect size is the matched-pairs
 rank-biserial correlation r. A test favors arm a when its p-value is below alpha and r is
-positive. The 95% CI of the mean chip difference is a BCa bootstrap over the means of zoom 15
-blocks. A non-inferiority check passes when the lower CI bound lies above minus the margin.
+positive. The 95% CI of the mean chip difference is a BCa bootstrap over the block means. A
+non-inferiority check passes when the lower CI bound lies above minus the margin, and a margin
+check (`superior_by`) passes when the lower CI bound lies above the margin.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 from omegaconf import DictConfig
 
 from orx import report
+from orx.layer_metrics import layer_scores
 from orx.metrics import tile_scores
 from orx.report import chip_blocks, results_run_dir, run_name
 from orx.stats import block_ci, holm, paired_test
@@ -48,6 +55,69 @@ POOLED_METRICS = (
     "pred_width_px",
 )
 KINDS = {"tests": "test", "exploratory": "exploratory", "differences": "difference"}
+LAYER_CHIP_METRICS = (
+    "miou",
+    "iou_surface",
+    "iou_line",
+    "iou_crossing",
+    "iou_stop",
+    "iou_arrow",
+    "line_f1_1px",
+    "line_f1_3px",
+    "inst_f1_crossing",
+    "inst_f1_stop",
+    "inst_f1_arrow",
+)
+
+
+def track_b_blocks() -> pd.Series:
+    """3 x 3 block group of every Track B block id, as in the validation split."""
+    from orx.data.nl import all_blocks, load_cfg
+    from orx.data.nl_labels import block_groups
+
+    cfg = load_cfg()
+    b = all_blocks(cfg)
+    keys = block_groups(b, int(cfg.split.group_blocks))
+    return pd.Series(keys.to_numpy(), index=(b.region + "/" + b.block).to_numpy())
+
+
+@dataclass(frozen=True)
+class Profile:
+    """Scorer, resampling blocks, and metric lists of a kind of matrix."""
+
+    scorer: Callable[[pd.DataFrame], pd.DataFrame]
+    blocks: Callable[[], pd.Series]
+    chip: tuple[str, ...]  # chip metrics of the comparisons and the arm summary
+    pooled: tuple[str, ...]  # keys of the evaluation summaries
+    table: tuple[str, ...]  # chip metrics of the report table
+    aoi: tuple[str, ...]  # metrics per AOI; empty skips the AOI table
+    phase: str  # results/<phase>/compute.csv
+
+
+PROFILES = {
+    "phase3": Profile(
+        tile_scores,
+        chip_blocks,
+        CHIP_METRICS,
+        POOLED_METRICS,
+        ("iou", "relaxed_f1", "cldice", "apls"),
+        ("iou", "relaxed_f1", "apls"),
+        "phase3",
+    ),
+    "track_b": Profile(
+        layer_scores,
+        track_b_blocks,
+        LAYER_CHIP_METRICS,
+        (*LAYER_CHIP_METRICS, "miou_tile_mean"),
+        ("miou", "iou_surface", "line_f1_3px", "inst_f1_crossing", "inst_f1_stop", "inst_f1_arrow"),
+        (),
+        "phase5",
+    ),
+}
+
+
+def profile(m: DictConfig) -> Profile:
+    return PROFILES[m.report.get("kind", "phase3")]
 
 
 def _stem(target: str, ckpt: str, tag: str | None = None) -> str:
@@ -65,11 +135,16 @@ def run_tiles(
 
 
 def run_chips(
-    name: str, seed: int, target: str, ckpt: str = "best", tag: str | None = None
+    name: str,
+    seed: int,
+    target: str,
+    ckpt: str = "best",
+    tag: str | None = None,
+    scorer: Callable[[pd.DataFrame], pd.DataFrame] = tile_scores,
 ) -> pd.DataFrame | None:
     """Chip metrics of one run in `results/runs`, indexed by chip id. None without outputs."""
     df = run_tiles(name, seed, target, ckpt, tag)
-    return None if df is None else tile_scores(df.reset_index()).set_index("id")
+    return None if df is None else scorer(df.reset_index()).set_index("id")
 
 
 def run_summaries(
@@ -85,12 +160,20 @@ def run_summaries(
 
 
 def arm_chips(
-    name: str, seeds, target: str, ckpt: str = "best", tag: str | None = None
+    name: str,
+    seeds,
+    target: str,
+    ckpt: str = "best",
+    tag: str | None = None,
+    p: Profile | None = None,
 ) -> tuple[pd.DataFrame, int]:
     """Chip metrics averaged over the runs where each is defined, and the number of runs."""
-    frames = [f for s in seeds if (f := run_chips(name, int(s), target, ckpt, tag)) is not None]
+    p = p or PROFILES["phase3"]
+    frames = [
+        f for s in seeds if (f := run_chips(name, int(s), target, ckpt, tag, p.scorer)) is not None
+    ]
     if not frames:
-        return pd.DataFrame(columns=list(CHIP_METRICS)), 0
+        return pd.DataFrame(columns=list(p.chip)), 0
     return pd.concat(frames).groupby(level=0).mean(), len(frames)
 
 
@@ -136,7 +219,7 @@ class Arms:
     """Chip tables of the arms of a matrix, cached by arm, seeds, target, and tag."""
 
     def __init__(self, m: DictConfig):
-        self.m, self.r = m, m.report
+        self.m, self.r, self.p = m, m.report, profile(m)
         self._cache: dict = {}
 
     def name(self, label: str) -> str:
@@ -149,7 +232,7 @@ class Arms:
         target = target or self.r.target
         key = (label, seeds, target, tag)
         if key not in self._cache:
-            self._cache[key] = arm_chips(self.name(label), seeds, target, self.r.ckpt, tag)
+            self._cache[key] = arm_chips(self.name(label), seeds, target, self.r.ckpt, tag, self.p)
         return self._cache[key]
 
 
@@ -165,7 +248,7 @@ def comparisons(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
     """
     r = m.report
     arms = arms or Arms(m)
-    blocks = chip_blocks()
+    blocks = arms.p.blocks()
     seed, n_res = int(r.get("seed", 0)), int(r.get("n_resamples", 10_000))
     alpha = float(r.get("alpha", 0.05))
     rows = []
@@ -189,6 +272,7 @@ def comparisons(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
             checks += [
                 (k, "noninferiority", float(v)) for k, v in (spec.get("noninferior") or {}).items()
             ]
+            checks += [(k, "margin", float(v)) for k, v in (spec.get("superior_by") or {}).items()]
             for metric, test, margin in checks:
                 res = compare(ca[metric], cb[metric], blocks, seed, n_res)
                 rows.append(base | {"metric": metric, "test": test, "margin": margin} | res)
@@ -202,6 +286,7 @@ def comparisons(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
     df["favors_a"] = (p < alpha) & (df.r_rb > 0)
     df["favors_b"] = (p < alpha) & (df.r_rb < 0)
     df["noninferior"] = np.where(df.test == "noninferiority", df.ci_low > -df.margin, np.nan)
+    df["exceeds"] = np.where(df.test == "margin", df.ci_low > df.margin, np.nan)
     return df
 
 
@@ -209,8 +294,8 @@ def decide(t: pd.DataFrame) -> pd.DataFrame:
     """Status of each hypothesis from its confirmatory comparisons (preregistration item 7).
 
     A comparison holds when every superiority metric favors arm a and every non-inferiority
-    check passes. A hypothesis is supported when every comparison holds, partially supported
-    when at least one holds, and not supported otherwise. A metric that favors arm b
+    and margin check passes. A hypothesis is supported when every comparison holds, partially
+    supported when at least one holds, and not supported otherwise. A metric that favors arm b
     contradicts the hypothesis on that comparison. A hypothesis with exploratory comparisons
     only has no confirmatory test.
     """
@@ -234,7 +319,9 @@ def decide(t: pd.DataFrame) -> pd.DataFrame:
         holds, against = [], []
         for (a, b), c in conf.groupby(["a", "b"], sort=False):
             sup, ni = c[c.test == "superiority"], c[c.test == "noninferiority"]
-            holds.append(bool(sup.favors_a.all() and (ni.noninferior == True).all()))  # noqa: E712
+            mg = c.loc[c.test == "margin", "exceeds"] if "exceeds" in c else pd.Series()
+            ok = (ni.noninferior == True).all() and (mg == True).all()  # noqa: E712
+            holds.append(bool(sup.favors_a.all() and ok))
             against += [f"{a} vs {b}: {x}" for x in sup.metric[sup.favors_b]]
         n = sum(holds)
         status = "supported" if n == len(holds) else "partially supported" if n else "not supported"
@@ -255,7 +342,8 @@ def arm_summary(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
     with block bootstrap 95% CIs."""
     r = m.report
     arms = arms or Arms(m)
-    blocks = chip_blocks()
+    p = arms.p
+    blocks = p.blocks()
     seed, n_res = int(r.get("seed", 0)), int(r.get("n_resamples", 10_000))
     rows = []
     for label in r.arms:
@@ -264,12 +352,12 @@ def arm_summary(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
             if e.empty:
                 continue
             row = {"arm": label, "exp": r.arms[label], "target": target, "n_runs": len(e)}
-            for k in POOLED_METRICS:
+            for k in p.pooled:
                 v = e[k] if k in e else pd.Series(dtype=float)
                 row[k] = float(v.mean()) if len(v) else np.nan
                 row[f"{k}_sd"] = float(v.std(ddof=1)) if len(v) > 1 else np.nan
             chips, _ = arms.chips(label, target=target)
-            for k in CHIP_METRICS:
+            for k in p.chip:
                 if k in chips:
                     mean, low, high = block_mean_ci(chips[k], blocks, seed, n_res)
                     row |= {f"chip_{k}": mean, f"chip_{k}_low": low, f"chip_{k}_high": high}
@@ -316,7 +404,9 @@ def selections(m: DictConfig) -> pd.DataFrame:
 def aoi_summary(m: DictConfig, arms: Arms | None = None) -> pd.DataFrame:
     """Mean chip metrics per arm and AOI on the comparison target."""
     arms = arms or Arms(m)
-    aoi = chip_blocks().str.split("/").str[0]
+    if not arms.p.aoi:
+        return pd.DataFrame()
+    aoi = arms.p.blocks().str.split("/").str[0]
     frames = []
     for label in m.report.arms:
         chips, n = arms.chips(label)
@@ -337,6 +427,18 @@ TITLES = {
     "apls": "APLS",
     "apls_tile_mean": "Mean APLS",
     "pred_width_px": "Width (px)",
+    "miou": "mIoU",
+    "miou_tile_mean": "Mean tile mIoU",
+    "iou_surface": "Surface IoU",
+    "iou_line": "Line IoU",
+    "iou_crossing": "Crossing IoU",
+    "iou_stop": "Stop IoU",
+    "iou_arrow": "Arrow IoU",
+    "line_f1_1px": "Line F1 (1 px)",
+    "line_f1_3px": "Line F1 (3 px)",
+    "inst_f1_crossing": "Crossing instance F1",
+    "inst_f1_stop": "Stop instance F1",
+    "inst_f1_arrow": "Arrow instance F1",
 }
 
 
@@ -362,9 +464,15 @@ def _p(p) -> str:
     return "< .001" if p < 0.001 else f"{p:.3f}".replace("0.", ".", 1)
 
 
+def _check(x) -> str:
+    return x.test if pd.isna(x.margin) else f"{x.test} ({x.margin:g})"
+
+
 def _result(x) -> str:
     if x.test == "noninferiority":
         return "non-inferior" if x.noninferior == True else "not shown"  # noqa: E712
+    if x.test == "margin":
+        return "exceeds margin" if x.exceeds == True else "not shown"  # noqa: E712
     if x.kind == "difference":
         return ""
     return f"favors {x.a}" if x.favors_a else f"favors {x.b}" if x.favors_b else "n.s."
@@ -374,7 +482,7 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
     """Markdown bodies of the marked report tables, keyed by `<matrix>: <table>`."""
     from orx.data.card import md
 
-    r, bodies = m.report, {}
+    r, bodies, prof = m.report, {}, profile(m)
     s = out["arms"]
     if not s.empty:
         chip = s[s.target == r.target]
@@ -393,7 +501,7 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
                                 strict=True,
                             )
                         ]
-                        for k in ("iou", "relaxed_f1", "cldice", "apls")
+                        for k in prof.table
                     },
                 }
             )
@@ -406,7 +514,7 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
                     "Runs": s.n_runs,
                     **{
                         TITLES[k]: [_sd(a, b) for a, b in zip(s[k], s[f"{k}_sd"], strict=True)]
-                        for k in POOLED_METRICS
+                        for k in prof.pooled
                     },
                 }
             )
@@ -442,7 +550,7 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
                     "Hypothesis": k.hypothesis,
                     "Comparison": k.a + " vs " + k.b,
                     "Metric": k.metric.map(TITLES),
-                    "Check": k.test,
+                    "Check": [_check(x) for x in k.itertuples()],
                     "Pairs": k.n_pairs,
                     "Dropped": k.n_dropped,
                     "Mean difference [95% CI]": [
@@ -477,7 +585,7 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
         )
     a = out["aoi"]
     if not a.empty:
-        cols = [k for k in ("iou", "relaxed_f1", "apls") if k in a]
+        cols = [k for k in prof.aoi if k in a]
         bodies[f"{m.name}: per AOI"] = md(
             pd.DataFrame(
                 {
@@ -571,7 +679,7 @@ def figures(m: DictConfig, out: dict[str, pd.DataFrame]) -> list:
 
 
 def run(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Analyze a Phase 3 matrix, fill its tables in `docs/report.md`, and draw its figures."""
+    """Analyze a matrix, fill its tables in `docs/report.md`, and draw its figures."""
     from orx.data.card import fill
     from orx.paths import repo_root, results_dir
     from orx.report import compute_table
@@ -581,9 +689,10 @@ def run(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")
         bodies = tables(m, out)
-        compute = compute_table(results_dir() / "phase3" / "compute.csv")
+        phase = profile(m).phase
+        compute = compute_table(results_dir() / phase / "compute.csv")
         if compute:
-            bodies["phase3: compute"] = compute
+            bodies[f"{phase}: compute"] = compute
         doc.write_text(fill(text, bodies), encoding="utf-8", newline="\n")
     if m.report.get("figures"):
         figures(m, out)

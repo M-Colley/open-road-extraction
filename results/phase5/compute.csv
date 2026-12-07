@@ -1,0 +1,4 @@
+stage,experiment,device,command,commit,start,end,wall_s,exit,note
+p5_smoke,Pilots,gpu,orx train --exp b_layers_real --seed 0 --force name=b_smoke train.max_steps=300 train.val_every_steps=100,aaf2e01 with uncommitted Phase 5 code,2026-12-07 19:11:36,2026-12-07 19:15:22,226,0,GPU smoke run
+p5_pilots_round1,Pilots,gpu,orx train (four loss-weight pilots of 1500 steps),aaf2e01 with uncommitted Phase 5 code,2026-12-07 19:16:06,2026-12-07 19:35:25,1159,0,the flat pilot with unit weights stopped at setup because centroids.csv did not exist
+p5_pilots_round2,Pilots,gpu,orx train (three loss-weight pilots of 1500 steps with class-uniform sampling),aaf2e01 with uncommitted Phase 5 code,2026-12-07 19:38:01,2026-12-07 19:57:47,1186,0,

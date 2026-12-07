@@ -1,0 +1,6 @@
+# Stage 1 of synthetic then real: 10,000 steps on the full synthetic set. Validation uses the real
+# validation blocks.
+extends: _b
+data:
+  train_sources: [{root: synth/full, manifest: manifest.csv}]
+train: {max_steps: 10000}

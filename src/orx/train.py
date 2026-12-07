@@ -154,7 +154,14 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         cfg = copy.deepcopy(cfg)
         cfg.data.label_train = pseudo_labels(cfg, seed)
     # The manifest is part of the run's identity: chips.csv or a manifest file can change.
-    manifest = load_manifest(cfg).to_csv(index=False, lineterminator="\n")
+    task = cfg.get("task")  # Track B: layers or flat
+    if task:
+        from orx.data.layer_dataset import manifest_table
+
+        table = manifest_table(cfg)
+    else:
+        table = load_manifest(cfg)
+    manifest = table.to_csv(index=False, lineterminator="\n")
     m_hash = hashlib.sha256(manifest.encode()).hexdigest()[:16]
     if old.get("manifest_hash", m_hash) != m_hash:
         raise RuntimeError(f"{run} used a different manifest. Use --force to retrain.")
@@ -215,7 +222,14 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         enable_model_summary=False,
         default_root_dir=run,
     )
-    module = RoadSegModule(OmegaConf.to_container(cfg, resolve=True))
+    container = OmegaConf.to_container(cfg, resolve=True)
+    if task:
+        from orx.data.datamodule import LayerDataModule
+        from orx.markings import LayerSegModule
+
+        module, data = LayerSegModule(container), LayerDataModule(cfg)
+    else:
+        module, data = RoadSegModule(container), TileDataModule(cfg)
     last = ckpt_dir / "last.ckpt"
     init = t.get("init_from")
     if init and not last.exists():
@@ -233,7 +247,7 @@ def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
         )
         log.info("initialized from %s", src)
     start = time.perf_counter()
-    trainer.fit(module, datamodule=TileDataModule(cfg), ckpt_path=last if last.exists() else None)
+    trainer.fit(module, datamodule=data, ckpt_path=last if last.exists() else None)
     done = {
         "max_steps": t.max_steps,
         "global_step": trainer.global_step,

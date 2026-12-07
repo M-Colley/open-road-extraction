@@ -1,0 +1,43 @@
+# Synthetic layered road scenes (orx.data.synth_layers). Scene i uses seed seed * 1_000_003 + i.
+px: 512
+gsd: 0.08 # metres per pixel
+supersample: 4
+seed: 0
+layout: {straight: 0.30, curve: 0.15, t_junction: 0.20, x_junction: 0.15, motorway: 0.20}
+class_probs: {urban: 0.6, rural: 0.4} # road class for every layout except motorway
+# Leave-one-out switches.
+textures: true # false: flat asphalt and paint, no patches, cracks, manholes, tyre tracks, joints
+occluders: true # false: no vehicles, tree crowns, or shadows
+sensor: true # false: render at px without supersampling, blur, noise, or JPEG; store PNG
+wear: true # false: no wear and fading, paint alpha 1
+markings:
+  p_arm_arrows: 0.6 # arrows on a junction approach arm
+  p_stop: 0.3 # stop line on a minor approach arm
+  p_shark: 0.5 # shark teeth on a minor approach arm
+  p_zebra_minor: 0.4 # urban only
+  p_zebra_major: 0.2
+  p_arrow_plain: 0.25 # arrows on straight and curved roads
+  p_arrow_motorway: 0.4
+paint:
+  p_yellow: 0.05
+  alpha: [0.7, 1.0]
+  fade: [0.6, 1.0]
+  removal: [0.0, 0.4] # blotchy wear, share of paint area
+  wheel_removal: [0.5, 0.9] # share of transverse paint inside wheel paths
+asphalt:
+  grey: [70, 140]
+  p_concrete: 0.15 # motorways
+  concrete_grey: [140, 185]
+background:
+  p_curb: 0.6 # urban roads
+  curb_width: [0.1, 0.3]
+occ:
+  max_vehicles: 6
+  vehicle_types: {car: 0.75, van: 0.15, truck: 0.10}
+  max_trees: 3
+  p_building_shadow: 0.2
+sensor_model:
+  feather_sigma: [0.4, 0.8] # px, road edge against the background
+  blur_sigma: [0.3, 0.7]
+  noise_sigma: [1.0, 3.0]
+  jpeg_quality: [70, 90]

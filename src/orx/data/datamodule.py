@@ -11,6 +11,7 @@ import torch
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader, Dataset, RandomSampler
 
+from orx.data import layer_dataset
 from orx.data.dataset import pad_collate, split_dataset
 
 
@@ -50,3 +51,35 @@ class TileDataModule(L.LightningDataModule):
 
     def val_dataloader(self) -> DataLoader:
         return self._loader(self.val_ds, self.cfg.eval.batch_size)
+
+
+class LayerDataModule(TileDataModule):
+    """Track B: layer stacks from one or more training sources and the real validation blocks.
+
+    Without `data.mix`, crops come uniformly from the pooled sources. With it, every batch holds
+    `data.mix[i]` crops of source i.
+    """
+
+    def setup(self, stage: str | None = None) -> None:
+        self.train_ds = layer_dataset.train_dataset(self.cfg)
+        self.val_ds = layer_dataset.split_dataset(self.cfg, "val")
+
+    def train_dataloader(self) -> DataLoader:
+        mix = self.cfg.data.get("mix")
+        if not mix:
+            return super().train_dataloader()
+        t = self.cfg.train
+        parts = self.train_ds.datasets
+        if len(mix) != len(parts) or sum(mix) != t.batch_size:
+            raise ValueError("data.mix needs one count per source that sum to train.batch_size")
+        sampler = layer_dataset.MixedBatchSampler(
+            [len(d) for d in parts], list(mix), t.val_every_steps * t.grad_accum
+        )
+        workers = self.cfg.data.num_workers
+        return DataLoader(
+            self.train_ds,
+            batch_sampler=sampler,
+            num_workers=workers,
+            persistent_workers=workers > 0,
+            pin_memory=torch.cuda.is_available(),
+        )

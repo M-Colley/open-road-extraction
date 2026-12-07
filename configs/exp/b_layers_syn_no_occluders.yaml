@@ -1,0 +1,4 @@
+# E-B3: synthetic only without occluders: no vehicles, tree crowns, or shadows.
+extends: b_layers_syn
+data:
+  train_sources: [{root: synth/no_occluders, manifest: manifest.csv}]

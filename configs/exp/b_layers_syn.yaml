@@ -1,0 +1,4 @@
+# E-B2, E-B3 reference: layered head, synthetic scenes only, 20,000 steps.
+extends: _b
+data:
+  train_sources: [{root: synth/full, manifest: manifest.csv}]

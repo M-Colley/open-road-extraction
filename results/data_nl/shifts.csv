@@ -1,0 +1,9 @@
+source,region,estimated,reliable,median_dx_m,median_dy_m,size_median_m,size_p90_m,ncc0_median,ncc_gain_median,with_neighbours,neighbour_dev_median_m
+bgt,hattemerbroek,551,105,0.08,-0.08,1.067,2.28,0.05996,0.07684,50,1.045
+bgt,rotterdam,838,57,0,-0.16,0.24,0.7869,0.09594,0.03677,11,0.5557
+bgt,zoetermeer,807,61,0,-0.16,0.8,2.024,0.07807,0.043,10,0.8079
+bgt,all,2196,223,0,-0.16,0.7376,2.048,0.0792,0.05072,71,0.96
+gdr,hattemerbroek,118,110,0,0,0.253,1.755,0.2945,0.006006,98,0.3004
+gdr,rotterdam,85,63,-0.08,0,0.3298,1.882,0.2411,0.007936,52,0.5713
+gdr,zoetermeer,46,42,-0.04,0,0.645,1.945,0.2713,0.004094,32,1.028
+gdr,all,249,215,0,0,0.3298,1.935,0.2707,0.006165,182,0.4758

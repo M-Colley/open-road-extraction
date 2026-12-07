@@ -1,0 +1,11 @@
+# Track B: U-Net (smp) with the ImageNet ResNet-34 encoder of B0 and GroupNorm in place of
+# BatchNorm. The decoder reaches full resolution with a skip connection at stride 2, so markings of
+# 10 to 15 cm (1 to 2 px at 8 cm) keep their width. Experiments set `classes`: 5 layers or 6 flat
+# classes.
+arch: unet
+encoder: resnet34
+weights: imagenet
+norm: group
+gn_groups: 32
+mean: [0.485, 0.456, 0.406]
+std: [0.229, 0.224, 0.225]
