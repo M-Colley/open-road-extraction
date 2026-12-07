@@ -364,6 +364,8 @@ The user approved the Dutch PDOK imagery on 2026-12-07. The design of E-B1 to E-
 | Loss-weight pilots, round 2 | as round 1, with class-uniform sampling and the shared soft Dice | 374 to 430 s per pilot. Class-uniform sampling raised the best validation mIoU of the layered head from 0.193 to 0.223. The flat head reached 0.210 with unit weights and 0.207 with median-frequency weights. Both heads use unit weights. |
 | Unit tests | five new test files, written by a Sonnet subagent and reviewed | 85 tests cover the layer metrics, the losses, the datasets and samplers, the label rules, and end-to-end fits and evaluations of both heads on the CPU. `pytest` exits with 0 in 190 s: 444 tests pass. |
 | Preregistration | section "Phase 5: Track B layered road features (H3a to H3c)" in `docs/preregistration.md`, checked with mechcheck v0.2.1 (cb1283b) | The section fixes H3a to H3c, the eight arms, the tests, and a cap of 60 GPU-hours. The check of this section, of the Phase 5 entry of this log, and of the Track B section of `docs/data_card.md` reports 0 errors and 4 warnings. All 4 warnings (STY013) flag Markdown headings followed by a numbered list or a code span. The checker reads such a heading as an unfinished sentence. |
+| CI | push of commit 0d7753f | Run 47906525586 passes on Ubuntu, Windows, and macOS. |
+| Training batch | scratch launcher in the worktree `D:/orx/wt/p5` at 0d7753f: `orx ablate --matrix e_b --stage train`, then `--stage eval`, then both stages for `e_b3` | Started at 20:02:13. The batch runs from a frozen worktree, because DataLoader workers on Windows import the code from disk. `run.json` of the first run records 0d7753f without uncommitted changes. The first run trains at 0.12 s per step. |
 
 ### Decisions and deviations
 
@@ -388,3 +390,4 @@ The user approved the Dutch PDOK imagery on 2026-12-07. The design of E-B1 to E-
 2. The surface IoU of the pilots stayed between 0.27 and 0.37 after 1,500 steps. BGT separates the carriageway from cycle lanes, parking, and footways, which look alike from above. The full runs will show whether the surface IoU stays low.
 3. SAM 3 (E-B5) needs the user's acceptance of its license on Hugging Face. SkyScapes needs a registration. Both wait for the user (rule 8).
 4. E-B6 needs a lane model, an OpenDRIVE export, and the netconvert baseline. Its section of the preregistration follows before its first run.
+5. After seed 0 of every `e_b` experiment, the cost of the remaining runs is projected against the cap of 60 GPU-hours (preregistration, section Compute).
