@@ -12,7 +12,7 @@ The user approved these defaults before Phase 1.
 6. No Phase 1 download exceeds 50 GB. The Dutch imagery in Phase 5 needs a new check.
 7. SkyScapes registration and manual annotation are decided in Phase 5.
 
-GPU-hours used: 24.77 in Phase 3 (`results/phase3/compute.csv`), 7.5 in Phase 2, and below 0.1 before. The total stays below 32.4 of 250.
+GPU-hours used: 24.77 in Phase 3 (`results/phase3/compute.csv`), 7.5 in Phase 2, and below 0.1 before. Phase 4 used none. The total stays below 32.4 of 250.
 
 ## Phase 0: scaffold and environment (2026-12-05)
 
@@ -321,3 +321,27 @@ The design of E-A6 is in `docs/preregistration.md`, committed before the first E
 | Step | Command | Outcome |
 |---|---|---|
 | Preregistration | section "Phase 4: missing-road recovery (E-A6)" in `docs/preregistration.md`, checked with mechcheck v0.2.1 (cb1283b) | E-A6 deletes 20% of the current OSM ways per AOI and road class in the test region with three seeds. It conflates the M7 graphs of B0 and B0+M5 against the remaining OSM with a 5 m buffer and drops candidate pieces below 10 m. Precision and the recall of deleted roads and of absent roads use the human centerlines with a 5 m tolerance. The check reports 0 errors and 0 warnings. |
+| CI | push of commit 82d10fd | Run 47816495817 passes on Ubuntu, Windows, and macOS. |
+| Vectorize test | `orx vectorize --exp p3_b0 --seed 0 --m7` on the CPU (`CUDA_VISIBLE_DEVICES=`) | 74 s, exit 0. `graph_test_best_m7.gpkg` holds 967 chips, 18,369 edges, and 1,096.3 km in 12 layers (6.9 MB). The edge lengths per chip equal `prop_len_m` of the Phase 3 M7 evaluation, with a largest difference of 4.5e-13 m. |
+| E-A6 | `orx ablate --matrix e_a6 --stage missing` on the CPU | 123 s, exit 0, finished at 12:15:27. Each deletion removed 3,163 of the 15,822 ways in the test region (19.99%). The values are precision, recall of deleted roads, and recall of absent roads, pooled over the three deletion seeds. B0: seed 0 0.781, 0.717, 0.184; seed 1 0.752, 0.725, 0.196; seed 2 0.786, 0.713, 0.175. B0+M5: seed 0 0.777, 0.738, 0.215; seed 1 0.767, 0.739, 0.203; seed 2 0.790, 0.749, 0.212. The M7 graphs hold 1,096.3 to 1,164.6 km, and the candidates of a run and deletion seed hold 324.8 to 367.8 km in 5,647 to 6,399 pieces. |
+| E-A6 report | `orx report --matrix e_a6` on the CPU | 7 s. B0 recovers 0.718 [0.676, 0.757] of the deleted roads, and B0+M5 recovers 0.742 [0.704, 0.777]. The recall of absent roads is 0.185 [0.165, 0.206] and 0.210 [0.190, 0.232]. Precision is 0.772 [0.744, 0.793] and 0.778 [0.749, 0.799]. B0+M5 minus B0 is 0.023 [0.017, 0.032] in the recall of deleted roads and 0.006 [-0.001, 0.013] in precision. Absent roads make up 585.4 of the 1,728.7 km of human centerlines, and deleted roads 201.2 km. |
+| Cache check | `orx ablate --matrix e_a6 --stage missing` again | 12 s, exit 0. All six graphs and all six E-A6 outputs were skipped. The cache key holds a SHA-256 of the deleted OSM ids, so a new process drew the same ways. |
+| Sanity check | completeness of all human centerlines against the M7 graph of B0 seed 0 (scratch script) | 0.416 within 2 m and 0.584 within 5 m. Absent roads (33.9% of the centerline length) reach a recall of 0.185, so the roads that OSM maps reach about 0.8. This fits the recall of deleted roads of 0.718. |
+| Unit tests | `tests/test_conflate.py` and `tests/test_vectorize.py`, written by a Sonnet subagent and reviewed, and three tests of `block_ratio_ci` in `tests/test_stats.py` | 17 tests cover the stratified deletion, the connected pieces, a conflation case checked by hand, the pooled ratios and CIs, the report tables, the chip graph, and the GeoPackage round trip. `uv run --no-sync pytest -q` exits with 0 in 46 s, and `orx smoke` passes in 32 s. |
+| Report | Phase 4 section of `docs/report.md`, checked with mechcheck v0.2.1 (cb1283b) | The section gives the graphs, the APLS of B0 and B0+M5 from Phase 3, and the E-A6 design, results, and limits. The check reports 0 errors, 0 warnings, and the 4 notes on `et al.` |
+
+### Decisions and deviations
+
+1. `orx vectorize` writes one GeoPackage per run with the layers `edges_<aoi>` and `nodes_<aoi>` in the projected CRS of each AOI. A sidecar JSON file records the evaluation settings and the M7 thresholds, so an unchanged graph is skipped.
+2. E-A6 is the `missing` stage of `orx ablate`, and `orx report` analyzes it when a matrix sets `report.kind: missing`. The E-A6 outputs of a run are cached under a key of the matrix settings, a SHA-256 of the deleted OSM ids, and the graph settings.
+3. The candidates are GeoJSON files after RFC 7946 with 7 decimals. Each feature carries `highway=road`, the chip id, the piece number, and the length in metres. The candidate files and the GeoPackage files stay in `ORX_RUNS_DIR`. The graphs derive from predictions on SpaceNet imagery under CC BY-SA 4.0, and the candidates also from OSM under the ODbL. The six GeoPackage files also take 43 MB. `results/` holds the lengths per chip and the deleted OSM ids.
+4. The test region and the deletion use the 967 test chips of the Phase 3 evaluation.
+
+### Open issues
+
+1. Nobody reviewed the candidates. Between 22% and 23% of the candidate length lies farther than 5 m from every human centerline, and the share of real roads without a human label in it is unknown. A review in RapiD or JOSM would be manual annotation and needs the user's approval.
+2. Absent roads mix roads that OSM lacks with OSM roads offset by more than 5 m. Phase 1 places 20.4% of the human length on the training chips farther than 10 m from current OSM. A split of the absent roads at 10 m would separate the two, as an exploratory analysis outside the preregistration.
+
+Phase 4 used no GPU-hours. The vectorize test, E-A6, and the reports took about 3.5 min on the CPU. The total stays below 32.4 of 250 GPU-hours.
+
+Phase 4 acceptance status on 2026-12-07: the APLS of B0 and the final model on the test chips comes from Phase 3 (B0 0.302 ± 0.006, and 0.319 ± 0.005 with M7; B0+M5 0.334 ± 0.005, and 0.346 ± 0.003 with M7). F equals B0. `orx vectorize` wrote the M7 graphs of the six runs as GeoPackage files. E-A6 is complete with its preregistration (82d10fd), four tables in `docs/report.md`, and the outputs in `results/e_a6/` and `results/runs/`. Phase 4 passed its acceptance criteria on 2026-12-07.

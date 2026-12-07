@@ -522,3 +522,95 @@ E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 
 | E-A5 | 2 | 1.70 | 0.00 |
 | Total | 15 | 24.77 | 0.87 |
 <!-- /table -->
+
+## Phase 4: graphs and missing roads
+
+Phase 4 converts the predictions of B0 and the final model B0+M5 into road graphs. It then tests the use case that Meta deployed, the recovery of roads that OSM lacks (E-A6). F equals B0 after Phase 3. Phase 4 ran on the saved test predictions on the CPU and used no GPU-hours. The design of E-A6 was preregistered in commit 82d10fd before its first run.
+
+### Road graphs and APLS
+
+`orx vectorize` turns the predictions of a run into one road graph per chip and writes the graphs to a GeoPackage. The GeoPackage holds an edge layer and a node layer per AOI in the projected coordinate reference system of the AOI. With M7, each of the six test runs of B0 and B0+M5 yields 18,369 to 21,560 edges and 1,096 to 1,165 km of road. The edge lengths per chip equal those of the M7 evaluation in Phase 3, so the GeoPackage files hold the graphs behind the M7 APLS. On the test chips, B0 reaches a mean APLS of 0.302 ± 0.006 over three seeds and 0.319 ± 0.005 with M7. B0+M5 reaches 0.334 ± 0.005 and 0.346 ± 0.003 with M7.
+
+### E-A6: missing-road recovery
+
+E-A6 deletes 20% of the current OSM ways of each AOI and road class in the test region with three seeds. Each deletion removes 3,163 of the 15,822 ways in the test region. The M7 graph of each run is then conflated against the remaining OSM. The candidates are the graph parts farther than 5 m from every remaining way, in connected pieces of at least 10 m. A line part within 5 m of another geometry matches it. Precision is the share of candidate length that matches a human centerline. The deleted roads are the human centerline parts within 5 m of a deleted way and farther than 5 m from every remaining way. The absent roads are the human centerline parts farther than 5 m from every way of the snapshot. Each ratio pools nine runs, which are three training seeds times three deletion seeds.
+
+Both models recover most deleted roads and few absent roads. B0 recovers 0.718 [0.676, 0.757] of the deleted road length, and B0+M5 recovers 0.742 [0.704, 0.777]. For absent roads, the recall falls to 0.185 [0.165, 0.206] and 0.210 [0.190, 0.232]. Absent roads make up 585.4 km, or 33.9% of the 1,728.7 km of human centerlines. Deleted roads make up 201.2 km. Precision is 0.772 [0.744, 0.793] for B0 and 0.778 [0.749, 0.799] for B0+M5. Hence 22% to 23% of the candidate length lies farther than 5 m from every human centerline.
+
+B0+M5 recovers more roads than B0 at a similar precision. Its recall of deleted roads is higher by 0.023 [0.017, 0.032], and its recall of absent roads is higher by 0.025 [0.021, 0.031]. Its precision differs by 0.006 [-0.001, 0.013]. B0+M5 proposes 0.16 [0.12, 0.21] km more candidate road per km², and its number of pieces changes by -1.3 [-2.1, -0.5] per km². These comparisons are exploratory. The review load is 49.8 candidate pieces and 2.86 km of candidate road per km² of imagery for B0, and 48.5 pieces and 3.02 km for B0+M5.
+
+The recall of deleted roads depends on the city and the road class. It is highest in Vegas (0.944 for B0 and 0.942 for B0+M5) and lowest in Mumbai (0.434 and 0.468). Precision ranges from 0.700 in Paris to 0.884 in Shanghai. Motorways reach the highest recall (0.860 and 0.880). Primary, secondary, tertiary, and residential roads reach 0.758 to 0.843. Service roads form the largest class with 1,515 deleted ways per seed and reach 0.601 and 0.624. Link roads and living streets reach at most 0.713.
+
+The deletion therefore measures the recovery of roads that OSM maps. Roads that OSM lacks are recovered at about a quarter of that rate. The Phase 1 noise analysis found that 20.4% of the human length on the training chips lies farther than 10 m from current OSM, and 50.8% in Shanghai. The low recall of absent roads is consistent with a model that learns which roads OSM maps. A deletion experiment on OSM thus overstates the recall on roads that are missing from OSM. Absent roads also include OSM roads that lie more than 5 m from their human centerline, which a model aligned with the imagery can recover.
+
+Nobody reviewed the candidates. The share of the unmatched candidate length that shows real roads without a human label is therefore unknown. The candidate files and the GeoPackage files stay out of the repository. The candidates combine predictions on SpaceNet imagery under the Creative Commons Attribution-ShareAlike 4.0 license with a conflation against OSM under the ODbL, and the two licenses differ. `orx ablate --matrix e_a6 --stage missing` recreates both from the saved predictions in about 2 min on the CPU. `results/e_a6/deleted_ways.csv` lists the deleted OSM ways of every seed.
+
+#### Missing roads in the test region
+
+<!-- table: e_a6: missing roads -->
+| AOI | Test chips | Valid km² | Centerline km | Ways in the test region | Deleted ways | Deleted road km | Absent road km |
+|---|---|---|---|---|---|---|---|
+| Khartoum | 50 | 5.7 | 133.8 | 787 | 157 | 16.8 | 38.0 |
+| Moscow | 272 | 30.3 | 423.4 | 5,136 | 1,028 | 45.5 | 172.4 |
+| Mumbai | 197 | 29.7 | 251.3 | 3,407 | 680 | 27.1 | 77.0 |
+| Paris | 48 | 4.5 | 44.4 | 728 | 145 | 5.1 | 12.7 |
+| Shanghai | 213 | 27.1 | 444.0 | 1,256 | 252 | 34.0 | 264.8 |
+| Vegas | 187 | 22.7 | 431.9 | 4,508 | 901 | 72.8 | 20.5 |
+| Total | 967 | 120.1 | 1,728.7 | 15,822 | 3,163 | 201.2 | 585.4 |
+<!-- /table -->
+
+#### Recovery
+
+<!-- table: e_a6: recovery -->
+| Outcome | Model | Pooled | 95% CI | Runs, mean ± SD |
+|---|---|---|---|---|
+| Precision | B0 | 0.772 | [0.744, 0.793] | 0.773 ± 0.016 |
+| Precision | B0+M5 | 0.778 | [0.749, 0.799] | 0.778 ± 0.010 |
+| Precision | B0+M5 minus B0 | +0.006 | [-0.001, 0.013] | +0.005 ± 0.008 |
+| Recall of deleted roads | B0 | 0.718 | [0.676, 0.757] | 0.719 ± 0.010 |
+| Recall of deleted roads | B0+M5 | 0.742 | [0.704, 0.777] | 0.742 ± 0.009 |
+| Recall of deleted roads | B0+M5 minus B0 | +0.023 | [0.017, 0.032] | +0.023 ± 0.010 |
+| Recall of absent roads | B0 | 0.185 | [0.165, 0.206] | 0.185 ± 0.009 |
+| Recall of absent roads | B0+M5 | 0.210 | [0.190, 0.232] | 0.210 ± 0.006 |
+| Recall of absent roads | B0+M5 minus B0 | +0.025 | [0.021, 0.031] | +0.025 ± 0.014 |
+| Candidate pieces per km² | B0 | 49.8 | [44.9, 54.7] | 49.8 ± 2.4 |
+| Candidate pieces per km² | B0+M5 | 48.5 | [44.0, 53.1] | 48.5 ± 0.8 |
+| Candidate pieces per km² | B0+M5 minus B0 | -1.3 | [-2.1, -0.5] | -1.3 ± 1.8 |
+| Candidate km per km² | B0 | 2.86 | [2.59, 3.14] | 2.86 ± 0.14 |
+| Candidate km per km² | B0+M5 | 3.02 | [2.74, 3.31] | 3.02 ± 0.04 |
+| Candidate km per km² | B0+M5 minus B0 | +0.16 | [0.12, 0.21] | +0.16 ± 0.14 |
+<!-- /table -->
+
+#### Recall of deleted roads per road class
+
+<!-- table: e_a6: road classes -->
+| Road class | Ways in the test region | Deleted ways | Deleted road km | Recall B0 | Recall B0+M5 |
+|---|---|---|---|---|---|
+| service | 7,576 | 1,515 | 62.1 | 0.601 | 0.624 |
+| residential | 4,353 | 870 | 76.1 | 0.778 | 0.812 |
+| tertiary | 1,109 | 222 | 18.8 | 0.819 | 0.843 |
+| primary | 901 | 181 | 15.6 | 0.787 | 0.758 |
+| secondary | 899 | 181 | 15.2 | 0.792 | 0.812 |
+| unclassified | 339 | 67 | 7.5 | 0.598 | 0.666 |
+| motorway_link | 118 | 24 | 1.7 | 0.713 | 0.650 |
+| primary_link | 117 | 24 | 0.8 | 0.612 | 0.587 |
+| motorway | 113 | 22 | 2.6 | 0.860 | 0.880 |
+| secondary_link | 112 | 22 | 0.6 | 0.250 | 0.243 |
+| living_street | 76 | 16 | 0.6 | 0.337 | 0.413 |
+| tertiary_link | 47 | 8 | 0.1 | 0.495 | 0.542 |
+| trunk | 47 | 9 | 1.5 | 0.673 | 0.660 |
+| trunk_link | 15 | 2 | 0.0 | 0.000 | 0.000 |
+<!-- /table -->
+
+#### Results per AOI
+
+<!-- table: e_a6: per AOI -->
+| AOI | Precision B0 | Precision B0+M5 | Recall of deleted B0 | Recall of deleted B0+M5 |
+|---|---|---|---|---|
+| Khartoum | 0.784 | 0.786 | 0.848 | 0.871 |
+| Moscow | 0.737 | 0.755 | 0.566 | 0.598 |
+| Mumbai | 0.733 | 0.726 | 0.434 | 0.468 |
+| Paris | 0.700 | 0.735 | 0.810 | 0.812 |
+| Shanghai | 0.862 | 0.884 | 0.590 | 0.650 |
+| Vegas | 0.776 | 0.761 | 0.944 | 0.942 |
+<!-- /table -->

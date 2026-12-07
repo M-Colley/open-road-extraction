@@ -1,0 +1,43 @@
+{
+  "name": "p3_b0",
+  "seed": 1,
+  "key": {
+    "missing": {
+      "target": "test",
+      "ckpt": "best",
+      "snapshot": "now",
+      "fraction": 0.2,
+      "deletion_seeds": [
+        0,
+        1,
+        2
+      ],
+      "buffer_m": 5.0,
+      "tolerance_m": 5.0,
+      "min_length_m": 10.0
+    },
+    "deletions": "a84e7f6f463df316f4516a42d66da848eea8f644c13a7cbd0bdaa63ee64aea99",
+    "graph": {
+      "settings": {
+        "threshold": 0.5,
+        "relaxed_tol_m": 2.0,
+        "pad_multiple": 32,
+        "tta": false,
+        "sliding_window": null,
+        "graph": {
+          "apls": true
+        }
+      },
+      "postprocess": {
+        "spur_m": 5.0,
+        "gap_m": 25.0,
+        "angle_deg": 45.0,
+        "support": 0.1,
+        "simplify_m": 1.0
+      }
+    }
+  },
+  "precision": 0.7522671555290619,
+  "recall_deleted": 0.7247272135633691,
+  "recall_absent": 0.1960081633966741
+}

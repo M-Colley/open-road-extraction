@@ -85,6 +85,42 @@ def block_ci(
     return float(res.confidence_interval.low), float(res.confidence_interval.high)
 
 
+def _ratio_diff(a, b, c, d, axis: int = -1) -> np.ndarray:
+    return a.sum(axis=axis) / b.sum(axis=axis) - c.sum(axis=axis) / d.sum(axis=axis)
+
+
+def block_ratio_ci(
+    sums: pd.DataFrame,
+    num: str,
+    den: str,
+    other: tuple[str, str] | None = None,
+    n_resamples: int = 10_000,
+    confidence: float = 0.95,
+    seed: int = 0,
+) -> tuple[float, float]:
+    """BCa bootstrap CI of a ratio of sums, resampling whole blocks.
+
+    `sums` holds one row per block with the block sums of the numerator `num` and the
+    denominator `den`. With `other` (numerator and denominator columns of a second ratio over the
+    same blocks), the CI is that of the paired difference of the two ratios.
+    """
+    cols = [num, den, *(other or ())]
+    arrays = tuple(sums[c].to_numpy(dtype=float) for c in cols)
+    if len(sums) < 2:
+        return float("nan"), float("nan")
+    res = stats.bootstrap(
+        arrays,
+        _ratio if other is None else _ratio_diff,
+        paired=True,
+        vectorized=True,
+        n_resamples=n_resamples,
+        confidence_level=confidence,
+        method="BCa",
+        rng=np.random.default_rng(seed),
+    )
+    return float(res.confidence_interval.low), float(res.confidence_interval.high)
+
+
 def holm(p: np.ndarray, alpha: float = 0.05) -> np.ndarray:
     """Holm-adjusted p-values. NaN p-values stay NaN and are not part of the family."""
     p = np.asarray(p, dtype=float)

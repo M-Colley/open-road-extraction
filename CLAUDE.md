@@ -27,7 +27,7 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 
 ## CLI
 
-Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report --matrix <yaml>`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `train`, `eval`, `ablate`, `report`, `smoke`. `orx eval --target <name>|all` evaluates the targets in `eval.targets`. `orx ablate --stage train|eval|m7|all` runs one stage of a matrix; `m7` tunes the graph post-processing of the experiments listed under `m7`. Add each command in the phase that needs it.
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report --matrix <yaml>`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `train`, `eval`, `vectorize`, `ablate`, `report`, `smoke`. `orx eval --target <name>|all` evaluates the targets in `eval.targets`. `orx ablate --stage train|eval|m7|missing|all` runs one stage of a matrix; `m7` tunes the graph post-processing of the experiments listed under `m7`, and `missing` runs E-A6 (`orx.conflate`) for a matrix with a `missing` section. `orx vectorize --exp <name> --seed <n> [--m7]` writes the road graphs of a run as a GeoPackage. Add each command in the phase that needs it.
 
 ## Layout
 
@@ -36,13 +36,13 @@ pyproject.toml  uv.lock  LICENSE (Apache-2.0)  CITATION.cff  README.md  CLAUDE.m
 configs/{data,model,exp,matrix}/*.yaml  configs/defaults.yaml
 src/orx/
   cli.py config.py paths.py envinfo.py smoke.py train.py evaluate.py losses.py metrics.py viz.py
-  optim.py graph.py
+  optim.py graph.py vectorize.py conflate.py
   ablate.py report.py stats.py analysis.py figures.py
   data/{dataset,datamodule,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card,pseudo}.py
                                   later: nl synth_layers
   models/{dlinknet,factory,satlas}.py    later: heads
   third_party/apls/   vendored CosmiQ APLS at a pinned commit with its license and PATCHES.md
-  later: conflate markings export
+  later: markings export
 tests/  docs/{plan,progress,preregistration,data_card,model_card,report}.md  results/
 data/  runs/        gitignored
 ```

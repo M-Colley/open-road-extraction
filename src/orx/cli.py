@@ -70,13 +70,25 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
 
 def cmd_ablate(args: argparse.Namespace) -> int:
-    from orx.ablate import run
+    from orx.ablate import STAGES, run
 
-    stages = ("train", "eval", "m7") if args.stage == "all" else (args.stage,)
+    stages = STAGES if args.stage == "all" else (args.stage,)
     failed = run(args.matrix, stages=stages, device=args.device)
     for f in failed:
         print(f"failed: {f}")
     return 1 if failed else 0
+
+
+def cmd_vectorize(args: argparse.Namespace) -> int:
+    from orx.config import load_config
+    from orx.vectorize import vectorize
+
+    cfg = load_config(args.exp, args.overrides)
+    path = vectorize(
+        cfg, args.seed, args.target, args.ckpt, args.m7, args.force, args.device, args.workers
+    )
+    print(path)
+    return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -192,9 +204,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=cmd_eval)
 
+    p = sub.add_parser("vectorize", help="road graphs of a run's predictions as a GeoPackage")
+    _exp_args(p)
+    p.add_argument("--target", default="test", help="name in eval.targets (default: test)")
+    p.add_argument("--ckpt", default="best", choices=["best", "last"])
+    p.add_argument("--m7", action="store_true", help="M7 post-processing tuned on validation")
+    p.add_argument("--device", default=None, help="device for a missing prediction cache")
+    p.add_argument("--workers", type=int, default=None, help="worker processes (default: 8)")
+    p.set_defaults(func=cmd_vectorize)
+
     p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
     p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
-    p.add_argument("--stage", default="all", choices=["train", "eval", "m7", "all"])
+    p.add_argument("--stage", default="all", choices=["train", "eval", "m7", "missing", "all"])
     p.add_argument("--device", default=None, help="evaluation device")
     p.set_defaults(func=cmd_ablate)
 

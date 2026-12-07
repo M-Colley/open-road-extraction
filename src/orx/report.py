@@ -44,7 +44,9 @@ def results_run_dir(name: str, seed: int) -> Path:
 def collect(m: DictConfig) -> int:
     """Copy outputs of finished runs into `results/runs`. Returns the number of runs copied.
 
-    The M7 grid search of an experiment (`m7_*`) goes to `results/runs/<name>/`. For a run with
+    The E-A6 outputs (`missing_*`) are copied, but not the graphs and candidates, which derive
+    from SpaceNet imagery and OSM. The M7 grid search of an experiment (`m7_*`) goes to
+    `results/runs/<name>/`. For a run with
     M5 targets, the settings and the tau_high table of its label set (from the run's saved
     `config.yaml`) go to the run as `pseudo.json`.
     """
@@ -57,6 +59,7 @@ def collect(m: DictConfig) -> int:
         dst = results_run_dir(name, seed)
         dst.mkdir(parents=True, exist_ok=True)
         files = [*(src / c for c in COPY), *sorted(src.glob("eval_*"))]
+        files += sorted(src.glob("missing_*"))
         saved = OmegaConf.load(src / "config.yaml") if (src / "config.yaml").is_file() else None
         if isinstance(saved, DictConfig) and saved.get("pseudo"):
             from orx.config import data_root
@@ -341,7 +344,7 @@ def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | Non
 
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Collect and analyze a matrix. Phase 3 matrices (`report.kind: phase3`) use
-    `orx.analysis`."""
+    `orx.analysis`, and E-A6 (`report.kind: missing`) uses `orx.conflate`."""
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
@@ -349,6 +352,10 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
         from orx import analysis
 
         return analysis.run(m)
+    if m.report.get("kind") == "missing":
+        from orx import conflate
+
+        return conflate.report(m)
     s, t = analyze(m)
     fill_report(m, s, t)
     return s, t

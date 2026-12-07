@@ -4,7 +4,8 @@ A matrix file in `configs/matrix/` lists `experiments` and `seeds`. Training run
 so the first seed of every experiment finishes first. Evaluation covers every target in each
 experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the experiments
 listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and evaluates
-every target with the tuned settings (outputs tagged `m7`). Finished runs and evaluations are
+every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs E-A6 on the
+runs of a matrix with a `missing` section (`orx.conflate`). Finished runs and evaluations are
 skipped, and an interrupted run resumes from its last checkpoint. A failed step is logged and
 the batch continues.
 """
@@ -21,7 +22,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "m7")
+STAGES = ("train", "eval", "m7", "missing")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -84,4 +85,8 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
                 failed.append(f"m7 {exp}")
             finally:
                 free_cuda_memory()
+    if "missing" in stages and m.get("missing"):
+        from orx.conflate import run_matrix
+
+        failed += run_matrix(m)
     return failed

@@ -1,9 +1,10 @@
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import stats as sps
 from statsmodels.stats.multitest import multipletests
 
-from orx.stats import block_ci, block_means, holm, paired_test, rank_biserial
+from orx.stats import block_ci, block_means, block_ratio_ci, holm, paired_test, rank_biserial
 
 
 def test_rank_biserial_extremes():
@@ -91,3 +92,29 @@ def test_holm_matches_statsmodels_and_keeps_nan():
     np.testing.assert_allclose(out[ok], multipletests(p[ok], method="holm")[1])
     assert np.isnan(out[2])
     assert np.isnan(holm(np.array([np.nan, np.nan]))).all()
+
+
+def test_block_ratio_ci_brackets_ratio_of_sums():
+    rng = np.random.default_rng(0)
+    den = rng.uniform(5, 15, 30)
+    num = den * rng.uniform(0.3, 0.7, 30)
+    sums = pd.DataFrame({"n": num, "d": den})
+    lo, hi = block_ratio_ci(sums, "n", "d", n_resamples=500)
+    assert lo < num.sum() / den.sum() < hi
+    assert block_ratio_ci(sums, "n", "d", n_resamples=500) == (lo, hi)
+
+
+def test_block_ratio_ci_paired_difference():
+    rng = np.random.default_rng(1)
+    d1, d2 = rng.uniform(5, 15, 30), rng.uniform(5, 15, 30)
+    n1, n2 = d1 * rng.uniform(0.5, 0.8, 30), d2 * rng.uniform(0.3, 0.6, 30)
+    sums = pd.DataFrame({"n1": n1, "d1": d1, "n2": n2, "d2": d2})
+    lo, hi = block_ratio_ci(sums, "n1", "d1", ("n2", "d2"), n_resamples=500)
+    diff = n1.sum() / d1.sum() - n2.sum() / d2.sum()
+    assert lo < diff < hi
+    assert lo > 0
+
+
+def test_block_ratio_ci_single_block_is_nan():
+    lo, hi = block_ratio_ci(pd.DataFrame({"n": [1.0], "d": [2.0]}), "n", "d")
+    assert np.isnan(lo) and np.isnan(hi)

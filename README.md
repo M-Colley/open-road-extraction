@@ -4,7 +4,7 @@ This repository reimplements the weakly supervised road extraction of Bonafilia 
 
 ## Status
 
-Phase 0 (scaffold and environment) runs on Windows. No experiment has run yet, so the repository reports no results.
+Phases 0 to 4 of the build plan are complete. [docs/report.md](docs/report.md) reports the reproduction (E-A1), the ablation of methods from 2021 to 2026 (E-A2 to E-A5), and the recovery of roads missing from OpenStreetMap (E-A6). Track B (Phase 5) has not started.
 
 ## Quickstart
 
@@ -33,6 +33,9 @@ uv run orx smoke
 | `orx env [--benchmark]` | Report devices, memory, and package versions. Measure training and inference throughput. |
 | `orx train --exp <name> --seed <n> [key=value ...]` | Train one configuration. A finished run is skipped, an interrupted run resumes, and `--force` retrains. |
 | `orx eval --exp <name> --seed <n> --split val` | Write per-tile metric counts and a pooled summary. |
+| `orx vectorize --exp <name> --seed <n> [--m7]` | Write the road graphs of a run's test predictions as a GeoPackage, optionally after the M7 post-processing. |
+| `orx ablate --matrix <name> [--stage <stage>]` | Run the training, evaluation, M7, and E-A6 stages of a matrix in `configs/matrix/`. |
+| `orx report --matrix <name>` | Copy run outputs to `results/`, test the matrix, and fill the tables of `docs/report.md`. |
 | `orx smoke` | Run the end-to-end test on synthetic tiles. |
 
 Configs merge in this order: `configs/defaults.yaml`, `configs/data/`, `configs/model/`, `configs/exp/`, and command-line overrides.
