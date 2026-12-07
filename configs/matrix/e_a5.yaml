@@ -1,0 +1,25 @@
+# E-A5 (docs/preregistration.md): each seed of the final model fine-tuned on the human labels of
+# 1%, 5%, and 10% of the training chips with human labels. The final model is B0+M5: its mean
+# validation APLS over seeds 0 to 2 exceeds that of B0 (selection in results/e_a3/).
+experiments: [p3_b0_m5_ft01, p3_b0_m5_ft05, p3_b0_m5_ft10]
+seeds: [0, 1, 2]
+report:
+  kind: phase3 # orx.analysis
+  ckpt: best
+  targets: [val, test]
+  target: test
+  arms:
+    B0+M5: p3_b0_m5
+    1% human labels: p3_b0_m5_ft01
+    5% human labels: p3_b0_m5_ft05
+    10% human labels: p3_b0_m5_ft10
+  # The preregistration names these six tests exploratory and applies the Holm correction over
+  # the six, so they form the Holm family of this matrix.
+  tests:
+    - {a: 1% human labels, b: B0+M5, metrics: [iou, apls]}
+    - {a: 5% human labels, b: B0+M5, metrics: [iou, apls]}
+    - {a: 10% human labels, b: B0+M5, metrics: [iou, apls]}
+  seed: 0 # bootstrap seed
+  n_resamples: 10000
+  alpha: 0.05
+  figures: {bars: {reference: B0+M5}} # results/e_a5/figures/metric_bars.png and .pdf

@@ -44,8 +44,7 @@ report:
   seed: 0 # bootstrap seed
   n_resamples: 10000
   alpha: 0.05
-  # The grid and the failure cases show the final model. B0+M5 stands in until the selection
-  # above is known; the report is redrawn after it.
+  # The grid and the failure cases show the final model, B0+M5 (results/e_a3/selections.csv).
   figures:
     bars: {reference: B0}
     grid: {a: B0, b: B0+M5, metric: apls, n: 8}

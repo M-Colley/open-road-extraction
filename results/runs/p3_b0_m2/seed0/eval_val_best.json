@@ -1,0 +1,34 @@
+{
+  "name": "p3_b0_m2",
+  "seed": 0,
+  "target": "val",
+  "split": "val",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": {
+      "apls": true
+    }
+  },
+  "n_tiles": 483,
+  "iou": 0.2760950201280926,
+  "precision": 0.38751999564830225,
+  "recall": 0.4898528317436031,
+  "tile_iou_mean": 0.25300227364748484,
+  "completeness": 0.43478413806072624,
+  "correctness": 0.6277894018206611,
+  "relaxed_f1": 0.513758085835121,
+  "quality": 0.36102392237433634,
+  "cldice": 0.5050607950783721,
+  "pred_width_px": 8.778897734166492,
+  "label_width_px": 5.312380522029945,
+  "relaxed_f1_tile_mean": 0.45876867263929916,
+  "cldice_tile_mean": 0.44534776721414937,
+  "apls_tile_mean": 0.30965019372363156,
+  "apls_n": 455
+}

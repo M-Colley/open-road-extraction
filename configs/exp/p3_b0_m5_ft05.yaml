@@ -1,0 +1,5 @@
+# E-A5: the final model B0+M5 fine-tuned on the human labels of 5% of the training chips with
+# human labels, from the best checkpoint of B0+M5 with the same seed.
+extends: [p3_b0_m5, _e_a5]
+data: {train_subset: {fraction: 0.05}}
+train: {init_from: {exp: p3_b0_m5}}
