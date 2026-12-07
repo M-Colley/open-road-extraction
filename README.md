@@ -50,7 +50,7 @@ The ViT-L model exceeded the GPU memory cap at batch 4. The raw files are in `re
 
 ## Licenses
 
-The code is Apache-2.0. Datasets and model weights keep their own licenses, which [docs/data_card.md](docs/data_card.md) and [docs/model_card.md](docs/model_card.md) list. OpenStreetMap data is © OpenStreetMap contributors and available under the ODbL.
+The code is Apache-2.0. Datasets and model weights keep their own licenses, which [docs/data_card.md](docs/data_card.md) and [docs/model_card.md](docs/model_card.md) list. OpenStreetMap data is © OpenStreetMap contributors and available under the ODbL. Figures in `results/` that show SpaceNet imagery or labels are adapted from SpaceNet 3 and SpaceNet 5 and are shared under the [Creative Commons Attribution-ShareAlike 4.0 International license](https://creativecommons.org/licenses/by-sa/4.0/). The data card names the sources.
 
 ## Citation
 

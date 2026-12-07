@@ -11,3 +11,4 @@ e_a4_train,orx ablate --matrix e_a4 --stage train,4bba8fe,2026-12-06 22:24:22,20
 e_a4_eval,orx ablate --matrix e_a4 --stage eval,4bba8fe,2026-12-07 00:07:02,2026-12-07 00:15:55,533,1,the 10 ways test evaluation failed in skan (problem 11)
 e_a3_train,orx ablate --matrix e_a3 --stage train,a5da7d4,2026-12-07 00:15:59,2026-12-07 08:52:02,30963,0,worktree moved to a3a4331 at 00:25 (graph.py only)
 e_a3_eval,orx ablate --matrix e_a3 --stage eval,a3a4331,2026-12-07 08:52:02,2026-12-07 09:32:35,2433,0,
+e_a3_m7,orx ablate --matrix e_a3 --stage m7,a3a4331,2026-12-07 09:32:35,2026-12-07 10:24:38,3123,0,CPU only on cached probabilities while E-A5 trained
