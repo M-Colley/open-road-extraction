@@ -1,0 +1,183 @@
+name: p3_b0_ways10
+data_config: spacenet
+model_config: dlinknet34
+data:
+  root: track_a
+  manifest: null
+  crop: 512
+  gsd_m: 0.6
+  ignore_index: 255
+  num_workers: 6
+  aois:
+  - vegas
+  - paris
+  - shanghai
+  - khartoum
+  - moscow
+  - mumbai
+  stretch_percentiles:
+  - 2
+  - 98
+  osm:
+    current_date: '2026-12-05'
+    overpass_url: https://maps.mail.ru/osm/tools/overpass/api
+    cell_deg: 0.05
+    max_split_depth: 3
+    pad_deg: 0.002
+    query_values:
+    - motorway
+    - trunk
+    - primary
+    - secondary
+    - tertiary
+    - unclassified
+    - residential
+    - living_street
+    - service
+    - motorway_link
+    - trunk_link
+    - primary_link
+    - secondary_link
+    - tertiary_link
+    - track
+    - road
+    roads:
+    - motorway
+    - trunk
+    - primary
+    - secondary
+    - tertiary
+    - unclassified
+    - residential
+    - living_street
+    - service
+    - motorway_link
+    - trunk_link
+    - primary_link
+    - secondary_link
+    - tertiary_link
+    track: false
+  labels:
+    half_width_m: 1.5
+    lane_width_m: 3.0
+    major_lane_width_m: 3.5
+    major:
+    - motorway
+    - motorway_link
+    - trunk
+    - trunk_link
+    default_lanes:
+      motorway: 2
+      trunk: 2
+      primary: 2
+      secondary: 2
+      tertiary: 2
+      unclassified: 2
+      residential: 2
+      road: 2
+      living_street: 1
+      service: 1
+      track: 1
+    link_lanes: 1
+    min_width_m: 2.0
+    max_width_m: 40.0
+    ignore_factor: 2.0
+    sets:
+    - human_fixed
+    - osm_date_fixed
+    - osm_date_noise
+    - osm_now_fixed
+    - osm_now_noise
+  tile_filter:
+    zoom: 15
+    min_ways: 10
+    snapshot: now
+  min_valid_frac: 0.25
+  split:
+    seed: 0
+    fractions:
+    - 0.7
+    - 0.1
+    - 0.2
+    scheme: block
+  label_train: osm_now_fixed
+  label_eval: human_fixed
+  noise:
+    tolerance_m: 3.0
+    offset_window_m: 10.0
+    step_m: 1.0
+augment:
+  hflip: true
+  vflip: true
+  transpose: true
+  affine:
+    p: 0.5
+    degrees: 10
+    translate: 0.1
+    scale:
+    - 0.9
+    - 1.1
+  color:
+    p: 0.5
+    brightness: 0.1
+    saturation: 0.05
+    hue: 0.08
+model:
+  classes: 1
+  mean:
+  - 0.485
+  - 0.456
+  - 0.406
+  std:
+  - 0.229
+  - 0.224
+  - 0.225
+  arch: dlinknet
+  encoder: resnet34
+  weights: imagenet
+  norm: group
+  gn_groups: 32
+  dilations:
+  - 1
+  - 2
+  - 4
+  - 8
+loss:
+  bce: 1.0
+  dice: 1.0
+optim:
+  name: adam
+  lr: 0.0002
+  weight_decay: 0.0
+  schedule: plateau
+  plateau_factor: 0.2
+  plateau_patience: 3
+  warmup_steps: 500
+train:
+  batch_size: 8
+  max_steps: 20000
+  val_every_steps: 1000
+  grad_accum: 1
+  precision: auto
+  accelerator: auto
+  devices: 1
+  cuda_mem_fraction: 0.85
+  log_every_steps: 50
+  progress_bar: null
+eval:
+  batch_size: 4
+  num_workers: 2
+  threshold: 0.5
+  relaxed_tol_m: 2.0
+  pad_multiple: 32
+  tta: false
+  sliding_window: null
+  graph:
+    apls: true
+  targets:
+    val:
+      data: spacenet
+      split: val
+    test:
+      data: spacenet
+      split: test

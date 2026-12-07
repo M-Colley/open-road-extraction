@@ -1,0 +1,34 @@
+{
+  "name": "p3_b0_ways10",
+  "seed": 0,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": {
+      "apls": true
+    }
+  },
+  "n_tiles": 967,
+  "iou": 0.27761575295400853,
+  "precision": 0.3932836401938143,
+  "recall": 0.48557668607552795,
+  "tile_iou_mean": 0.24112297564570348,
+  "completeness": 0.4397421220074645,
+  "correctness": 0.6734035091786992,
+  "relaxed_f1": 0.5320487810349951,
+  "quality": 0.359616718051583,
+  "cldice": 0.5258860281460438,
+  "pred_width_px": 10.176977028617138,
+  "label_width_px": 5.29248987290703,
+  "relaxed_f1_tile_mean": 0.4424707628906445,
+  "cldice_tile_mean": 0.4264054651330198,
+  "apls_tile_mean": 0.28536474610458873,
+  "apls_n": 881
+}
