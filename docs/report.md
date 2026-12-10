@@ -961,6 +961,33 @@ T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.
 <!-- table: t1_ch: pooled metrics -->
 <!-- /table -->
 
+### E-B5: SAM 3 zero-shot baseline
+
+#### Test tile metrics
+
+<!-- table: e_b5: chip metrics -->
+<!-- /table -->
+
+#### Exploratory tests
+
+<!-- table: e_b5: exploratory tests -->
+<!-- /table -->
+
+#### Marking prompt
+
+<!-- table: e_b5: marking prompt -->
+<!-- /table -->
+
+#### Spurious markings
+
+<!-- table: e_b5: spurious markings -->
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_b5: pooled metrics -->
+<!-- /table -->
+
 ### E-B6: lane-level geometry
 
 E-B6 measures lane counts and lane widths at stations every 5 m on the OSM ways inside the T1 tiles (`configs/matrix/e_b6.yaml`, `orx.lanes`). The OSM pipeline runs netconvert, the network converter of Simulation of Urban Mobility (SUMO), on the OSM ways with its default options (`netconvert --osm-files`). The layer pipeline runs the lane model on the predicted layers of R layered, seeds 0, 1, and 2. The gold layer pipeline runs the lane model on the label rasters of T1. The reference applies the lane model to the annotated surface and lane lines. H3d is tested on the Dutch tiles over the stations with at least two reference lanes. The annotation by the user is pending, so the tables of the tests, the lane metrics, and the instances are empty.

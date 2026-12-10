@@ -1,0 +1,2 @@
+extends: _b # the data and evaluation targets of Track B
+zeroshot: true # E-B5: SAM 3 without training; `orx ablate --matrix e_b5 --stage zeroshot` writes the run

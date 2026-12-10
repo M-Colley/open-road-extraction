@@ -9,7 +9,9 @@ experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.t
 evaluates every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs
 E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). The `lanes` and `export`
 stages run E-B6 for a matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`),
-and `carla` checks the export in CARLA (`orx.carla_check`).
+and `carla` checks the export in CARLA (`orx.carla_check`). `zeroshot` runs E-B5
+(`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and eval stages skip
+experiments with `zeroshot: true`.
 Finished runs and
 evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
 is logged and the batch continues.
@@ -27,7 +29,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "m7", "missing", "lanes", "export", "carla")
+STAGES = ("train", "eval", "zeroshot", "m7", "missing", "lanes", "export", "carla")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -68,7 +70,10 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
     if "train" in stages:
         for exp, seed in runs(m):
             try:
-                fit(load_config(exp), seed)
+                cfg = load_config(exp)
+                if cfg.get("zeroshot"):  # E-B5 runs come from the zeroshot stage
+                    continue
+                fit(cfg, seed)
             except Exception:
                 log.exception("train failed: %s seed %d", exp, seed)
                 failed.append(f"train {exp} seed {seed}")
@@ -77,6 +82,8 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
     if "eval" in stages:
         for exp, seed in runs(m):
             cfg = load_config(exp)
+            if cfg.get("zeroshot"):
+                continue
             for target in m.get("eval_targets") or cfg.eval.targets:
                 try:
                     evaluate(cfg, seed, target=target, device=device)
@@ -85,6 +92,16 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
                     failed.append(f"eval {exp} seed {seed} {target}")
                 finally:
                     free_cuda_memory()
+    if "zeroshot" in stages and m.get("zeroshot"):
+        from orx.zeroshot import run as run_zeroshot
+
+        try:
+            run_zeroshot(m, device=device)
+        except Exception:
+            log.exception("zeroshot failed")
+            failed.append("zeroshot")
+        finally:
+            free_cuda_memory()
     if "m7" in stages:
         from orx.evaluate import tune_graph
 

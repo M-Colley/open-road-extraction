@@ -37,6 +37,7 @@ dependencies = [
     "sumolib>=1.29.0",
     "timm>=1.0.31",
     "torchmetrics>=1.9.0",
+    "transformers>=5.27",
     "urllib3>=2.8.0",
 ]
 

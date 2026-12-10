@@ -1,0 +1,35 @@
+# E-B5: the SAM 3 zero-shot baseline (docs/preregistration.md, subsection "E-B5: SAM 3 zero-shot baseline").
+# `orx ablate --matrix e_b5 --stage zeroshot` writes the SAM 3 runs, and `orx report --matrix e_b5` compares them with R layered.
+experiments: [b_layers_real] # trained in e_b
+seeds: [0, 1, 2]
+eval_targets: [test]
+zeroshot:
+  checkpoint: facebook/sam3
+  revision: 3c879f39826c281e95690f02c7821c4de09afae7
+  prompts: {surface: road, line: lane line, crossing: crosswalk, stop: stop line, arrow: arrow marking}
+  marking_prompt: road marking # scored against the union of the marking layers
+  mask_threshold: 0.5
+  window: 960 # T2 blocks of 1,920 px enter as four windows, T1 tiles of 512 px enter whole
+  runs: {b5_sam3: 0.5, b5_sam3_t03: 0.3} # experiment: score threshold (official predictor; transformers default)
+  base: b_layers_real # data and evaluation targets
+  targets: [test] # t1_nl and t1_ch follow the annotation of T1
+  workers: 8
+report:
+  kind: track_b
+  target: test # T2, the automatic labels of the held-out region
+  targets: [test]
+  ckpt: best
+  seed: 0
+  n_resamples: 10000
+  alpha: 0.05
+  arms:
+    R layered: b_layers_real
+    SAM 3: b5_sam3
+    SAM 3 at 0.3: b5_sam3_t03
+  tests: []
+  exploratory:
+    - &sam
+      a: SAM 3
+      b: R layered
+      metrics: [miou, iou_surface, iou_line, iou_crossing, iou_stop, iou_arrow, line_f1_3px]
+    - {<<: *sam, a: SAM 3 at 0.3}
