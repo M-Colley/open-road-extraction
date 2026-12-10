@@ -424,6 +424,7 @@ The user approved the Dutch PDOK imagery on 2026-12-07. The design of E-B1 to E-
 3. `orx.layer_metrics.summarize_layers` raised a numpy warning when every layer IoU was undefined. The mean is now NaN without the warning.
 4. `orx.lanes.params` failed on the empty `lanes.model` section of `configs/matrix/e_b6.yaml`. It now converts the section only when the section holds keys.
 5. skan builds no path graph from a skeleton of isolated pixels and raised a `ValueError`. `orx.lanes.skeleton_lines` drops isolated pixels, which have no length.
+6. CI failed on Ubuntu after commit 7f0308c. `orx.export.netconvert` imported `sumo`, and the `__init__.py` of eclipse-sumo 1.29.0 sets PROJ_LIB and PROJ_DATA for the whole process when both are unset. The rasterio tests that ran after the new CARLA test then failed with "The EPSG code is unknown" and "proj.db lacks DATABASE.LAYOUT.VERSION.MAJOR". `orx.export.sumo_home` now finds the wheel without importing it, and only the netconvert subprocess gets the PROJ data of the wheel. A test checks that netconvert leaves both variables of the process unset.
 
 ### Open issues
 

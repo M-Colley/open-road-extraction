@@ -223,3 +223,18 @@ def test_ablate_runs_lanes_and_export_with_sections(monkeypatch):
     assert calls == ["lanes", "export"]
     calls.clear()
     assert ablate.run("x", stages=("export",)) == [] and calls == ["export"]
+
+
+def test_netconvert_leaves_the_proj_settings_of_the_process(monkeypatch):
+    """Importing `sumo` sets PROJ_LIB and PROJ_DATA for the process, and rasterio then fails on
+    the PROJ database of the wheel. netconvert must not import it."""
+    import os
+    import sys
+
+    monkeypatch.delenv("PROJ_LIB", raising=False)
+    monkeypatch.delenv("PROJ_DATA", raising=False)
+    monkeypatch.delitem(sys.modules, "sumo", raising=False)
+    r = export.netconvert("--version", check=False)
+    assert "netconvert" in (r.stdout + r.stderr).lower()
+    assert "PROJ_LIB" not in os.environ and "PROJ_DATA" not in os.environ
+    assert "sumo" not in sys.modules

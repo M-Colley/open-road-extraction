@@ -48,13 +48,28 @@ log = logging.getLogger(__name__)
 VERSION = 2  # stored in check.json; an export of another version runs again
 
 
+def sumo_home() -> Path:
+    """The folder of the eclipse-sumo wheel, found without importing `sumo`. The import sets
+    PROJ_LIB and PROJ_DATA for the whole process when both are unset (eclipse-sumo 1.29.0), and
+    rasterio and pyproj then fail on the older PROJ database of the wheel."""
+    import importlib.util
+
+    spec = importlib.util.find_spec("sumo")
+    if spec is None or not spec.submodule_search_locations:
+        raise ModuleNotFoundError("the eclipse-sumo wheel is not installed")
+    return Path(spec.submodule_search_locations[0])
+
+
 def netconvert(*args, check: bool = True) -> subprocess.CompletedProcess:
     """The netconvert of the eclipse-sumo wheel, with its own SUMO_HOME. A SUMO_HOME of another
-    SUMO installation would otherwise point netconvert to that installation's type maps."""
-    from sumo import SUMO_HOME
-
-    exe = Path(SUMO_HOME) / "bin" / "netconvert"
-    env = {**os.environ, "SUMO_HOME": SUMO_HOME}
+    SUMO installation would otherwise point netconvert to that installation's type maps. Without
+    PROJ_LIB and PROJ_DATA, netconvert gets the PROJ data of the wheel, as the wheel's own
+    launchers do."""
+    home = sumo_home()
+    exe = home / "bin" / "netconvert"
+    env = {**os.environ, "SUMO_HOME": str(home)}
+    if not env.get("PROJ_LIB") and not env.get("PROJ_DATA"):
+        env["PROJ_LIB"] = env["PROJ_DATA"] = str(home / "data" / "proj")
     r = subprocess.run([str(exe), *map(str, args)], capture_output=True, text=True, env=env)
     if check and r.returncode != 0:
         raise RuntimeError(f"netconvert exited with {r.returncode}: {r.stderr.strip()[-2000:]}")
