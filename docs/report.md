@@ -990,6 +990,17 @@ The export covers the Dutch block group `zoetermeer/5/3`. Seed 0 of R layered pr
 | zoetermeer/5/3 | 9 | 132 | 82 | 653 of 873 | 213 | 253 | 213 | 253 | 213 of 213 | passed |
 <!-- /table -->
 
+#### Check in a driving simulator
+
+The user asked for a check in the driving simulator Car Learning to Act (CARLA) after the preregistration, so it enters no hypothesis test. The client library of CARLA 1.0 reads the OpenDRIVE file without a server. For each road that carries a SUMO edge, the check counts the driving lanes of every lane section and measures their width at the middle of the section. A road keeps its lane count when every section holds as many driving lanes as its edge. In standalone mode, a CARLA server generates a world from the file, and the check repeats the comparison on the map of the server. A car then starts 0.5 m above the middle of a driving lane of the longest road. After 100 synchronous ticks of 0.05 s, the check reads the height of the car above the lane. The car counts as on the road when this height is below 1 m. Without a server, all 213 roads kept their lane count, and the largest width difference was 0.000 m.
+
+<!-- table: e_b6: carla -->
+| Check | CARLA | Roads | Roads with their lane count | Largest width difference (m) | Vehicle height above lane (m) | Status |
+|---|---|---|---|---|---|---|
+| Client library, no server | 1.0 | 213 | 213 | 0.000 |  | passed |
+| Standalone mode | 1.0 |  |  |  |  | not run |
+<!-- /table -->
+
 ### Compute
 
 <!-- table: phase5: compute -->

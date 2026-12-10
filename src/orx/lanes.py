@@ -937,7 +937,7 @@ def _ci(v: float, lo: float, hi: float, digits: int = 3) -> str:
     return _num(v, digits) + ("" if pd.isna(lo) else f" [{_num(lo, digits)}, {_num(hi, digits)}]")
 
 
-def tables(t, desc, inst, check) -> dict[str, str]:
+def tables(t, desc, inst, check, carla=None) -> dict[str, str]:
     """The marked E-B6 tables of `docs/report.md`."""
     from orx.data.card import md
     from orx.report import _num, _p
@@ -983,6 +983,21 @@ def tables(t, desc, inst, check) -> dict[str, str]:
                "Edges with their lane count": f"{check['kept_lane_count']} of {check['edges']}",
                "Check": "passed" if check["passed"] else "failed"}  # fmt: skip
         out["e_b6: export"] = md(pd.DataFrame([row]))
+    if carla:
+        rows = []
+        for key, name in (("parse", "Client library, no server"), ("server", "Standalone mode")):
+            r = carla[key]
+            status = ("passed" if r["passed"] else "failed") if key == "parse" else r["status"]
+            veh = r.get("vehicle") or {}
+            width = _num(r["max_width_diff_m"], 3) if "max_width_diff_m" in r else ""
+            height = _num(veh["height_m"], 2) if "height_m" in veh else ""
+            rows.append(
+                {"Check": name, "CARLA": carla["settings"]["carla"], "Roads": r.get("roads", ""),
+                 "Roads with their lane count": r.get("kept_lane_count", ""),
+                 "Largest width difference (m)": width, "Vehicle height above lane (m)": height,
+                 "Status": status}
+            )  # fmt: skip
+        out["e_b6: carla"] = md(pd.DataFrame(rows))
     return out
 
 
@@ -1010,6 +1025,8 @@ def report(m: DictConfig, doc: Path | None = None) -> tuple[pd.DataFrame, pd.Dat
     inst_sum = instance_summary(m, pd.concat(inst, ignore_index=True)) if inst else pd.DataFrame()
     check_path = export_dir() / "check.json"
     check = json.loads(check_path.read_text()) if check_path.is_file() else None
+    carla_path = export_dir() / "carla_check.json"
+    carla = json.loads(carla_path.read_text()) if carla_path.is_file() else None
     frames = {
         "stations": pd.concat(st, ignore_index=True) if st else pd.DataFrame(),
         "tiles": pd.concat(tiles, names=["country"]).reset_index() if tiles else pd.DataFrame(),
@@ -1018,6 +1035,7 @@ def report(m: DictConfig, doc: Path | None = None) -> tuple[pd.DataFrame, pd.Dat
         "metrics": desc,
         "instances": inst_sum,
         "export": pd.DataFrame([check]) if check else pd.DataFrame(),
+        "carla": pd.json_normalize(carla) if carla else pd.DataFrame(),
     }
     for name, df in frames.items():
         path = out / f"{name}.csv"
@@ -1028,7 +1046,7 @@ def report(m: DictConfig, doc: Path | None = None) -> tuple[pd.DataFrame, pd.Dat
     doc = doc or repo_root() / "docs" / "report.md"
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")
-        body = tables(t, desc, inst_sum, check)
+        body = tables(t, desc, inst_sum, check, carla)
         compute = compute_table(results_dir() / "phase5" / "compute.csv")
         if compute:
             body["phase5: compute"] = compute

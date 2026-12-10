@@ -18,6 +18,11 @@ export:
   seed: 0
   ckpt: best
   target: test # the Dutch test blocks
+carla: # CARLA check of the export (orx.carla_check), asked for after the preregistration
+  host: localhost
+  port: 2000
+  timeout_s: 900 # server start and world generation
+  ticks: 100 # synchronous ticks of 0.05 s before the vehicle height is read
 report:
   kind: lanes # orx.lanes
   confirmatory: nl # H3d is tested on the Dutch tiles

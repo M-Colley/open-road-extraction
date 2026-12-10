@@ -9,6 +9,7 @@ authors = [{ name = "Mark Colley" }]
 requires-python = ">=3.13"
 dependencies = [
     "affine>=3.0.1",
+    "carla>=1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')",
     "eclipse-sumo>=1.29.0",
     "geopandas>=1.2.1",
     "kagglehub>=1.0.3",

@@ -209,6 +209,19 @@ wheels = [
 ]
 
 [[package]]
+name = "carla"
+version = "1.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/00/ef/0962778450140d93c53ef702b6f2fa6413f19dbf49a62eaa67ee6a1dc7f8/carla-1.0-cp313-cp313-manylinux_2_35_x86_64.whl", hash = "sha256:49b846988ad7ea33b197c8f31ea2a8d1251196cb1154fec55aa79335d8321bbe", size = 3962513, upload-time = "2026-12-09T09:36:03.129Z" },
+    { url = "https://files.pythonhosted.org/packages/16/62/e0954c4165a7d2f31080b06768fc07e2cac90f018cef7e8fdb1eee7dfabc/carla-1.0-cp313-cp313-win_amd64.whl", hash = "sha256:afa6f12e9f185329969e2ec5979b7c1ae1dce84ceaaf03d68dfe28738e698847", size = 1807067, upload-time = "2026-12-09T09:36:04.806Z" },
+    { url = "https://files.pythonhosted.org/packages/87/d3/8a5e603905ff97cf0537336ae978774127d8aee79a270d8b14a1c381f7da/carla-1.0-cp314-cp314-manylinux_2_35_x86_64.whl", hash = "sha256:b1bd77350a591f41d4ec5bfdc7e60690591919afb388318b346dffa2eb730069", size = 3968986, upload-time = "2026-12-09T09:36:06.672Z" },
+    { url = "https://files.pythonhosted.org/packages/00/0f/8080ce79f76e13f6019395009a61f373a770474dbe5dfb6d661eb8fdebfd/carla-1.0-cp314-cp314-win_amd64.whl", hash = "sha256:c7d87ead276212b19fb05eb43577dea1377170de9aa24126c0281d2836ae3ea4", size = 1871333, upload-time = "2026-12-09T09:36:08.443Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/cc/6baef1e933453a43e68513add9fbc578010e61d5a43091dcc5eed540bfb0/carla-1.0-cp315-cp315-manylinux_2_35_x86_64.whl", hash = "sha256:1d0c518997917135925d4d0187dd0a29f344d19d9fc834c0505b29a7d9c2c21e", size = 3968998, upload-time = "2026-12-09T09:36:10.454Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/02/2ca8329854375f865d3645351653333c5017d733bbbc6a4fedc9390271ef/carla-1.0-cp315-cp315-win_amd64.whl", hash = "sha256:db137549a86296f34811b3e3b5b39ccabb55859db870e21af8daa1d2032d15ed", size = 1871378, upload-time = "2026-12-09T09:36:12.131Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -1675,6 +1688,7 @@ version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "affine" },
+    { name = "carla", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-20-open-road-extraction-cpu' and extra == 'group-20-open-road-extraction-cu132') or (sys_platform == 'linux' and extra == 'group-20-open-road-extraction-cpu' and extra == 'group-20-open-road-extraction-cu132') or (sys_platform == 'win32' and extra == 'group-20-open-road-extraction-cpu' and extra == 'group-20-open-road-extraction-cu132')" },
     { name = "eclipse-sumo" },
     { name = "geopandas" },
     { name = "kagglehub" },
@@ -1726,6 +1740,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "affine", specifier = ">=3.0.1" },
+    { name = "carla", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32')", specifier = ">=1.0" },
     { name = "eclipse-sumo", specifier = ">=1.29.0" },
     { name = "geopandas", specifier = ">=1.2.1" },
     { name = "kagglehub", specifier = ">=1.0.3" },

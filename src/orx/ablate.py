@@ -8,7 +8,8 @@ each experiment's `eval.targets`. The `m7` stage tunes the graph post-processing
 experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and
 evaluates every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs
 E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). The `lanes` and `export`
-stages run E-B6 for a matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`).
+stages run E-B6 for a matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`),
+and `carla` checks the export in CARLA (`orx.carla_check`).
 Finished runs and
 evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
 is logged and the batch continues.
@@ -26,7 +27,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "m7", "missing", "lanes", "export")
+STAGES = ("train", "eval", "m7", "missing", "lanes", "export", "carla")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -119,4 +120,13 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
             failed.append("export")
         finally:
             free_cuda_memory()
+    if "carla" in stages and m.get("carla"):
+        from orx.carla_check import run as run_carla
+
+        try:
+            if not run_carla(m)["passed"]:
+                failed.append("carla")
+        except Exception:
+            log.exception("CARLA check failed")
+            failed.append("carla")
     return failed
