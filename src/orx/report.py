@@ -59,7 +59,7 @@ def collect(m: DictConfig) -> int:
         dst = results_run_dir(name, seed)
         dst.mkdir(parents=True, exist_ok=True)
         files = [*(src / c for c in COPY), *sorted(src.glob("eval_*"))]
-        files += sorted(src.glob("missing_*"))
+        files += sorted(src.glob("missing_*")) + sorted(src.glob("lanes_*"))
         saved = OmegaConf.load(src / "config.yaml") if (src / "config.yaml").is_file() else None
         if isinstance(saved, DictConfig) and saved.get("pseudo"):
             from orx.config import data_root
@@ -344,8 +344,8 @@ def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | Non
 
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Collect and analyze a matrix. Phase 3 and Track B matrices (`report.kind: phase3`,
-    `track_b`, or `t1`) use `orx.analysis`, and E-A6 (`report.kind: missing`) uses
-    `orx.conflate`."""
+    `track_b`, or `t1`) use `orx.analysis`, E-A6 (`report.kind: missing`) uses
+    `orx.conflate`, and E-B6 (`report.kind: lanes`) uses `orx.lanes`."""
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
@@ -357,6 +357,10 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
         from orx import conflate
 
         return conflate.report(m)
+    if m.report.get("kind") == "lanes":
+        from orx import lanes
+
+        return lanes.report(m)
     s, t = analyze(m)
     fill_report(m, s, t)
     return s, t

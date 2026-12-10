@@ -639,7 +639,7 @@ E-B3 trains one seed per variant of the generator. The four variants reach tile 
 
 T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
 
-E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours, so Phase 5 used 23.39 GPU-hours in total (see Compute). Every arm kept three seeds.
+E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours, so Phase 5 used 23.72 GPU-hours in total (see Compute). Every arm kept three seeds.
 
 ### E-B1, E-B2, and E-B4: heads, regimes, and resolution
 
@@ -961,6 +961,35 @@ T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.
 <!-- table: t1_ch: pooled metrics -->
 <!-- /table -->
 
+### E-B6: lane-level geometry
+
+E-B6 measures lane counts and lane widths at stations every 5 m on the OSM ways inside the T1 tiles (`configs/matrix/e_b6.yaml`, `orx.lanes`). The OSM pipeline runs netconvert, the network converter of Simulation of Urban Mobility (SUMO), on the OSM ways with its default options (`netconvert --osm-files`). The layer pipeline runs the lane model on the predicted layers of R layered, seeds 0, 1, and 2. The gold layer pipeline runs the lane model on the label rasters of T1. The reference applies the lane model to the annotated surface and lane lines. H3d is tested on the Dutch tiles over the stations with at least two reference lanes. The annotation by the user is pending, so the tables of the tests, the lane metrics, and the instances are empty.
+
+#### Tests
+
+<!-- table: e_b6: lane tests -->
+<!-- /table -->
+
+#### Lane metrics
+
+<!-- table: e_b6: lane metrics -->
+<!-- /table -->
+
+#### Crossings and stop lines
+
+<!-- table: e_b6: instances -->
+<!-- /table -->
+
+#### OpenDRIVE export
+
+The export covers the Dutch block group `zoetermeer/5/3`. Seed 0 of R layered predicted its 9 blocks, and the lane model measured the stations of its OSM segments. netconvert wrote the SUMO network and the OpenDRIVE file. `netconvert --opendrive-files` read the OpenDRIVE file without error, and every exported edge kept its lane count.
+
+<!-- table: e_b6: export -->
+| Block group | Blocks | Segments | Measured segments | Stations with lanes | Edges | Lanes | Reimported edges | Reimported lanes | Edges with their lane count | Check |
+|---|---|---|---|---|---|---|---|---|---|---|
+| zoetermeer/5/3 | 9 | 132 | 82 | 653 of 873 | 213 | 253 | 213 | 253 | 213 of 213 | passed |
+<!-- /table -->
+
 ### Compute
 
 <!-- table: phase5: compute -->
@@ -970,7 +999,10 @@ T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.
 | E-B1, E-B2, and E-B4 | 2 | 17.23 | 0.00 |
 | E-B3 | 2 | 2.35 | 0.00 |
 | H3a control | 3 | 3.09 | 0.00 |
-| Total | 10 | 23.39 | 0.00 |
+| T1 (sandbox) | 1 | 0.26 | 0.00 |
+| E-B6 export | 2 | 0.04 | 0.00 |
+| E-B6 (sandbox) | 2 | 0.03 | 0.00 |
+| Total | 15 | 23.72 | 0.00 |
 <!-- /table -->
 
 ### Deviations

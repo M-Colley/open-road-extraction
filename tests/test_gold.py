@@ -1,5 +1,6 @@
 """Gold test set T1: tile geometry, Label Studio round trip, rasterization, and agreement."""
 
+import json
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -173,3 +174,43 @@ def test_write_manifest_lists_labeled_tiles(cfg, tmp_path, monkeypatch):
     second = pd.read_csv(gold.write_manifest(cfg, "annotator2"))
     assert second["id"].tolist() == ["nl_1"]
     assert b"\r" not in path.read_bytes()
+
+
+def test_labels_stage_writes_the_vectors(cfg, tmp_path, monkeypatch):
+    monkeypatch.setenv("ORX_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(gold, "results_dir", lambda: tmp_path / "results")
+    base = gold.root(cfg)
+    base.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "tile": ["nl_0"],
+            "country": ["nl"],
+            "rule": ["crossing"],
+            "crs": ["EPSG:28992"],
+            "x0": [90000.0],
+            "y1": [450000.0],
+        }
+    ).to_csv(base / "tiles.csv", index=False)
+    img, items = scene()
+    gold._write_tif(
+        gold.image_path(cfg, "nl_0"), img.transpose(2, 0, 1), "EPSG:28992", 90000.0, 450000.0,
+        float(cfg.gsd_m),
+    )  # fmt: skip
+    result = [gold.ls_result(k, *item, PX) for k, item in enumerate(items)]
+    task = {
+        "data": {"tile": "nl_0"},
+        "annotations": [{"result": result, "updated_at": "2026-01-01T00:00:00Z"}],
+    }
+    export = tmp_path / "export.json"
+    export.write_text(json.dumps([task, {"data": {"tile": "nl_1"}, "annotations": []}]))
+    table = gold.labels(cfg, export, "annotator1")
+    assert table.tile.tolist() == ["nl_0"]
+    path = base / "vectors_annotator1.csv"
+    assert b"\r" not in path.read_bytes()
+    vec = pd.read_csv(path)
+    assert vec.columns.tolist() == ["tile", "label", "kind", "wkt"]
+    assert vec.tile.eq("nl_0").all()
+    assert [(r.label, r.kind) for r in vec.itertuples()] == [(lab, kind) for lab, kind, _ in items]
+    line = shapely.from_wkt(vec[vec.label == "line"].wkt.iloc[0])
+    assert line.equals_exact(items[3][2], 1e-2)
+    assert (base / "manifest_annotator1.csv").is_file()

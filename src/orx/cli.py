@@ -297,7 +297,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
     p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
-    p.add_argument("--stage", default="all", choices=["train", "eval", "m7", "missing", "all"])
+    stages = ["train", "eval", "m7", "missing", "lanes", "export", "all"]
+    p.add_argument("--stage", default="all", choices=stages)
     p.add_argument("--device", default=None, help="evaluation device")
     p.set_defaults(func=cmd_ablate)
 

@@ -19,6 +19,7 @@ This card lists every dataset, its license, and its role, and it describes the d
 | Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Phase 5 |
 | Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project); backgrounds are PDOK windows under CC BY 4.0 | With the PDOK attribution | Generated; section "Track B: Netherlands" |
 | Gold test set T1 | Exploratory Track B test on municipal and Swiss roads | CC BY 4.0 (this project); images keep their source terms | Yes, with the image attributions | Tiles selected; annotation by the user; section "Gold test set T1" |
+| OSM, current Overpass extracts of every way with a `highway` tag around the T1 tiles of each country and around the export block group | E-B6: the netconvert baseline, the stations, and the segments of the OpenDRIVE export | ODbL 1.0 (https://www.openstreetmap.org/copyright) | Derived databases, including the SUMO and OpenDRIVE networks, stay ODbL; attribution "© OpenStreetMap contributors" | Downloaded by `orx ablate --matrix e_b6 --stage lanes` and `--stage export` |
 
 Overture transportation segments are not used. Section "OSM snapshots" gives the reason.
 

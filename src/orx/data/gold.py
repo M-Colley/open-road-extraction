@@ -15,7 +15,8 @@ corridors, found as in the automatic labels: the white top-hat above max(Otsu, 2
 another marking is unknown in the marking layers, as in the automatic labels. `agreement` compares
 the two annotators per layer by pixel IoU and Cohen's kappa (docs/annotation_guide.md).
 `labels` also writes `manifest_<annotator>.csv`, the evaluation manifest of the annotator's
-tiles with the country as the split, which the targets `t1_nl` and `t1_ch` read.
+tiles with the country as the split, which the targets `t1_nl` and `t1_ch` read, and
+`vectors_<annotator>.csv`, every region in pixel coordinates (WKT), which E-B6 reads.
 """
 
 from __future__ import annotations
@@ -689,7 +690,7 @@ def labels(cfg: DictConfig, export: Path, annotator: str) -> pd.DataFrame:
     """Label rasters and review images of one annotator from a Label Studio JSON export. Each task
     uses its latest submitted annotation."""
     tiles = pd.read_csv(root(cfg) / "tiles.csv").set_index("tile")
-    px, rows = int(cfg.tile_px), []
+    px, rows, vectors = int(cfg.tile_px), [], []
     for task in json.loads(Path(export).read_text(encoding="utf-8")):
         tile = task["data"]["tile"]
         anns = [a for a in task.get("annotations", []) if not a.get("was_cancelled")]
@@ -697,6 +698,7 @@ def labels(cfg: DictConfig, export: Path, annotator: str) -> pd.DataFrame:
             continue
         ann = max(anns, key=lambda a: a.get("updated_at") or a.get("created_at") or "")
         items = parse_result(ann["result"], px)
+        vectors += [(tile, lab, kind, geom.wkt) for lab, kind, geom in items]
         img = read_image(cfg, tile)
         stack = rasterize_tile(items, img, cfg)
         t = tiles.loc[tile]
@@ -717,6 +719,8 @@ def labels(cfg: DictConfig, export: Path, annotator: str) -> pd.DataFrame:
     out = results_dir() / "gold" / f"labels_{annotator}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False, lineterminator="\n")
+    vec = pd.DataFrame(vectors, columns=["tile", "label", "kind", "wkt"])
+    vec.to_csv(root(cfg) / f"vectors_{annotator}.csv", index=False, lineterminator="\n")
     write_manifest(cfg, annotator)
     return table
 

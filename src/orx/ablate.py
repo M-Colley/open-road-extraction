@@ -7,7 +7,9 @@ first. Evaluation covers the targets in `eval_targets` of the matrix, or else ev
 each experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the
 experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and
 evaluates every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs
-E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). Finished runs and
+E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). The `lanes` and `export`
+stages run E-B6 for a matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`).
+Finished runs and
 evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
 is logged and the batch continues.
 """
@@ -24,7 +26,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "m7", "missing")
+STAGES = ("train", "eval", "m7", "missing", "lanes", "export")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -102,4 +104,19 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
         from orx.conflate import run_matrix
 
         failed += run_matrix(m)
+    if "lanes" in stages and m.get("lanes"):
+        from orx.lanes import run_matrix as run_lanes
+
+        failed += run_lanes(m, device=device)
+        free_cuda_memory()
+    if "export" in stages and m.get("export"):
+        from orx.export import run as run_export
+
+        try:
+            run_export(m, device=device)
+        except Exception:
+            log.exception("export failed")
+            failed.append("export")
+        finally:
+            free_cuda_memory()
     return failed

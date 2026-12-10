@@ -248,6 +248,50 @@ def eval_settings(cfg: DictConfig) -> dict:
     }
 
 
+def iter_predictions(
+    run: Path, ckpt: str, ds, threshold: float, device: str | None = None, num_workers: int = 0
+):
+    """(id, predicted layers as a boolean array of layers x height x width) for every item of a
+    layer dataset. A model trained at a coarser GSD (E-B4) sees the tile resampled as in
+    training, and its logits are upsampled to the stored GSD."""
+    dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    module = load_layer_module(run, ckpt, dev)
+    loader = DataLoader(ds, batch_size=1, num_workers=num_workers)
+    amp = dev.type == "cuda" and torch.cuda.is_bf16_supported()
+    with torch.inference_mode():
+        for batch in loader:
+            with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+                logits = module(batch["image"].to(dev))
+            h, w = int(batch["height"][0]), int(batch["width"][0])
+            logits = logits[..., :h, :w].float()
+            src = (int(batch["src_height"][0]), int(batch["src_width"][0]))
+            if src != (h, w):
+                logits = F.interpolate(logits, size=src, mode="bilinear", align_corners=False)
+            yield batch["id"][0], predict_layers(logits, module.flat, threshold)[0].cpu().numpy()
+
+
+def predict_target(
+    cfg: DictConfig,
+    seed: int,
+    target: str,
+    ids=None,
+    ckpt: str = "best",
+    device: str | None = None,
+) -> dict[str, np.ndarray]:
+    """Predicted layers of the tiles of an evaluation target, or of the tiles `ids` of it, with
+    the threshold of the evaluation."""
+    from orx.data.layer_dataset import model_scale, split_dataset
+    from orx.evaluate import target_config
+
+    data_cfg, split = target_config(cfg, target)
+    ds = split_dataset(data_cfg, split, scale=model_scale(cfg))
+    if ids is not None:
+        keep = ds.rows["id"].astype(str).isin({str(i) for i in ids})
+        ds.rows = ds.rows[keep].reset_index(drop=True)
+    threshold, workers = eval_settings(cfg)["threshold"], int(data_cfg.eval.num_workers)
+    return dict(iter_predictions(run_dir(cfg, seed), ckpt, ds, threshold, device, workers))
+
+
 def evaluate_layers(
     cfg: DictConfig,
     seed: int,
@@ -280,26 +324,12 @@ def evaluate_layers(
         cached = json.loads(out_json.read_text())
         if cached.get("settings") == s and (not save_pred or pred_path.is_file()):
             return cached
-    dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
-    module = load_layer_module(run, ckpt, dev)
-    # A model trained at a coarser GSD (E-B4) sees the tile resampled as in training. Its
-    # logits are upsampled to the stored GSD and scored against the stored labels.
     ds = split_dataset(data_cfg, split, scale=model_scale(cfg))
     masks = dict(zip(ds.rows["id"].astype(str), ds.rows["mask"], strict=True))
-    loader = DataLoader(ds, batch_size=1, num_workers=data_cfg.eval.num_workers)
-    amp = dev.type == "cuda" and torch.cuda.is_bf16_supported()
     rows, pending, preds = [], [], {}
-    with ProcessPoolExecutor(workers) as pool, torch.inference_mode():
-        for batch in loader:
-            with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
-                logits = module(batch["image"].to(dev))
-            h, w = int(batch["height"][0]), int(batch["width"][0])
-            logits = logits[..., :h, :w].float()
-            src = (int(batch["src_height"][0]), int(batch["src_width"][0]))
-            if src != (h, w):
-                logits = F.interpolate(logits, size=src, mode="bilinear", align_corners=False)
-            p = predict_layers(logits, module.flat, s["threshold"])[0].cpu().numpy()
-            tid = batch["id"][0]
+    with ProcessPoolExecutor(workers) as pool:
+        nw = int(data_cfg.eval.num_workers)
+        for tid, p in iter_predictions(run, ckpt, ds, s["threshold"], device, nw):
             packed = np.packbits(p)
             task = {"id": tid, "mask": str(ds.root / masks[tid]), "pred": packed, "shape": p.shape}
             pending.append(pool.submit(layer_tile_metrics, task))

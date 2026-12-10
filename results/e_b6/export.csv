@@ -1,0 +1,2 @@
+version,group,blocks,exp,seed,segments,measured_segments,stations,stations_with_lanes,edges,lanes,reimport_exit,reimport_errors,reimported_edges,reimported_lanes,kept_lane_count,netconvert_warnings,passed
+2,zoetermeer/5/3,9,b_layers_real,0,132,82,873,653,213,253,0,0,213,253,213,9,True

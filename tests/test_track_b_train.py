@@ -2,13 +2,14 @@
 
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from orx.config import load_config
 from orx.data import synth_layers as sl
-from orx.markings import evaluate_layers
-from orx.train import fit
+from orx.markings import evaluate_layers, predict_target
+from orx.train import fit, run_dir
 
 pytestmark = [
     pytest.mark.filterwarnings("ignore::rasterio.errors.NotGeoreferencedWarning"),
@@ -167,3 +168,28 @@ def test_eval_cache_follows_label_fingerprint(env):
     finally:
         with rasterio.open(path, "w", **profile) as dst:
             dst.write(original)
+
+
+def test_predict_target_restricts_to_ids_and_matches_saved_predictions(env):
+    cfg = make_cfg(env, "tb_predict")
+    cfg.eval.targets.synth = {
+        "data": "nl",
+        "split": "val",
+        "overrides": [
+            f"data.root={env.as_posix()}",
+            "data.manifest=manifest.csv",
+            "data.gsd_m=0.32",
+        ],
+    }
+    fit(cfg, 0)
+    evaluate_layers(cfg, 0, target="synth", workers=1, device="cpu", save_pred=True)
+    saved = np.load(run_dir(cfg, 0) / "pred_synth_best.npz")
+    val = pd.read_csv(env / "manifest.csv").query("split == 'val'")
+    tile = str(val["id"].iloc[1])
+    out = predict_target(cfg, 0, "synth", ids=[tile], device="cpu")
+    assert list(out) == [tile]
+    pred = out[tile]
+    assert pred.dtype == bool and pred.shape == (5, 128, 128)
+    stored = np.unpackbits(saved[tile], count=pred.size).reshape(pred.shape).astype(bool)
+    assert np.array_equal(pred, stored)
+    assert set(predict_target(cfg, 0, "synth", device="cpu")) == set(val["id"].astype(str))

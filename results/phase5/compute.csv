@@ -10,3 +10,7 @@ p5_partial_smoke,H3a control,gpu,orx train --exp b_flat_real_partial --seed 0 --
 p5_e_b1p_train,H3a control,gpu,orx ablate --matrix e_b1p --stage train,402feed,2026-12-10 11:29:07,2026-12-10 14:11:25,9738,0,6 runs
 p5_e_b1p_eval,H3a control,gpu,orx ablate --matrix e_b1p --stage eval,402feed,2026-12-10 14:11:25,2026-12-10 14:32:17,1252,0,val and test of 6 runs
 p5_t1_sandbox,T1 (sandbox),gpu,orx ablate --matrix t1_nl --stage eval,e8aa80a with uncommitted T1 code,2026-12-10 20:17:31,2026-12-10 20:33:13,942,0,t1_nl and t1_ch of 34 runs on stand-in labels; values discarded
+p5_e_b6_export,E-B6 export,gpu,orx ablate --matrix e_b6 --stage export,0a06c2b with uncommitted E-B6 code,2026-12-10 21:10:36,2026-12-10 21:12:36,120,0,9 blocks; check by edge midpoints failed and was replaced
+p5_e_b6_export,E-B6 export,gpu,orx ablate --matrix e_b6 --stage export,0a06c2b with uncommitted E-B6 code,2026-12-10 21:15:43,2026-12-10 21:16:11,28,0,9 blocks; check by edge ids passed
+p5_e_b6_sandbox,E-B6 (sandbox),gpu,orx ablate --matrix e_b6 --stage lanes,0a06c2b with uncommitted E-B6 code,2026-12-10 21:20:06,2026-12-10 21:21:13,67,1,t1_nl and t1_ch of 3 runs on stand-in labels; skan failed on t1_ch; values discarded
+p5_e_b6_sandbox,E-B6 (sandbox),gpu,orx ablate --matrix e_b6 --stage lanes,0a06c2b with uncommitted E-B6 code,2026-12-10 21:22:04,2026-12-10 21:22:39,35,0,t1_ch of 3 runs on stand-in labels after the skan fix; values discarded

@@ -1,0 +1,27 @@
+# E-B6 (docs/preregistration.md, Phase 5, subsection "E-B6: lane-level geometry (H3d)"): lane
+# counts and widths of netconvert on OSM, of the lane model on the predicted layers of R layered,
+# and of the lane model on the gold labels, against the annotation of T1 (orx.lanes). The export
+# writes the lanes of one Dutch block group as SUMO and OpenDRIVE networks (orx.export).
+# Inference only.
+experiments: [b_layers_real]
+seeds: [0, 1, 2]
+eval_targets: [val, test] # cached; T1 has its own matrices
+lanes:
+  targets: {nl: t1_nl, ch: t1_ch} # country: evaluation target of the layer pipeline
+  ckpt: best
+  annotator: annotator1
+  margin_m: 200 # the Overpass extract covers a square around the tiles with this margin
+  match_m: 5.0 # crossings and stop instances match one to one within this centroid distance
+  model: {} # overrides of orx.lanes.PARAMS
+export:
+  exp: b_layers_real
+  seed: 0
+  ckpt: best
+  target: test # the Dutch test blocks
+report:
+  kind: lanes # orx.lanes
+  confirmatory: nl # H3d is tested on the Dutch tiles
+  min_tiles: 8 # a test needs at least this many tiles with H3d stations
+  alpha: 0.05
+  n_resamples: 10000
+  seed: 0 # bootstrap seed
