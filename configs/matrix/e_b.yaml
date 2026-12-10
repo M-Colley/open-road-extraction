@@ -41,6 +41,9 @@ report:
   exploratory:
     - {hypothesis: H3a, a: R layered, b: R flat, metrics: [miou]}
     - {hypothesis: H3a, a: SR layered, b: SR flat, metrics: [miou]}
+    # miou_labeled (the tile mIoU over the layers with labeled positives) was added after the
+    # results of the H3a control (configs/matrix/e_b1p.yaml), so this test is post hoc.
+    - {hypothesis: H3b, a: SR layered, b: R layered, metrics: [miou_labeled]}
     - {a: S layered, b: R layered, metrics: [miou]}
     - {a: M layered, b: R layered, metrics: [miou]}
     - {a: SR layered, b: M layered, metrics: [miou]}

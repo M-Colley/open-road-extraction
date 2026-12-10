@@ -6,6 +6,7 @@ test,H3c,R layered,R layered 30 cm,3,3,line_f1_3px,superiority,,800,716,30,84,0.
 test,H3c,R layered,R layered 30 cm,3,3,line_f1_3px,margin,0.1,800,716,30,84,0.0296571,0.00400752,0.844706,99,2.0113e-07,0.0149057,0.0562103,,False,False,,0
 exploratory,H3a,R layered,R flat,3,3,miou,superiority,,800,0,99,800,0.270536,0.266769,0.98597,2242,8.69992e-129,0.250931,0.289872,,True,False,,
 exploratory,H3a,SR layered,SR flat,3,3,miou,superiority,,800,0,99,800,0.280573,0.274951,0.992728,1162,1.56788e-130,0.263845,0.297919,,True,False,,
+exploratory,H3b,SR layered,R layered,3,3,miou_labeled,superiority,,800,0,99,800,-0.00643938,-0.00243799,-0.113285,141697,0.0055364,-0.011893,-0.00152566,,False,True,,
 exploratory,,S layered,R layered,3,3,miou,superiority,,800,0,99,800,-0.294757,-0.290181,-0.993795,994,5.72507e-131,-0.310343,-0.279177,,False,True,,
 exploratory,,M layered,R layered,3,3,miou,superiority,,800,0,99,800,-0.092951,-0.106287,-0.605208,62930,1.25106e-49,-0.111073,-0.0731203,,False,True,,
 exploratory,,SR layered,M layered,3,3,miou,superiority,,800,0,99,800,0.113165,0.1189,0.772528,36350,8.25004e-80,0.0963489,0.128794,,True,False,,
