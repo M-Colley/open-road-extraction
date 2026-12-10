@@ -1,6 +1,6 @@
 # Annotation guide for the gold test set T1
 
-The gold test set tests the marking layers on municipal roads, where the automatic labels have no markings. It holds 80 tiles of 512 x 512 px at 8 cm, so each tile shows 41 x 41 m. Sixty tiles come from Zoetermeer and twenty from Winterthur in Switzerland. The protocol is fixed in `docs/preregistration.md` (section "Track B", subsection "Gold test set T1") before any annotation.
+The gold test set tests the marking layers on municipal roads, where the automatic labels have no markings. It holds 80 tiles of 512 x 512 px at 8 cm, so each tile shows 41 x 41 m. Sixty tiles come from Zoetermeer and twenty from Winterthur in Switzerland. The protocol is fixed in `docs/preregistration.md` (section "Phase 5: Track B layered road features (H3a to H3c)", subsection "Gold test set T1: annotation protocol") before any annotation.
 
 You draw shapes in Label Studio. Polygons mark areas, and polylines mark the middle of painted lines. `orx gold --stage labels` turns the shapes into five label layers. Surface and crossings are the polygons. Lines, stop lines, and arrows are the bright paint inside the drawn shapes, found by the same image rule as the automatic labels. You therefore draw near the paint, and the program finds its exact pixels.
 
