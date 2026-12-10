@@ -1,0 +1,4 @@
+# Post-hoc control of H3a (docs/preregistration.md, Phase 5): SR flat with the partial-label loss.
+# The first stage is b_flat_synpre, whose synthetic labels are complete.
+extends: b_flat_synreal
+loss: {partial: true}

@@ -1,0 +1,32 @@
+# Post-hoc control of H3a (docs/preregistration.md, Phase 5): flat heads with the partial-label
+# loss, added after the E-B1 results. Every comparison is exploratory.
+experiments:
+  - b_flat_real_partial
+  - b_flat_synreal_partial
+seeds: [0, 1, 2]
+report:
+  kind: track_b
+  target: test # T2
+  targets: [val, test]
+  ckpt: best
+  seed: 0
+  n_resamples: 10000
+  arms:
+    R layered: b_layers_real
+    R flat: b_flat_real
+    R flat partial: b_flat_real_partial
+    SR layered: b_layers_synreal
+    SR flat: b_flat_synreal
+    SR flat partial: b_flat_synreal_partial
+  exploratory:
+    - {a: R layered, b: R flat partial, metrics: [miou]}
+    - {a: SR layered, b: SR flat partial, metrics: [miou]}
+    - {a: R flat partial, b: R flat, metrics: [miou]}
+    - {a: SR flat partial, b: SR flat, metrics: [miou]}
+  differences:
+    - &layers
+      a: R layered
+      b: R flat partial
+      metrics: [iou_surface, iou_line, iou_crossing, iou_stop, iou_arrow, line_f1_3px,
+        inst_f1_crossing, inst_f1_stop, inst_f1_arrow]
+    - {<<: *layers, a: SR layered, b: SR flat partial}

@@ -6,3 +6,4 @@ p5_e_b_train,"E-B1, E-B2, and E-B4",gpu,orx ablate --matrix e_b --stage train,0d
 p5_e_b_eval,"E-B1, E-B2, and E-B4",gpu,orx ablate --matrix e_b --stage eval,0d7753f,2026-12-08 11:59:26,2026-12-08 13:16:01,4595,0,val and test of 30 runs
 p5_e_b3_train,E-B3,gpu,orx ablate --matrix e_b3 --stage train,0d7753f,2026-12-08 13:16:01,2026-12-08 15:24:10,7689,0,4 runs; S layered seed 0 trained in e_b
 p5_e_b3_eval,E-B3,gpu,orx ablate --matrix e_b3 --stage eval,0d7753f,2026-12-08 15:24:10,2026-12-08 15:37:11,781,0,val and test of 4 runs
+p5_partial_smoke,H3a control,gpu,orx train --exp b_flat_real_partial --seed 0 --force name=b_partial_smoke train.max_steps=300 train.val_every_steps=100,6d00522 with uncommitted control code,2026-12-10 11:25:59,2026-12-10 11:28:20,141,0,GPU smoke run of the partial-label loss

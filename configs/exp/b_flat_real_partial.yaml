@@ -1,0 +1,3 @@
+# Post-hoc control of H3a (docs/preregistration.md, Phase 5): R flat with the partial-label loss.
+extends: b_flat_real
+loss: {partial: true}

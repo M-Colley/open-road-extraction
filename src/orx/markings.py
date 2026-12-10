@@ -11,6 +11,11 @@ soft clDice on the line layer. The flat head sums cross entropy (weighted per cl
 and soft clDice on the line class. Soft Dice is the same for both heads: per channel over the batch
 for the five layers or the five classes other than background, averaged over the channels with
 positives in the batch. Metrics are in `orx.layer_metrics`.
+
+With `loss.partial: true`, the flat head learns from every labeled layer pixel (the post-hoc
+control of H3a). Cross entropy becomes the marginal loss of Shi et al. (2021): the negative log of
+the summed probabilities of the classes consistent with the known layers. Soft Dice and soft
+clDice act on the layer probabilities of the flat head with the layer masks of the layered loss.
 """
 
 from __future__ import annotations
@@ -54,6 +59,22 @@ def flat_target(t: torch.Tensor, ignore: int = 255) -> torch.Tensor:
         unknown |= (t[:, k] == ignore) & ~decided
     cls[unknown] = ignore
     return cls
+
+
+def flat_allowed(t: torch.Tensor, ignore: int = 255) -> torch.Tensor:
+    """(N, 5, H, W) layer labels to (N, 6, H, W) booleans: the flat classes consistent with the
+    known layers. A class is consistent when every layer before it in `FLAT_ORDER` is 0 or unknown
+    and its own layer is 1 or unknown. Background is consistent when every layer is 0 or unknown.
+    With every layer known, only the class of `flat_target` is consistent."""
+    zero_or_unknown, one_or_unknown = (t == 0) | (t == ignore), (t == 1) | (t == ignore)
+    shape = (t.shape[0], len(FLAT_CLASSES), *t.shape[2:])
+    out = torch.zeros(shape, dtype=torch.bool, device=t.device)
+    before = torch.ones_like(out[:, 0])
+    for k, c in FLAT_ORDER:
+        out[:, c] = before & one_or_unknown[:, k]
+        before = before & zero_or_unknown[:, k]
+    out[:, 0] = before
+    return out
 
 
 def soft_dice(p: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
@@ -100,18 +121,43 @@ class LayerLoss(nn.Module):
 
 
 class FlatLoss(nn.Module):
-    def __init__(self, class_weights, dice=1.0, cldice=0.0, cldice_iters=10, ignore=255):
+    def __init__(
+        self, class_weights, dice=1.0, cldice=0.0, cldice_iters=10, ignore=255, partial=False
+    ):
         super().__init__()
         w = torch.tensor(list(class_weights), dtype=torch.float32)
+        if partial and not bool((w == 1).all()):
+            raise ValueError("the partial-label loss needs unit class weights")
         self.register_buffer("w", w, persistent=False)
-        self.w_dice, self.w_cldice, self.ignore = dice, cldice, ignore
+        self.w_dice, self.w_cldice, self.ignore, self.partial = dice, cldice, ignore, partial
         if cldice > 0:
             from monai.losses import SoftclDiceLoss
 
             self.cldice = SoftclDiceLoss(iter_=cldice_iters)
 
+    def partial_loss(self, logits: torch.Tensor, target: torch.Tensor):
+        allowed = flat_allowed(target, self.ignore)
+        informative = ~allowed.all(1)
+        logp = torch.log_softmax(logits, 1)
+        marg = torch.logsumexp(logp.masked_fill(~allowed, float("-inf")), 1)
+        ce = -marg[informative].mean() if informative.any() else logits.sum() * 0
+        valid = (target != self.ignore).float()
+        t = (target == 1).float()
+        q = logp.exp()
+        p = torch.cat([1 - q[:, :1], q[:, 2:]], 1) * valid  # layer probabilities
+        dice = soft_dice(p, t * valid)
+        total = ce + self.w_dice * dice
+        parts = {"ce": ce.detach(), "dice": dice.detach()}
+        if self.w_cldice > 0:
+            cl = self.cldice(p[:, 1:2], t[:, 1:2])
+            total = total + self.w_cldice * cl
+            parts["cldice"] = cl.detach()
+        return total, parts
+
     def forward(self, logits: torch.Tensor, target: torch.Tensor):
         logits = logits.float()
+        if self.partial:
+            return self.partial_loss(logits, target)
         cls = flat_target(target, self.ignore)
         ce = F.cross_entropy(logits, cls, weight=self.w, ignore_index=self.ignore)
         valid = (cls != self.ignore).float().unsqueeze(1)
@@ -155,7 +201,7 @@ class LayerSegModule(RoadSegModule):
             "ignore": ig,
         }
         if self.flat:
-            self.loss_fn = FlatLoss(lo.class_weights, **common)
+            self.loss_fn = FlatLoss(lo.class_weights, partial=lo.get("partial", False), **common)
         else:
             self.loss_fn = LayerLoss(lo.layer_weights, **common)
         counts = torch.zeros(len(LAYERS), 3, dtype=torch.long)

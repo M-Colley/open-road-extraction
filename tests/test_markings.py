@@ -170,3 +170,57 @@ def test_flat_and_layer_dice_agree_without_overlap():
     _, flat_parts = mk.FlatLoss(CLASS_W, dice=1.0)(flat_logits, t)
     _, layer_parts = mk.LayerLoss(LAYER_W, dice=1.0)(layer_logits, t)
     assert flat_parts["dice"].item() == pytest.approx(layer_parts["dice"].item(), abs=1e-4)
+
+
+UNIT_W = [1, 1, 1, 1, 1, 1]
+
+
+def known_labels(seed):
+    g = torch.Generator().manual_seed(seed)
+    return torch.randint(0, 2, (2, 5, 32, 32), generator=g, dtype=torch.uint8)
+
+
+def test_flat_allowed_matches_flat_target_with_known_layers():
+    t = known_labels(1)
+    allowed = mk.flat_allowed(t)
+    assert (allowed.sum(1) == 1).all()
+    assert torch.equal(allowed.float().argmax(1), mk.flat_target(t))
+
+
+def test_flat_allowed_with_unknown_markings():
+    t = torch.full((1, 5, 2, 2), 255, dtype=torch.uint8)
+    t[:, 0, 0] = 1  # carriageway: any class but background
+    t[:, 0, 1] = 0  # other ground: background or a marking class
+    a = mk.flat_allowed(t)[0]
+    assert a[:, 0, 0].tolist() == [False, True, True, True, True, True]
+    assert a[:, 1, 0].tolist() == [True, False, True, True, True, True]
+    assert mk.flat_allowed(torch.full((1, 5, 1, 1), 255, dtype=torch.uint8)).all()
+
+
+@pytest.mark.parametrize("cldice", [0.0, 0.5])
+def test_partial_flat_loss_equals_cross_entropy_with_known_layers(cldice):
+    t, logits = known_labels(2), torch.randn(2, 6, 32, 32)
+    _, full = mk.FlatLoss(UNIT_W, cldice=cldice)(logits, t)
+    _, part = mk.FlatLoss(UNIT_W, cldice=cldice, partial=True)(logits, t)
+    assert torch.allclose(part["ce"], full["ce"], atol=1e-5)
+    assert ("cldice" in part) == (cldice > 0)
+
+
+def test_partial_flat_loss_learns_surface_under_unknown_markings():
+    t = torch.full((1, 5, 8, 8), 255, dtype=torch.uint8)
+    t[:, 0] = 1
+    logits = torch.zeros(1, 6, 8, 8, requires_grad=True)
+    loss, parts = mk.FlatLoss(UNIT_W, partial=True)(logits, t)
+    assert torch.isfinite(loss) and parts["ce"] > 0
+    loss.backward()
+    assert (logits.grad[:, 0] > 0).all()  # more background raises the loss
+    assert (logits.grad[:, 1:] < 0).all()
+
+
+def test_partial_flat_loss_needs_unit_weights_and_reaches_module():
+    from omegaconf import OmegaConf
+
+    with pytest.raises(ValueError, match="unit class weights"):
+        mk.FlatLoss(CLASS_W, partial=True)
+    cfg = tiny_cfg("flat", 6, **{"loss.partial": "true"})
+    assert mk.LayerSegModule(OmegaConf.to_container(cfg, resolve=True)).loss_fn.partial
