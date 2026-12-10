@@ -3,6 +3,7 @@
 import xml.etree.ElementTree as ET
 
 import numpy as np
+import pandas as pd
 import pytest
 import shapely
 
@@ -131,3 +132,44 @@ def test_agreement_table():
     # Cohen's kappa from the 2 x 2 table: p_o = 56/64, p_e = (32*24 + 32*40) / 64**2.
     p_o, p_e = 56 / 64, (32 * 24 + 32 * 40) / 64**2
     assert t.at["line", "kappa"] == pytest.approx((p_o - p_e) / (1 - p_e))
+
+
+def test_write_manifest_lists_labeled_tiles(cfg, tmp_path, monkeypatch):
+    monkeypatch.setenv("ORX_DATA_DIR", str(tmp_path))
+    base = gold.root(cfg)
+    (base / "labels" / "annotator1").mkdir(parents=True)
+    (base / "labels" / "annotator2").mkdir(parents=True)
+    tiles = pd.DataFrame(
+        {
+            "tile": ["nl_0", "nl_1", "ch_0"],
+            "country": ["nl", "nl", "ch"],
+            "rule": ["crossing", "random", "signal"],
+        }
+    )
+    tiles.to_csv(base / "tiles.csv", index=False)
+    for tile in ("nl_0", "ch_0"):
+        (base / "labels" / "annotator1" / f"{tile}.tif").touch()
+    (base / "labels" / "annotator2" / "nl_1.tif").touch()
+    path = gold.write_manifest(cfg, "annotator1")
+    assert path == base / "manifest_annotator1.csv"
+    out = pd.read_csv(path)
+    assert out.columns.tolist() == ["id", "image", "mask", "split", "rule"]
+    assert out.to_dict("records") == [
+        {
+            "id": "nl_0",
+            "image": "images/nl_0.tif",
+            "mask": "labels/annotator1/nl_0.tif",
+            "split": "nl",
+            "rule": "crossing",
+        },
+        {
+            "id": "ch_0",
+            "image": "images/ch_0.tif",
+            "mask": "labels/annotator1/ch_0.tif",
+            "split": "ch",
+            "rule": "signal",
+        },
+    ]
+    second = pd.read_csv(gold.write_manifest(cfg, "annotator2"))
+    assert second["id"].tolist() == ["nl_1"]
+    assert b"\r" not in path.read_bytes()

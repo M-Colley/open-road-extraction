@@ -7,6 +7,7 @@ experiments:
   - b_layers_syn_no_sensor
   - b_layers_syn_no_wear
 seeds: [0]
+eval_targets: [val, test] # T1 has its own matrices
 report:
   kind: track_b
   target: test

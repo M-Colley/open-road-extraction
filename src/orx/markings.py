@@ -261,22 +261,25 @@ def evaluate_layers(
 ) -> dict:
     """Evaluate a Track B run on `split` of its data or on `target`. Writes per-tile counts
     (`eval_<stem>_tiles.csv`) and the pooled summary (`eval_<stem>.json`). With `save_pred`, the
-    predicted layers are kept as packed bits in `pred_<stem>.npz`."""
-    from orx.data.layer_dataset import model_scale, split_dataset
+    predicted layers are kept as packed bits in `pred_<stem>.npz`. A data config with
+    `fingerprint: true` adds the hash of its labels to the settings of the cached outputs."""
+    from orx.data.layer_dataset import label_fingerprint, model_scale, split_dataset
     from orx.evaluate import target_config
 
     run = run_dir(cfg, seed)
     stem = f"{target or split}_{ckpt}"
     out_csv, out_json = run / f"eval_{stem}_tiles.csv", run / f"eval_{stem}.json"
     pred_path = run / f"pred_{stem}.npz"
+    data_cfg = cfg
+    if target is not None:
+        data_cfg, split = target_config(cfg, target)
     s = eval_settings(cfg)
+    if data_cfg.data.get("fingerprint"):
+        s["labels"] = label_fingerprint(data_cfg, split)
     if out_json.is_file() and not force:
         cached = json.loads(out_json.read_text())
         if cached.get("settings") == s and (not save_pred or pred_path.is_file()):
             return cached
-    data_cfg = cfg
-    if target is not None:
-        data_cfg, split = target_config(cfg, target)
     dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     module = load_layer_module(run, ckpt, dev)
     # A model trained at a coarser GSD (E-B4) sees the tile resampled as in training. Its

@@ -868,3 +868,54 @@ def test_spurious_counts_marking_layers_without_labels(root):
     row = s.iloc[0]
     assert (row.n_runs, row.tiles) == (2, 3)
     assert [row[k] for k in (*analysis.MARKINGS, "any")] == [1, 1, 0, 1, 2]
+
+
+# 11. profile t1
+
+
+def test_t1_profile_copies_track_b_with_tile_groups():
+    t1, tb = analysis.PROFILES["t1"], analysis.PROFILES["track_b"]
+    assert t1.blocks().empty
+    ids = pd.Index(["a", "b", "c"])
+    assert list(analysis._blocks_of(ids, t1.blocks())) == ["a", "b", "c"]
+    for field in ("scorer", "chip", "pooled", "table", "aoi", "phase"):
+        assert getattr(t1, field) == getattr(tb, field)
+    assert analysis.LAYER_KINDS == ("track_b", "t1")
+
+
+def layer_df(shift=0):
+    """Tile counts of the five layers with distinct per-tile values."""
+    from orx.layer_metrics import INSTANCE_LAYERS, LAYERS, LINE_TOLS
+
+    i = np.arange(N)
+    cols = {"id": list(IDS)}
+    for name in LAYERS:
+        cols |= {f"{name}_tp": 5 + i + shift, f"{name}_fp": 5 + (i % 3), f"{name}_fn": 5}
+    for tol in LINE_TOLS:
+        cols |= {
+            f"line{tol}_ref_len": 100,
+            f"line{tol}_ext_len": 100,
+            f"line{tol}_ref_matched": 50 + i + shift,
+            f"line{tol}_ext_matched": 50 + i + shift,
+        }
+    for k in INSTANCE_LAYERS:
+        cols |= {f"{LAYERS[k]}_inst_{c}": 3 + (i % 2) + shift for c in ("tp", "fp", "fn")}
+    return pd.DataFrame(cols)
+
+
+def test_comparisons_t1_resamples_single_tiles(root):
+    for seed in (0, 1):
+        for name, shift in (("exp_a", 3), ("exp_b", 0)):
+            d = root / "runs" / name / f"seed{seed}"
+            d.mkdir(parents=True)
+            layer_df(shift).to_csv(d / "eval_test_best_tiles.csv", index=False)
+    m = matrix(
+        kind="t1",
+        tests=[{"a": "A", "b": "B", "metrics": ["miou"], "hypothesis": "H1"}],
+    )
+    t = analysis.comparisons(m)
+    assert len(t) == 1
+    row = t.iloc[0]
+    assert row.n_chips == N
+    assert row.n_blocks == row.n_chips
+    assert row.mean_diff > 0

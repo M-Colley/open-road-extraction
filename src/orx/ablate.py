@@ -1,13 +1,15 @@
 """`orx ablate --matrix <name>`: train and evaluate every experiment and seed of a matrix file.
 
-A matrix file in `configs/matrix/` lists `experiments` and `seeds`. Training runs seed by seed,
-so the first seed of every experiment finishes first. Evaluation covers every target in each
-experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the experiments
-listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and evaluates
-every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs E-A6 on the
-runs of a matrix with a `missing` section (`orx.conflate`). Finished runs and evaluations are
-skipped, and an interrupted run resumes from its last checkpoint. A failed step is logged and
-the batch continues.
+A matrix file in `configs/matrix/` lists `experiments` and `seeds`. An entry `{exp: <name>,
+seeds: [...]}` runs only those of the matrix seeds, and `extends: <matrix>` merges the file over
+another matrix file. Training runs seed by seed, so the first seed of every experiment finishes
+first. Evaluation covers the targets in `eval_targets` of the matrix, or else every target in
+each experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the
+experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and
+evaluates every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs
+E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). Finished runs and
+evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
+is logged and the batch continues.
 """
 
 from __future__ import annotations
@@ -32,6 +34,10 @@ def load_matrix(name: str | Path) -> DictConfig:
     if not path.is_file():
         raise FileNotFoundError(f"matrix file not found: {name}")
     m = OmegaConf.load(path)
+    if m.get("extends"):
+        base = load_matrix(m.pop("extends"))
+        base.pop("name")
+        m = OmegaConf.merge(base, m)
     if not m.get("name"):
         m.name = path.stem
     return m
@@ -39,7 +45,14 @@ def load_matrix(name: str | Path) -> DictConfig:
 
 def runs(m: DictConfig) -> list[tuple[str, int]]:
     """(experiment, seed) pairs, seed by seed."""
-    return [(exp, int(seed)) for seed in m.seeds for exp in m.experiments]
+    out = []
+    for seed in (int(s) for s in m.seeds):
+        for e in m.experiments:
+            if isinstance(e, str):
+                out.append((e, seed))
+            elif seed in {int(s) for s in e.seeds}:
+                out.append((e.exp, seed))
+    return out
 
 
 def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]:
@@ -61,7 +74,7 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
     if "eval" in stages:
         for exp, seed in runs(m):
             cfg = load_config(exp)
-            for target in cfg.eval.targets:
+            for target in m.get("eval_targets") or cfg.eval.targets:
                 try:
                     evaluate(cfg, seed, target=target, device=device)
                 except Exception:

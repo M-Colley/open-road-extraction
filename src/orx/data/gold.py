@@ -14,6 +14,8 @@ and crossings are the drawn polygons. Lines, stop lines, and arrows are the pain
 corridors, found as in the automatic labels: the white top-hat above max(Otsu, 20). Paint drawn as
 another marking is unknown in the marking layers, as in the automatic labels. `agreement` compares
 the two annotators per layer by pixel IoU and Cohen's kappa (docs/annotation_guide.md).
+`labels` also writes `manifest_<annotator>.csv`, the evaluation manifest of the annotator's
+tiles with the country as the split, which the targets `t1_nl` and `t1_ch` read.
 """
 
 from __future__ import annotations
@@ -715,7 +717,28 @@ def labels(cfg: DictConfig, export: Path, annotator: str) -> pd.DataFrame:
     out = results_dir() / "gold" / f"labels_{annotator}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False, lineterminator="\n")
+    write_manifest(cfg, annotator)
     return table
+
+
+def write_manifest(cfg: DictConfig, annotator: str) -> Path:
+    """`manifest_<annotator>.csv` in the gold root: every tile with a label raster of the
+    annotator, with the country (`nl` or `ch`) as the split."""
+    rows = [
+        {
+            "id": t.tile,
+            "image": f"images/{t.tile}.tif",
+            "mask": f"labels/{annotator}/{t.tile}.tif",
+            "split": t.country,
+            "rule": t.rule,
+        }
+        for t in pd.read_csv(root(cfg) / "tiles.csv").itertuples()
+        if (root(cfg) / "labels" / annotator / f"{t.tile}.tif").is_file()
+    ]
+    path = root(cfg) / f"manifest_{annotator}.csv"
+    columns = ["id", "image", "mask", "split", "rule"]
+    pd.DataFrame(rows, columns=columns).to_csv(path, index=False, lineterminator="\n")
+    return path
 
 
 def agreement_table(pairs: list[tuple[np.ndarray, np.ndarray]]) -> pd.DataFrame:

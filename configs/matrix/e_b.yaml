@@ -12,6 +12,7 @@ experiments:
   - b_layers_gsd30
   - b_layers_gsd15
 seeds: [0, 1, 2]
+eval_targets: [val, test] # T1 has its own matrices
 report:
   kind: track_b
   target: test # T2, the automatic labels of the held-out region

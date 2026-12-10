@@ -1,0 +1,82 @@
+# Gold test set T1, Dutch tiles (docs/preregistration.md, Phase 5: section Data, item 2, and
+# subsection "Gold test set T1: annotation protocol"). T1 repeats every comparison of T2 (e_b, e_b3)
+# as an exploratory test with an unadjusted p-value, and every tile is its own bootstrap group.
+# The comparisons of the post-hoc control (e_b1p) and the labeled-layer mIoU follow them.
+# `orx ablate --matrix t1_nl --stage eval` evaluates the Dutch and the Swiss tiles.
+experiments:
+  - b_layers_real
+  - b_flat_real
+  - b_layers_synreal
+  - b_flat_synreal
+  - b_layers_syn
+  - b_layers_mixed
+  - b_layers_gsd30
+  - b_layers_gsd15
+  - b_flat_real_partial
+  - b_flat_synreal_partial
+  - {exp: b_layers_syn_no_textures, seeds: [0]}
+  - {exp: b_layers_syn_no_occluders, seeds: [0]}
+  - {exp: b_layers_syn_no_sensor, seeds: [0]}
+  - {exp: b_layers_syn_no_wear, seeds: [0]}
+seeds: [0, 1, 2]
+eval_targets: [t1_nl, t1_ch]
+report:
+  kind: t1
+  target: t1_nl
+  targets: [t1_nl]
+  ckpt: best
+  seed: 0
+  n_resamples: 10000
+  alpha: 0.05
+  arms:
+    R layered: b_layers_real
+    R flat: b_flat_real
+    SR layered: b_layers_synreal
+    SR flat: b_flat_synreal
+    S layered: b_layers_syn
+    M layered: b_layers_mixed
+    R layered 15 cm: b_layers_gsd15
+    R layered 30 cm: b_layers_gsd30
+    R flat partial: b_flat_real_partial
+    SR flat partial: b_flat_synreal_partial
+    S without textures: b_layers_syn_no_textures
+    S without occluders: b_layers_syn_no_occluders
+    S without sensor model: b_layers_syn_no_sensor
+    S without wear: b_layers_syn_no_wear
+  exploratory:
+    # The tests and exploratory tests of e_b.
+    - {hypothesis: H3a, a: R layered, b: R flat, metrics: [miou], noninferior: {miou: 0.02}}
+    - {hypothesis: H3a, a: SR layered, b: SR flat, metrics: [miou], noninferior: {miou: 0.02}}
+    - {hypothesis: H3b, a: SR layered, b: R layered, metrics: [miou]}
+    - hypothesis: H3c
+      a: R layered
+      b: R layered 30 cm
+      metrics: [line_f1_3px]
+      superior_by: {line_f1_3px: 0.10}
+    - {a: S layered, b: R layered, metrics: [miou]}
+    - {a: M layered, b: R layered, metrics: [miou]}
+    - {a: SR layered, b: M layered, metrics: [miou]}
+    - {a: R layered, b: R layered 15 cm, metrics: [line_f1_3px]}
+    - {a: R layered 15 cm, b: R layered 30 cm, metrics: [line_f1_3px]}
+    - {a: R layered, b: R layered 30 cm, metrics: [line_f1_1px]}
+    # Post hoc: the labeled-layer mIoU and the control of H3a (e_b, e_b1p).
+    - {hypothesis: H3b, a: SR layered, b: R layered, metrics: [miou_labeled]}
+    - {a: R layered, b: R flat partial, metrics: [miou, miou_labeled]}
+    - {a: SR layered, b: SR flat partial, metrics: [miou, miou_labeled]}
+    - {a: R flat partial, b: R flat, metrics: [miou, miou_labeled]}
+    - {a: SR flat partial, b: SR flat, metrics: [miou, miou_labeled]}
+  differences:
+    - &layers
+      a: R layered
+      b: R flat
+      metrics: [iou_surface, iou_line, iou_crossing, iou_stop, iou_arrow, line_f1_3px,
+        inst_f1_crossing, inst_f1_stop, inst_f1_arrow]
+    - {<<: *layers, a: SR layered, b: SR flat}
+    - {<<: *layers, a: SR layered, b: R layered}
+    - {<<: *layers, a: R layered, b: R flat partial}
+    - {<<: *layers, a: SR layered, b: SR flat partial}
+    # E-B3 trains seed 0 only.
+    - &b3 {a: S layered, b: S without textures, metrics: [miou, line_f1_3px], seeds: [0]}
+    - {<<: *b3, b: S without occluders}
+    - {<<: *b3, b: S without sensor model}
+    - {<<: *b3, b: S without wear}

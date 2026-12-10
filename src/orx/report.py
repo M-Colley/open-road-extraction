@@ -343,12 +343,13 @@ def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | Non
 
 
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Collect and analyze a matrix. Phase 3 and Track B matrices (`report.kind: phase3` or
-    `track_b`) use `orx.analysis`, and E-A6 (`report.kind: missing`) uses `orx.conflate`."""
+    """Collect and analyze a matrix. Phase 3 and Track B matrices (`report.kind: phase3`,
+    `track_b`, or `t1`) use `orx.analysis`, and E-A6 (`report.kind: missing`) uses
+    `orx.conflate`."""
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
-    if m.report.get("kind") in ("phase3", "track_b"):
+    if m.report.get("kind") in ("phase3", "track_b", "t1"):
         from orx import analysis
 
         return analysis.run(m)

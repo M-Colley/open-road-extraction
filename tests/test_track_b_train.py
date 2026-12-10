@@ -139,3 +139,31 @@ def test_class_uniform_fit_with_centroids(env):
         check_run(fit(cfg, 0))
     finally:
         path.unlink()
+
+
+def test_eval_cache_follows_label_fingerprint(env):
+    import rasterio
+
+    cfg = make_cfg(env, "tb_fp", **{"data.fingerprint": "true"})
+    run = fit(cfg, 0)
+    out = evaluate_layers(cfg, 0, split="val", workers=1, device="cpu")
+    first = out["settings"]["labels"]
+    assert len(first) == 16
+    assert evaluate_layers(cfg, 0, split="val", workers=1, device="cpu") == out  # cached
+    val = pd.read_csv(env / "manifest.csv").query("split == 'val'")
+    path = env / val["mask"].iloc[0]
+    with rasterio.open(path) as src:
+        stack = src.read()
+        profile = src.profile
+    assert stack.shape[0] == 5 and stack.dtype == "uint8"
+    original = stack.copy()
+    stack[1] = (stack[1] + 1) % 2
+    try:
+        with rasterio.open(path, "w", **profile) as dst:
+            dst.write(stack)
+        changed = evaluate_layers(cfg, 0, split="val", workers=1, device="cpu")
+        assert changed["settings"]["labels"] != first
+        assert json.loads((run / "eval_val_best.json").read_text()) == changed
+    finally:
+        with rasterio.open(path, "w", **profile) as dst:
+            dst.write(original)

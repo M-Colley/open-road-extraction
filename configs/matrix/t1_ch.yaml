@@ -1,0 +1,5 @@
+# Gold test set T1, Swiss tiles: the comparisons of t1_nl on the target t1_ch.
+extends: t1_nl
+report:
+  target: t1_ch
+  targets: [t1_ch]

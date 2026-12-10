@@ -4,6 +4,7 @@ experiments:
   - b_flat_real_partial
   - b_flat_synreal_partial
 seeds: [0, 1, 2]
+eval_targets: [val, test] # T1 has its own matrices
 report:
   kind: track_b
   target: test # T2

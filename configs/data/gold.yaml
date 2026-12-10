@@ -2,6 +2,10 @@
 # Tiles of 512 px at 8 cm: 60 from the Zoetermeer test blocks and 20 of SWISSIMAGE 10 cm around
 # Winterthur, resampled to 8 cm by area interpolation.
 root: gold # relative to ORX_DATA_DIR
+# Evaluation (targets t1_nl and t1_ch): the tiles of annotator 1, written by `orx gold --stage
+# labels`, with the country as the split. The label hash enters the cached evaluations.
+manifest: manifest_annotator1.csv
+fingerprint: true
 tile_px: 512
 gsd_m: 0.08
 seed: 0

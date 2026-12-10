@@ -82,3 +82,38 @@ def test_e_a1_matrix_references_resolve():
     for t in r.tests:
         assert {t.a, t.b} <= set(r.groups)
         assert set(t.targets) <= set(r.targets)
+
+
+def test_runs_with_per_experiment_seeds(tmp_path):
+    entries = ["a", {"exp": "b", "seeds": [1]}, {"exp": "c", "seeds": [0, 2]}]
+    m = ablate.load_matrix(write_matrix(tmp_path / "m.yaml", experiments=entries, seeds=[0, 1]))
+    assert ablate.runs(m) == [("a", 0), ("c", 0), ("a", 1), ("b", 1)]
+
+
+def test_load_matrix_extends(tmp_path):
+    write_matrix(tmp_path / "base.yaml", name="basename", report={"kind": "t1", "seed": 0})
+    child = tmp_path / "child.yaml"
+    child.write_text(
+        OmegaConf.to_yaml(
+            OmegaConf.create(
+                {"extends": str(tmp_path / "base.yaml"), "seeds": [5], "report": {"seed": 7}}
+            )
+        )
+    )
+    m = ablate.load_matrix(child)
+    assert "extends" not in m
+    assert m.name == "child"
+    assert list(m.experiments) == ["a", "b"]
+    assert list(m.seeds) == [5]
+    assert m.report.kind == "t1" and m.report.seed == 7
+
+
+def test_run_eval_targets_override(fakes, tmp_path):
+    _, calls = fakes
+    path = write_matrix(tmp_path / "m2.yaml", eval_targets=["t9"])
+    ablate.run(path, stages=("eval",))
+    assert {c[2] for c in calls["eval"]} == {"t9"}
+    assert len(calls["eval"]) == 4
+    calls["eval"].clear()
+    ablate.run(write_matrix(tmp_path / "m3.yaml"), stages=("eval",))
+    assert {c[2] for c in calls["eval"]} == {"t1", "t2"}

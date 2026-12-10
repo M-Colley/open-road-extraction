@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 import rasterio
 import torch
+from omegaconf import OmegaConf
 
 from orx.config import load_config
 from orx.data import layer_dataset as ld
@@ -306,3 +307,21 @@ def test_missing_centroids_csv(tmp_path):
     cfg.data.train_sources = [{"root": str(other), "manifest": "manifest.csv"}]
     assert ld.train_dataset(cfg).point_layers == []
     assert ld.split_dataset(cfg, "val").class_uniform == 0.0
+
+
+def fingerprint_cfg(root):
+    return OmegaConf.create({"data": {"root": root.as_posix(), "manifest": "manifest.csv"}})
+
+
+def test_label_fingerprint(tmp_path):
+    root = make_root(tmp_path, n=4, splits=("train", "val", "val", "train"))
+    cfg = fingerprint_cfg(root)
+    val = ld.label_fingerprint(cfg, "val")
+    assert len(val) == 16 and int(val, 16) >= 0
+    assert ld.label_fingerprint(cfg, "val") == val
+    assert ld.label_fingerprint(cfg, "train") != val
+    lab = np.zeros((5, 96, 96), np.uint8)
+    lab[1, :10] = 1
+    write_labels(root / "labels" / "s2.tif", lab)
+    assert ld.label_fingerprint(cfg, "val") != val
+    assert ld.label_fingerprint(cfg, "train") == ld.label_fingerprint(cfg, "train")

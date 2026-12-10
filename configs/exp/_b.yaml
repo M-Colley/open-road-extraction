@@ -18,3 +18,6 @@ eval:
   targets:
     val: {data: nl, split: val}
     test: {data: nl, split: test} # T2: automatic labels of the held-out region
+    # T1: the gold tiles of annotator 1 (configs/data/gold.yaml), per country
+    t1_nl: {data: gold, split: nl}
+    t1_ch: {data: gold, split: ch}

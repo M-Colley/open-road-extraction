@@ -21,6 +21,7 @@ stop, arrow) are positive when any paint falls inside the pixel, so thin lines s
 
 from __future__ import annotations
 
+import hashlib
 import warnings
 from pathlib import Path
 
@@ -189,6 +190,18 @@ def _rows(src: DictConfig, split: str) -> pd.DataFrame:
     if rows.empty:
         raise ValueError(f"{src.root}/{src.manifest} has no rows for split '{split}'")
     return rows
+
+
+def label_fingerprint(cfg: DictConfig, split: str) -> str:
+    """Hash of the ids and label files of `split`. An evaluation on a data config with
+    `fingerprint: true` stores it, so that changed labels (the gold set T1) recompute it."""
+    src = DictConfig({"root": cfg.data.root, "manifest": cfg.data.manifest})
+    rows, root = _rows(src, split), _source_root(src)
+    h = hashlib.sha256()
+    for tid, mask in sorted(zip(rows["id"].astype(str), rows["mask"], strict=True)):
+        h.update(f"{tid}\0{mask}\0".encode())
+        h.update(hashlib.sha256((root / mask).read_bytes()).digest())
+    return h.hexdigest()[:16]
 
 
 def model_scale(cfg: DictConfig) -> float:

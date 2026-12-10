@@ -907,6 +907,60 @@ The control trains the flat head with the partial-label loss of Shi et al. (2021
 | SR flat partial | test | 3 | 0.383 ± 0.020 | 0.484 ± 0.018 | 0.837 ± 0.023 | 0.000 ± 0.000 | 0.140 ± 0.010 | 0.454 ± 0.075 | 0.940 ± 0.011 | 0.957 ± 0.010 | 0.000 ± 0.000 | 0.299 ± 0.070 | 0.406 ± 0.054 | 0.309 ± 0.060 |
 <!-- /table -->
 
+### Gold test set T1
+
+T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.yaml` and `configs/matrix/t1_ch.yaml`). Every test reports an unadjusted p-value, and every tile forms its own bootstrap group. The models predict each tile in one pass of 512 px. The comparisons of the post-hoc control and the tile mIoU over labeled layers follow the preregistered comparisons. The annotation by the user is pending, so the tables are empty.
+
+#### Dutch tiles: tile metrics
+
+<!-- table: t1_nl: chip metrics -->
+<!-- /table -->
+
+#### Dutch tiles: exploratory tests
+
+<!-- table: t1_nl: exploratory tests -->
+<!-- /table -->
+
+#### Dutch tiles: layer differences
+
+<!-- table: t1_nl: differences -->
+<!-- /table -->
+
+#### Dutch tiles: spurious markings
+
+<!-- table: t1_nl: spurious markings -->
+<!-- /table -->
+
+#### Dutch tiles: pooled metrics
+
+<!-- table: t1_nl: pooled metrics -->
+<!-- /table -->
+
+#### Swiss tiles: tile metrics
+
+<!-- table: t1_ch: chip metrics -->
+<!-- /table -->
+
+#### Swiss tiles: exploratory tests
+
+<!-- table: t1_ch: exploratory tests -->
+<!-- /table -->
+
+#### Swiss tiles: layer differences
+
+<!-- table: t1_ch: differences -->
+<!-- /table -->
+
+#### Swiss tiles: spurious markings
+
+<!-- table: t1_ch: spurious markings -->
+<!-- /table -->
+
+#### Swiss tiles: pooled metrics
+
+<!-- table: t1_ch: pooled metrics -->
+<!-- /table -->
+
 ### Compute
 
 <!-- table: phase5: compute -->

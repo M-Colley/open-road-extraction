@@ -3,7 +3,8 @@ comparisons, hypothesis decisions, and selections.
 
 `report.kind` selects the profile: `phase3` scores SpaceNet chips with `orx.metrics.tile_scores`
 and resamples zoom 15 blocks; `track_b` scores Dutch blocks with `orx.layer_metrics.layer_scores`
-and resamples 3 x 3 block groups. The `report` section of a matrix holds:
+and resamples 3 x 3 block groups; `t1` scores the tiles of the gold set T1 as `track_b` does
+and resamples single tiles, which do not overlap. The `report` section of a matrix holds:
 
 - `arms`: label to experiment. An arm uses the matrix seeds, or the `seeds` of a comparison.
 - `targets`: the evaluation targets of the arm summary, `target`: the target of the
@@ -30,7 +31,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -115,6 +116,15 @@ PROFILES = {
         "phase5",
     ),
 }
+
+
+def tile_groups() -> pd.Series:
+    """No group map: every tile is its own bootstrap group."""
+    return pd.Series(dtype=object)
+
+
+PROFILES["t1"] = replace(PROFILES["track_b"], blocks=tile_groups)
+LAYER_KINDS = ("track_b", "t1")
 
 
 def profile(m: DictConfig) -> Profile:
@@ -647,7 +657,7 @@ def analyze(m: DictConfig) -> dict[str, pd.DataFrame]:
         "hypotheses": decide(t),
         "aoi": aoi_summary(m, arms),
     }
-    if m.report.get("kind") == "track_b":
+    if m.report.get("kind") in LAYER_KINDS:
         out["spurious"] = spurious(m)
     # The outputs go through the same `results_dir` as the inputs (`orx.report`).
     d = report.results_dir() / m.name
