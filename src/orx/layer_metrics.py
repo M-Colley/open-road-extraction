@@ -159,12 +159,16 @@ def layer_tile_metrics(task: dict) -> dict:
 
 def layer_scores(df: pd.DataFrame) -> pd.DataFrame:
     """Per-tile scores. IoU is undefined without a positive pixel in the label or prediction.
-    Line F1 follows `orx.metrics.tile_scores`; instance F1 is undefined without instances."""
+    Line F1 follows `orx.metrics.tile_scores`; instance F1 is undefined without instances.
+    `miou_labeled` averages the layers with labeled positives, so a layer with predicted and no
+    labeled positives (IoU 0 in `miou`) does not enter it."""
     out = pd.DataFrame({"id": df["id"]})
     for name in LAYERS:
         denom = (df[f"{name}_tp"] + df[f"{name}_fp"] + df[f"{name}_fn"]).replace(0, np.nan)
         out[f"iou_{name}"] = df[f"{name}_tp"] / denom
     out["miou"] = out[[f"iou_{n}" for n in LAYERS]].mean(axis=1)
+    labeled = np.column_stack([(df[f"{n}_tp"] + df[f"{n}_fn"] > 0).to_numpy() for n in LAYERS])
+    out["miou_labeled"] = out[[f"iou_{n}" for n in LAYERS]].where(labeled).mean(axis=1)
     for tol in LINE_TOLS:
         n_ref, n_ext = df[f"line{tol}_ref_len"], df[f"line{tol}_ext_len"]
         comp = df[f"line{tol}_ref_matched"] / n_ref.replace(0, np.nan)

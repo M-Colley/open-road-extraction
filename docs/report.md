@@ -617,15 +617,17 @@ Nobody reviewed the candidates. The share of the unmatched candidate length that
 
 ## Phase 5: Track B layered road features
 
-The designs, hypotheses, and analysis plans of E-B1 to E-B4 are in `docs/preregistration.md`, committed in 0d7753f before the first Phase 5 training run. Every arm trains a U-Net with the ImageNet ResNet-34 encoder on the Dutch blocks. The arms of E-B1, E-B2, and E-B4 run three seeds, and the variants of E-B3 run seed 0. The test set T2 holds the automatic labels of the 800 Zoetermeer blocks. The gold set T1 waits for the user's decision on manual annotation. Tile metrics are averaged over the seeds of an arm. Each CI is a BCa bootstrap over groups of 3 x 3 blocks with 10,000 resamples.
+The designs, hypotheses, and analysis plans of E-B1 to E-B4 are in `docs/preregistration.md`, committed in 0d7753f before the first Phase 5 training run. Every arm trains a U-Net with the ImageNet ResNet-34 encoder on the Dutch blocks. The arms of E-B1, E-B2, and E-B4 run three seeds, and the variants of E-B3 run seed 0. The test set T2 holds the automatic labels of the 800 Zoetermeer blocks. The gold set T1 is ready for annotation by the user, and its protocol is fixed in `docs/preregistration.md`. Tile metrics are averaged over the seeds of an arm. Each CI is a BCa bootstrap over groups of 3 x 3 blocks with 10,000 resamples.
 
 ### Summary
 
-H3a and H3b are supported, and H3c is not supported. The surface layer carries the H3a effect, and fewer spurious markings carry the H3b effect.
+H3a and H3b are supported, and H3c is not supported. The surface layer carries the H3a effect, and fewer spurious markings carry the H3b effect. A post-hoc control attributes 66% of the H3a effect in R and 73% in SR to the use of partial labels. Fewer spurious markings of the layered head carry the rest.
 
 The layered head raises tile mIoU over the flat head by 0.271 [0.251, 0.290] with real training (R) and by 0.281 [0.264, 0.298] with synthetic pretraining and real fine-tuning (SR). Both lower bounds lie far above the non-inferiority bound of -0.02. Surface IoU rises by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers show no consistent difference. In R, line IoU changes by 0.001 [-0.001, 0.005], and arrow IoU changes by -0.005 [-0.011, -0.001].
 
 The flat head receives few surface labels. A flat pixel carries no label when its class depends on an unknown layer, and the marking layers are unknown on municipal paved ground. In the training blocks, the five flat classes other than background hold 86.9 M pixels, and the surface layer holds 483.8 M positive pixels (`results/data_nl/frequencies.csv`). The flat head thus learns the carriageway from about 18% of the pixels that the layered head learns from, mostly on Rijkswaterstaat roads. Its pooled test surface IoU is 0.279 ± 0.017, against 0.497 ± 0.020 for the layered head. The H3a test therefore combines two causes: the output structure of the heads and their use of partial labels.
+
+The post-hoc control separates the two causes. It trains the flat head with a partial-label loss, so the flat head learns from the same labels as the layered head. This loss raises the tile mIoU of the flat head by 0.179 [0.164, 0.194] in R and by 0.204 [0.187, 0.221] in SR, which is 66% and 73% of the H3a effect. The surface IoU of the flat partial head matches that of the layered head, with differences of 0.003 [-0.003, 0.009] in R and 0.003 [-0.005, 0.009] in SR. The layered head still exceeds the flat partial head in tile mIoU by 0.091 [0.082, 0.100] in R and by 0.077 [0.067, 0.086] in SR (both p < .001). Spurious marking layers carry this gap. The flat partial head predicts at least one spurious marking layer in 521.0 test blocks per run in R and in 414.7 in SR, against 230.7 and 159.0 for the layered head. A spurious crossing layer occurs in 438.3 and 373.0 blocks, against 66.3 and 57.0. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the control results, the layered head differs from the flat partial head by 0.002 [-0.004, 0.007] in R (p = .157) and by 0.000 [-0.007, 0.007] in SR (p = .941). Both CIs lie inside the H3a margin of 0.02. On the labeled layers of T2, the output structure thus brings no gain once both heads use partial labels. The partial-label loss does not supervise how the flat head splits the probability of a carriageway pixel with unknown markings among the five classes other than background. This freedom is one possible cause of the spurious crossings. T2 holds labeled crossings in 1 block, so only T1 can show whether these crossing predictions are false.
 
 SR layered raises tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13). No layer metric rises. Surface IoU changes by -0.005 [-0.010, 0.000], and line F1 at 3 px changes by -0.010 [-0.018, -0.004]. The gain in tile mIoU comes from fewer spurious markings. A marking layer with predicted positives and no labeled positives has an IoU of 0, which enters the tile mIoU. Labeled markings occur in 51 of the 800 test blocks. SR layered predicts at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On T2, the tile mIoU thus rewards the absence of false marking predictions in blocks without markings. The pooled mIoU is 0.385 ± 0.026 for SR layered and 0.379 ± 0.009 for R layered. The tile mIoU of single seeds ranges from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. Both ranges exceed the H3b effect. The bootstrap CI resamples blocks and keeps the seeds fixed.
 
@@ -637,7 +639,7 @@ E-B3 trains one seed per variant of the generator. The four variants reach tile 
 
 T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
 
-E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots (see Compute). Every arm kept three seeds.
+E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours, so Phase 5 used 23.39 GPU-hours in total (see Compute). Every arm kept three seeds.
 
 ### E-B1, E-B2, and E-B4: heads, regimes, and resolution
 
@@ -815,6 +817,95 @@ E-B3 compares S layered seed 0 with four variants of the generator. Each variant
 | S without wear | test | 1 | 0.094 | 0.222 | 0.232 | 0.000 | 0.001 | 0.013 | 0.410 | 0.423 | 0.000 | 0.001 | 0.007 | 0.060 |
 <!-- /table -->
 
+### Post-hoc control of H3a: flat heads with the partial-label loss
+
+The control trains the flat head with the partial-label loss of Shi et al. (2021, Medical Image Analysis 70), so it learns from the same labels as the layered head. The preregistration (subsection "Post-hoc control of H3a") fixed the arms and the comparisons after the E-B1 results and before the first run of the control. Every comparison is exploratory and reports an unadjusted p-value. The tile mIoU over labeled layers averages the layers with labeled positives. It was added after the control results. A spurious marking layer enters the tile mIoU as an IoU of 0 and stays out of this metric.
+
+#### Test tile metrics
+
+<!-- table: e_b1p: chip metrics -->
+| Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 0.366 [0.349, 0.382] | 0.455 [0.435, 0.479] | 0.191 [0.106, 0.302] | 0.000 | 0.058 [0.022, 0.116] | 0.056 [0.024, 0.116] |
+| R flat | 3 | 0.095 [0.076, 0.120] | 0.180 [0.148, 0.219] | 0.159 [0.091, 0.259] | 0.000 | 0.012 [0.004, 0.026] | 0.057 [0.025, 0.116] |
+| R flat partial | 3 | 0.275 [0.260, 0.292] | 0.452 [0.433, 0.475] | 0.162 [0.093, 0.262] | 0.000 | 0.024 [0.008, 0.050] | 0.059 [0.026, 0.118] |
+| SR layered | 3 | 0.386 [0.369, 0.403] | 0.450 [0.428, 0.476] | 0.232 [0.133, 0.347] | 0.000 | 0.043 [0.013, 0.093] | 0.063 [0.025, 0.126] |
+| SR flat | 3 | 0.105 [0.089, 0.126] | 0.204 [0.173, 0.240] | 0.156 [0.088, 0.248] | 0.000 | 0.033 [0.012, 0.065] | 0.027 [0.011, 0.057] |
+| SR flat partial | 3 | 0.309 [0.295, 0.325] | 0.448 [0.428, 0.469] | 0.253 [0.150, 0.381] | 0.000 | 0.031 [0.011, 0.073] | 0.085 [0.038, 0.156] |
+<!-- /table -->
+
+#### Exploratory tests
+
+<!-- table: e_b1p: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | R layered vs R flat partial | mIoU | superiority | 800 | 0 | 0.091 [0.082, 0.100] | 0.084 | 28769 | < .001 | 0.82 | favors R layered |
+|  | R layered vs R flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.002 [-0.004, 0.007] | 0.003 | 150559 | .157 | 0.06 | n.s. |
+|  | SR layered vs SR flat partial | mIoU | superiority | 800 | 0 | 0.077 [0.067, 0.086] | 0.065 | 43742 | < .001 | 0.73 | favors SR layered |
+|  | SR layered vs SR flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.000 [-0.007, 0.007] | 0.001 | 159314 | .941 | -0.00 | n.s. |
+|  | R flat partial vs R flat | mIoU | superiority | 800 | 0 | 0.179 [0.164, 0.194] | 0.176 | 8499 | < .001 | 0.95 | favors R flat partial |
+|  | R flat partial vs R flat | mIoU over labeled layers | superiority | 800 | 0 | 0.271 [0.249, 0.292] | 0.281 | 1931 | < .001 | 0.99 | favors R flat partial |
+|  | SR flat partial vs SR flat | mIoU | superiority | 800 | 0 | 0.204 [0.187, 0.221] | 0.195 | 6277 | < .001 | 0.96 | favors SR flat partial |
+|  | SR flat partial vs SR flat | mIoU over labeled layers | superiority | 800 | 0 | 0.243 [0.220, 0.266] | 0.246 | 6571 | < .001 | 0.96 | favors SR flat partial |
+<!-- /table -->
+
+#### Differences
+
+<!-- table: e_b1p: differences -->
+| Comparison | Metric | Pairs | Mean difference [95% CI] |
+|---|---|---|---|
+| R layered vs R flat partial | Surface IoU | 800 | 0.003 [-0.003, 0.009] |
+| R layered vs R flat partial | Line IoU | 197 | -0.007 [-0.013, -0.003] |
+| R layered vs R flat partial | Crossing IoU | 136 | 0.000 |
+| R layered vs R flat partial | Stop IoU | 95 | 0.005 [-0.001, 0.027] |
+| R layered vs R flat partial | Arrow IoU | 187 | -0.005 [-0.012, -0.001] |
+| R layered vs R flat partial | Line F1 (3 px) | 197 | -0.003 [-0.009, -0.001] |
+| R layered vs R flat partial | Crossing instance F1 | 74 | 0.000 |
+| R layered vs R flat partial | Stop instance F1 | 33 | 0.009 [-0.013, 0.045] |
+| R layered vs R flat partial | Arrow instance F1 | 111 | -0.015 [-0.030, -0.007] |
+| SR layered vs SR flat partial | Surface IoU | 800 | 0.003 [-0.005, 0.009] |
+| SR layered vs SR flat partial | Line IoU | 131 | -0.006 [-0.017, 0.002] |
+| SR layered vs SR flat partial | Crossing IoU | 117 | 0.000 |
+| SR layered vs SR flat partial | Stop IoU | 73 | -0.003 [-0.015, 0.003] |
+| SR layered vs SR flat partial | Arrow IoU | 114 | -0.011 [-0.025, -0.004] |
+| SR layered vs SR flat partial | Line F1 (3 px) | 131 | -0.005 [-0.016, 0.001] |
+| SR layered vs SR flat partial | Crossing instance F1 | 68 | 0.000 |
+| SR layered vs SR flat partial | Stop instance F1 | 41 | -0.022 [-0.059, -0.000] |
+| SR layered vs SR flat partial | Arrow instance F1 | 81 | -0.017 [-0.036, -0.006] |
+<!-- /table -->
+
+#### Spurious markings
+
+<!-- table: e_b1p: spurious markings -->
+| Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 800 | 106.3 | 66.3 | 50.7 | 129.7 | 230.7 |
+| R flat | 3 | 800 | 146.0 | 142.7 | 136.7 | 141.7 | 271.7 |
+| R flat partial | 3 | 800 | 151.3 | 438.3 | 116.7 | 161.7 | 521.0 |
+| SR layered | 3 | 800 | 62.3 | 57.0 | 47.3 | 69.3 | 159.0 |
+| SR flat | 3 | 800 | 142.7 | 261.7 | 89.3 | 254.0 | 403.0 |
+| SR flat partial | 3 | 800 | 60.0 | 373.0 | 86.3 | 84.0 | 414.7 |
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_b1p: pooled metrics -->
+| Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| R layered | val | 3 | 0.603 ± 0.010 | 0.551 ± 0.029 | 0.900 ± 0.006 | 0.746 ± 0.326 | 0.249 ± 0.377 | 0.572 ± 0.040 | 0.964 ± 0.003 | 0.979 ± 0.003 | 0.167 ± 0.289 | 0.222 ± 0.385 | 0.558 ± 0.012 | 0.436 ± 0.037 |
+| R layered | test | 3 | 0.379 ± 0.009 | 0.497 ± 0.020 | 0.820 ± 0.027 | 0.000 ± 0.000 | 0.220 ± 0.052 | 0.357 ± 0.048 | 0.935 ± 0.011 | 0.953 ± 0.011 | 0.000 ± 0.000 | 0.330 ± 0.051 | 0.312 ± 0.044 | 0.366 ± 0.034 |
+| R flat | val | 3 | 0.473 ± 0.071 | 0.311 ± 0.009 | 0.890 ± 0.009 | 0.352 ± 0.245 | 0.238 ± 0.209 | 0.573 ± 0.089 | 0.958 ± 0.007 | 0.973 ± 0.008 | 0.030 ± 0.052 | 0.254 ± 0.226 | 0.584 ± 0.074 | 0.141 ± 0.006 |
+| R flat | test | 3 | 0.299 ± 0.019 | 0.279 ± 0.017 | 0.783 ± 0.039 | 0.000 ± 0.000 | 0.081 ± 0.048 | 0.352 ± 0.076 | 0.907 ± 0.027 | 0.924 ± 0.028 | 0.000 ± 0.000 | 0.173 ± 0.129 | 0.309 ± 0.040 | 0.095 ± 0.003 |
+| R flat partial | val | 3 | 0.481 ± 0.037 | 0.528 ± 0.012 | 0.903 ± 0.009 | 0.018 ± 0.023 | 0.333 ± 0.185 | 0.621 ± 0.052 | 0.964 ± 0.002 | 0.979 ± 0.001 | 0.000 ± 0.000 | 0.389 ± 0.192 | 0.637 ± 0.094 | 0.360 ± 0.047 |
+| R flat partial | test | 3 | 0.353 ± 0.009 | 0.484 ± 0.008 | 0.816 ± 0.007 | 0.000 ± 0.000 | 0.111 ± 0.035 | 0.353 ± 0.025 | 0.929 ± 0.002 | 0.946 ± 0.002 | 0.000 ± 0.000 | 0.245 ± 0.038 | 0.314 ± 0.055 | 0.275 ± 0.051 |
+| SR layered | val | 3 | 0.476 ± 0.036 | 0.543 ± 0.042 | 0.886 ± 0.014 | 0.244 ± 0.172 | 0.160 ± 0.072 | 0.546 ± 0.134 | 0.960 ± 0.003 | 0.976 ± 0.003 | 0.000 ± 0.000 | 0.142 ± 0.056 | 0.551 ± 0.146 | 0.422 ± 0.068 |
+| SR layered | test | 3 | 0.385 ± 0.026 | 0.498 ± 0.042 | 0.824 ± 0.022 | 0.000 ± 0.000 | 0.163 ± 0.032 | 0.439 ± 0.159 | 0.935 ± 0.011 | 0.953 ± 0.011 | 0.000 ± 0.000 | 0.323 ± 0.025 | 0.405 ± 0.166 | 0.386 ± 0.066 |
+| SR flat | val | 3 | 0.403 ± 0.023 | 0.334 ± 0.003 | 0.886 ± 0.019 | 0.064 ± 0.053 | 0.294 ± 0.115 | 0.435 ± 0.050 | 0.956 ± 0.004 | 0.971 ± 0.002 | 0.000 ± 0.000 | 0.436 ± 0.289 | 0.428 ± 0.087 | 0.160 ± 0.016 |
+| SR flat | test | 3 | 0.296 ± 0.004 | 0.297 ± 0.010 | 0.774 ± 0.028 | 0.000 ± 0.000 | 0.141 ± 0.028 | 0.268 ± 0.063 | 0.900 ± 0.023 | 0.916 ± 0.024 | 0.000 ± 0.000 | 0.250 ± 0.065 | 0.222 ± 0.065 | 0.105 ± 0.013 |
+| SR flat partial | val | 3 | 0.456 ± 0.017 | 0.530 ± 0.018 | 0.895 ± 0.008 | 0.013 ± 0.010 | 0.222 ± 0.133 | 0.621 ± 0.041 | 0.962 ± 0.006 | 0.978 ± 0.006 | 0.000 ± 0.000 | 0.337 ± 0.210 | 0.598 ± 0.084 | 0.356 ± 0.048 |
+| SR flat partial | test | 3 | 0.383 ± 0.020 | 0.484 ± 0.018 | 0.837 ± 0.023 | 0.000 ± 0.000 | 0.140 ± 0.010 | 0.454 ± 0.075 | 0.940 ± 0.011 | 0.957 ± 0.010 | 0.000 ± 0.000 | 0.299 ± 0.070 | 0.406 ± 0.054 | 0.309 ± 0.060 |
+<!-- /table -->
+
 ### Compute
 
 <!-- table: phase5: compute -->
@@ -823,10 +914,12 @@ E-B3 compares S layered seed 0 with four variants of the generator. Each variant
 | Pilots | 3 | 0.71 | 0.00 |
 | E-B1, E-B2, and E-B4 | 2 | 17.23 | 0.00 |
 | E-B3 | 2 | 2.35 | 0.00 |
-| Total | 7 | 20.30 | 0.00 |
+| H3a control | 3 | 3.09 | 0.00 |
+| Total | 10 | 23.39 | 0.00 |
 <!-- /table -->
 
 ### Deviations
 
 1. The preregistration places the cost check after seed 0 of every `e_b` experiment. The batch ran unattended, so the check used the measured times after the batch. Seed 0 of every `e_b` experiment ended 5.43 h after the batch start, and the whole of Phase 5 used 20.30 GPU-hours. The cap of 60 GPU-hours was never reached, so every arm kept three seeds.
 2. The count of spurious markings was added after the results.
+3. The control of H3a was added after the E-B1 results. Its subsection of the preregistration precedes its first run. The tile mIoU over labeled layers was added after the control results.

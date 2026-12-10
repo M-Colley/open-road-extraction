@@ -18,11 +18,13 @@ report:
     SR layered: b_layers_synreal
     SR flat: b_flat_synreal
     SR flat partial: b_flat_synreal_partial
+  # miou_labeled (the tile mIoU over the layers with labeled positives) was added after the
+  # control results, to separate spurious marking layers from the labeled layers.
   exploratory:
-    - {a: R layered, b: R flat partial, metrics: [miou]}
-    - {a: SR layered, b: SR flat partial, metrics: [miou]}
-    - {a: R flat partial, b: R flat, metrics: [miou]}
-    - {a: SR flat partial, b: SR flat, metrics: [miou]}
+    - {a: R layered, b: R flat partial, metrics: [miou, miou_labeled]}
+    - {a: SR layered, b: SR flat partial, metrics: [miou, miou_labeled]}
+    - {a: R flat partial, b: R flat, metrics: [miou, miou_labeled]}
+    - {a: SR flat partial, b: SR flat, metrics: [miou, miou_labeled]}
   differences:
     - &layers
       a: R layered

@@ -430,6 +430,7 @@ TITLES = {
     "pred_width_px": "Width (px)",
     "miou": "mIoU",
     "miou_tile_mean": "Mean tile mIoU",
+    "miou_labeled": "mIoU over labeled layers",
     "iou_surface": "Surface IoU",
     "iou_line": "Line IoU",
     "iou_crossing": "Crossing IoU",

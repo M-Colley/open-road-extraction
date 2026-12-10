@@ -202,6 +202,15 @@ def test_nan_conventions_one_side_empty():
     assert s["line_f1_1px"] == 0.0 and s["inst_f1_stop"] == 0.0 and s["miou"] == 0.0
 
 
+def test_miou_labeled_skips_spurious_layers():
+    df = zero_counts()
+    df["surface_tp"], df["surface_fn"] = 3, 1  # IoU 0.75
+    df["crossing_fp"] = 4  # a predicted crossing without a labeled one has an IoU of 0
+    sc = lm.layer_scores(df)
+    assert sc.loc[0, "miou"] == pytest.approx(0.375)
+    assert sc.loc[0, "miou_labeled"] == pytest.approx(0.75)
+
+
 def test_summarize_pools_counts_over_tiles():
     df = zero_counts(2)
     df["surface_tp"] = [10, 0]

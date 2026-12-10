@@ -1,0 +1,30 @@
+{
+  "name": "b_flat_real_partial",
+  "seed": 1,
+  "target": "val",
+  "split": "val",
+  "ckpt": "best",
+  "settings": {
+    "threshold": 0.5,
+    "pad_multiple": 32,
+    "model_gsd_m": null
+  },
+  "n_tiles": 143,
+  "iou_surface": 0.5152293340019175,
+  "f1_surface": 0.680067792300628,
+  "iou_line": 0.9120685816936188,
+  "f1_line": 0.9540124140168154,
+  "iou_crossing": 0.002529591933242636,
+  "f1_crossing": 0.005046418486988818,
+  "iou_stop": 0.3017785427423982,
+  "f1_stop": 0.4636403702071397,
+  "iou_arrow": 0.5748785046728973,
+  "f1_arrow": 0.7300607671857197,
+  "miou": 0.46129691100881487,
+  "line_f1_1px": 0.9656956451048097,
+  "line_f1_3px": 0.9808314501216877,
+  "inst_f1_crossing": 0.0,
+  "inst_f1_stop": 0.5,
+  "inst_f1_arrow": 0.5348837209302325,
+  "miou_tile_mean": 0.30655546777450154
+}
