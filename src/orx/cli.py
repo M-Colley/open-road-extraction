@@ -160,6 +160,32 @@ def cmd_synth(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gold(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from orx.data import gold
+
+    cfg = gold.load_cfg()
+    if args.stage == "select":
+        tiles = gold.select(cfg, force=args.force)
+        by = tiles.groupby(["country", "rule"])
+        counts = by.agg(n=("tile", "size"), second=("second", "sum"))
+        print(counts)
+    elif args.stage == "tasks":
+        for path in gold.tasks(cfg, force=args.force):
+            print(path)
+    elif args.stage == "serve":
+        return gold.serve(cfg, args.annotator)
+    elif args.stage == "labels":
+        if not args.export:
+            raise SystemExit("orx gold --stage labels needs --export <Label Studio JSON file>")
+        table = gold.labels(cfg, Path(args.export), args.annotator)
+        print(table.drop(columns="note").to_string(index=False))
+    else:
+        print(gold.agreement(cfg).to_string(index=False))
+    return 0
+
+
 def cmd_split(args: argparse.Namespace) -> int:
     from orx.data.splits import run
 
@@ -224,6 +250,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="render every scene again")
     p.add_argument("overrides", nargs="*", help="config overrides such as textures=false")
     p.set_defaults(func=cmd_synth)
+
+    p = sub.add_parser("gold", help="gold test set T1: tiles, tasks, labels, agreement")
+    stages = ["select", "tasks", "serve", "labels", "agree"]
+    p.add_argument("--stage", required=True, choices=stages)
+    p.add_argument("--export", help="Label Studio JSON export (stage labels)")
+    p.add_argument(
+        "--annotator",
+        default="annotator1",
+        choices=["annotator1", "annotator2"],
+        help="Label Studio instance (stage serve) or label set (stage labels)",
+    )
+    p.add_argument("--force", action="store_true", help="recompute existing outputs")
+    p.set_defaults(func=cmd_gold)
 
     p = sub.add_parser("split", help="tile filter counts, block and LOCO splits, noise table")
     p.add_argument("--aoi", nargs="+", help="subset of areas; outputs then hold only these")

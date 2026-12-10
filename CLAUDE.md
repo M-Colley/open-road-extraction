@@ -27,7 +27,7 @@ Execute the phases in Section 10 of `docs/plan.md` in order. A phase starts only
 
 ## CLI
 
-Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report --matrix <yaml>`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `synth`, `train`, `eval`, `vectorize`, `ablate`, `report`, `smoke`. `orx data nl` and `orx labels --dataset nl` build Track B. `orx synth --name <set> --n <scenes> [--gallery <file>] [<key>=<value>]` renders synthetic layered scenes into `data/synth/<set>`. `orx eval --target <name>|all` evaluates the targets in `eval.targets`. `orx ablate --stage train|eval|m7|missing|all` runs one stage of a matrix; `m7` tunes the graph post-processing of the experiments listed under `m7`, and `missing` runs E-A6 (`orx.conflate`) for a matrix with a `missing` section. `orx vectorize --exp <name> --seed <n> [--m7]` writes the road graphs of a run as a GeoPackage. Add each command in the phase that needs it.
+Planned: `orx env [--benchmark]`, `orx data <source>`, `orx labels`, `orx split`, `orx card`, `orx train --exp <yaml> --seed <n>`, `orx eval`, `orx vectorize`, `orx ablate --matrix <yaml>`, `orx report --matrix <yaml>`, `orx smoke`. Implemented: `env`, `data`, `labels`, `split`, `card`, `synth`, `gold`, `train`, `eval`, `vectorize`, `ablate`, `report`, `smoke`. `orx data nl` and `orx labels --dataset nl` build Track B. `orx synth --name <set> --n <scenes> [--gallery <file>] [<key>=<value>]` renders synthetic layered scenes into `data/synth/<set>`. `orx eval --target <name>|all` evaluates the targets in `eval.targets`. `orx ablate --stage train|eval|m7|missing|all` runs one stage of a matrix; `m7` tunes the graph post-processing of the experiments listed under `m7`, and `missing` runs E-A6 (`orx.conflate`) for a matrix with a `missing` section. `orx vectorize --exp <name> --seed <n> [--m7]` writes the road graphs of a run as a GeoPackage. `orx gold --stage select|tasks|serve|labels|agree` builds the gold test set T1: tile selection, Label Studio tasks, Label Studio itself (`--annotator annotator1|annotator2`), label rasters from an export (`--export <file>`), and annotator agreement. Add each command in the phase that needs it.
 
 ## Layout
 
@@ -39,7 +39,7 @@ src/orx/
   optim.py graph.py vectorize.py conflate.py markings.py layer_metrics.py
   ablate.py report.py stats.py analysis.py figures.py
   data/{dataset,datamodule,synth_roads,download,spacenet,osm,deepglobe,massachusetts,tiles,labels,splits,noise,card,pseudo}.py
-  data/{nl,nl_labels,layer_dataset,synth_layers}.py   Track B
+  data/{nl,nl_labels,layer_dataset,synth_layers,gold}.py   Track B
   models/{dlinknet,factory,satlas}.py
   third_party/apls/   vendored CosmiQ APLS at a pinned commit with its license and PATCHES.md
   later: export

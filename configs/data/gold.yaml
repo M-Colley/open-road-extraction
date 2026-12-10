@@ -1,0 +1,34 @@
+# Gold test set T1 (docs/preregistration.md, section "Track B"; docs/annotation_guide.md).
+# Tiles of 512 px at 8 cm: 60 from the Zoetermeer test blocks and 20 of SWISSIMAGE 10 cm around
+# Winterthur, resampled to 8 cm by area interpolation.
+root: gold # relative to ORX_DATA_DIR
+tile_px: 512
+gsd_m: 0.08
+seed: 0
+second: 16 # tiles of the second annotator, in the proportions of the selection rules
+overpass_url: https://maps.mail.ru/osm/tools/overpass/api
+# Node rules. A marked crossing is a node with highway=crossing and crossing=marked or zebra,
+# crossing_ref=zebra, or a crossing:markings tag other than "no".
+crossing_values: [marked, zebra]
+signal_values: [traffic_signals, stop, give_way] # highway=...
+nl:
+  region: zoetermeer
+  counts: {crossing: 20, signal: 20, random: 20}
+  min_surface_frac: 0.1 # random tiles need this share of carriageway in the automatic labels
+ch:
+  # A 4,608 m square on the Swiss plateau, as large as a Dutch region. EPSG:2056 (LV95).
+  name: winterthur
+  crs: EPSG:2056
+  center: [2697000, 1262000]
+  side_m: 4608
+  counts: {crossing: 7, signal: 7, random: 6}
+  # Random tiles are centered on points of these OSM road classes and their links.
+  road_classes: [motorway, trunk, primary, secondary, tertiary, unclassified, residential]
+  # swisstopo OGD terms: free use including commercial use; the source is mandatory.
+  stac: https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissimage-dop10/items
+  sheet_m: 1000 # SWISSIMAGE sheets are 1 km squares; a tile lies inside one sheet
+# Annotation tool, run by `orx gold --stage serve` (Apache-2.0).
+label_studio: {version: 1.23.2, python: "3.12", port: 8080}
+# Rasterization of the annotations. A polyline label has a painted width, and its corridor adds
+# labels.tol_m of orx.data.nl_labels on each side, as in the automatic labels.
+widths_m: {line: 0.15, wide line: 0.5, stop line: 0.5, give way: 0.8}

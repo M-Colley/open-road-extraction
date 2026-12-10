@@ -12,12 +12,13 @@ This card lists every dataset, its license, and its role, and it describes the d
 | DeepGlobe roads (Kaggle mirror `balraj98/deepglobe-road-extraction-dataset`) | Training data for the DeepGlobe baseline | DigitalGlobe Internal Use License and Facebook Annotation License; both expired on 2019-07-31 | No redistribution | Downloaded; used by the user's decision of 2026-12-05; section "DeepGlobe roads" |
 | Massachusetts roads (Mnih, 2013), test split | Out-of-distribution test | No license stated at https://www.cs.toronto.edu/~vmnih/data/; the page asks for a citation of the thesis | No redistribution | Downloaded |
 | PDOK aerial orthophoto RGB 2026, 8 cm (WMS layer `2026_orthoHR`) | Track B imagery | CC BY 4.0, attribution "Beeldmateriaal Nederland" | With attribution | Downloaded; section "Track B: Netherlands" |
+| SWISSIMAGE 10 cm (swisstopo), 2025 flight, 20 windows of the Winterthur area | Swiss tiles of the gold test set | swisstopo terms of use for free geodata (OGD): free use including commercial use; the source is mandatory | With attribution "© swisstopo" | Downloaded; section "Gold test set T1" |
 | BGT (Basisregistratie Grootschalige Topografie), PDOK OGC API, seven collections | Surface labels (L0); paved and Rijkswaterstaat masks | CC0 1.0 | Yes | Downloaded |
 | Rijkswaterstaat Geografische Areaalregistratie (GDR), road markings | Marking labels (L1 to L4) | CC0 1.0 | Yes | Downloaded |
 | DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Phase 5; needs the user's registration |
 | Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Phase 5 |
 | Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project); backgrounds are PDOK windows under CC BY 4.0 | With the PDOK attribution | Generated; section "Track B: Netherlands" |
-| Gold test set | Final Track B evaluation | CC BY 4.0 (this project) | Yes | Phase 5; needs the user |
+| Gold test set T1 | Exploratory Track B test on municipal and Swiss roads | CC BY 4.0 (this project); images keep their source terms | Yes, with the image attributions | Tiles selected; annotation by the user; section "Gold test set T1" |
 
 Overture transportation segments are not used. Section "OSM snapshots" gives the reason.
 
@@ -350,3 +351,9 @@ The flat target takes the first positive layer in the order arrow, stop, line, c
 Five sets of 10,000 scenes each share their seeds. `full` uses every component. `no_textures`, `no_occluders`, `no_sensor`, and `no_wear` each switch one component off (E-B3). JPEG compression belongs to the sensor model, so the `no_sensor` scenes are PNG files.
 
 Known limits of the generator: junctions are two straight roads with rounded corners, without slip roads, roundabouts, or turn-lane tapers. Vehicles are flat top-down shapes without parallax. Tree crowns are single blobs, and building shadows are half-planes. Wear is noise based. All roads of a scene share one lane width.
+
+## Gold test set T1
+
+`orx gold --stage select` draws 80 tiles of 512 px at 8 cm (`results/gold/tiles.csv`). Sixty tiles are crops of the Zoetermeer test blocks. Twenty tiles are windows of SWISSIMAGE 10 cm around Winterthur from the 2025 flight, read from the cloud-optimized GeoTIFFs of the swisstopo STAC API and resampled to 8 cm by GDAL `average`. `results/gold/tiles.csv` holds the URL and the checksum of each source sheet. OSM nodes of crossings and signals and OSM roads choose the tile centers; the queries ran against the VK Maps Overpass instance on 2026-12-10. The tiles store no OSM data except node IDs.
+
+The swisstopo terms of use for free geodata were read on 2026-12-10 at https://www.swisstopo.admin.ch/ogd-conditions (version 1.3.2021, page published on 2022-08-26). They allow use, distribution, processing, and commercial use, and they require the source reference, such as "© swisstopo". SWISSIMAGE is not among the products with a different reference. The labels follow `docs/annotation_guide.md` and the protocol in `docs/preregistration.md` (subsection "Gold test set T1: annotation protocol").
