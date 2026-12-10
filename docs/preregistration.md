@@ -221,7 +221,7 @@ The report also gives the recall of deleted roads per road class of the deleted 
 
 ## Phase 5: Track B layered road features (H3a to H3c)
 
-This section was committed before the first Phase 5 training run. It covers E-B1 to E-B4. E-B5 (SAM 3) and E-B6 (lane-level geometry, H3d) get their own sections before their first runs. The matrix files are `configs/matrix/e_b.yaml` and `configs/matrix/e_b3.yaml`.
+This section was committed before the first Phase 5 training run. It covers E-B1 to E-B4. E-B5 (SAM 3) and E-B6 (lane-level geometry, H3d) get their own subsections before their first runs. The matrix files are `configs/matrix/e_b.yaml` and `configs/matrix/e_b3.yaml`.
 
 ### Hypotheses
 
@@ -362,6 +362,28 @@ The label raster of a tile follows the definitions of the automatic labels. L0 i
 Agreement uses the 16 tiles of both annotators. Per layer, it is the pixel IoU and Cohen's κ (`statsmodels`) over the pooled pixels, without the pixels that either annotation leaves unknown, for all tiles and per country. The first annotator's first 3 tiles form a pilot that checks the pipeline. A protocol change after the pilot is reported as a deviation, and the pilot tiles are then labeled again.
 
 The models predict each T1 tile alone in one pass, as a 512 px crop. T1 uses the metrics of the section Metrics and the tests of the section Analysis, with two changes. Every tile forms its own bootstrap group, because the tiles do not overlap. Every test reports an unadjusted p-value, because T1 is exploratory. The Dutch and the Swiss tiles are analyzed separately.
+
+### E-B5: SAM 3 zero-shot baseline
+
+This subsection was written on 2026-12-10, before any E-B5 code existed and before SAM 3 ran on project data. E-B5 is an exploratory baseline without a hypothesis. It measures how well a promptable foundation model segments the five layers without training on them. The trained arms of E-B1 to E-B4 serve as the reference.
+
+#### Model and prompts
+
+SAM 3 (Carion et al., 2025) runs through its transformers implementation (`Sam3Model` and `Sam3Processor`) with the checkpoint `facebook/sam3` at revision 3c879f39826c, in bf16 on the GPU. The newer SAM 3.1 ships as a checkpoint for the official SAM 3 repository. Each layer has one noun-phrase prompt: "road" for L0 surface, "lane line" for L1 lane line, "crosswalk" for L2 crossing, "stop line" for L3 stop or give-way line, and "arrow marking" for L4 arrow. The plan names no phrase for L3, so E-B5 adds "stop line". The sixth prompt of the plan, "road marking", covers every marking layer. Its prediction enters one secondary metric: the IoU against the union of the marking layers. A pixel of this union is positive when any marking layer is 1, negative when every marking layer is 0, and unknown otherwise.
+
+#### Inference
+
+A prompt yields instance masks with scores. The layer prediction is the union of the instances with a score above 0.5, each binarized at a mask probability of 0.5. These are the defaults of the image predictor of the official SAM 3 repository. A secondary analysis repeats every metric with the score threshold 0.3, the default of `Sam3Processor.post_process_instance_segmentation`. The model resizes every input to 1,008 px. A T1 tile of 512 px therefore enters whole. A T2 block of 1,920 px enters as four windows of 960 px without overlap, because one pass would shrink the block to 1,008 px. The predictions of the windows form the block prediction. This subsection fixes every prompt, threshold, and window size, so E-B5 needs no validation block.
+
+#### Metrics and comparisons
+
+E-B5 reports the metrics of E-B1 to E-B4 (subsection "Metrics") on the test blocks of T2 and on the Dutch and Swiss tiles of T1. Exploratory paired comparisons set SAM 3 against R layered on tile mIoU, the five layer IoUs, and tile line F1 at 3 px. R layered enters with the mean over its three seeds, as in rule 1 of the subsection "Analysis". Each comparison reports the two-sided Wilcoxon signed-rank test with an unadjusted p-value, the matched-pairs rank-biserial correlation r, and the 95% BCa CI of the mean tile difference with 10,000 resamples and seed 0. The bootstrap groups are the groups of 3 x 3 blocks on T2 and the single tiles on T1, as in the analysis of E-B1 to E-B4 and of T1.
+
+#### Compute and license
+
+E-B5 runs inference on 3,200 windows of T2 and 80 tiles of T1, each with six prompts. It may use 3 GPU-hours of the Phase 5 budget. The SAM License of the checkpoint goes to `docs/model_card.md` before the run. Every label stays free of SAM 3 output, because the gold set uses the automatic labels as pre-annotations (subsection "Gold test set T1: annotation protocol").
+
+E-B5 departs from section 7.5 of the plan in two points. It adds the prompt "stop line" for L3. It splits the T2 blocks into windows.
 
 ### E-B6: lane-level geometry (H3d)
 
