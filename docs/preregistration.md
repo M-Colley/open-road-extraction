@@ -362,3 +362,49 @@ The label raster of a tile follows the definitions of the automatic labels. L0 i
 Agreement uses the 16 tiles of both annotators. Per layer, it is the pixel IoU and Cohen's κ (`statsmodels`) over the pooled pixels, without the pixels that either annotation leaves unknown, for all tiles and per country. The first annotator's first 3 tiles form a pilot that checks the pipeline. A protocol change after the pilot is reported as a deviation, and the pilot tiles are then labeled again.
 
 The models predict each T1 tile alone in one pass, as a 512 px crop. T1 uses the metrics of the section Metrics and the tests of the section Analysis, with two changes. Every tile forms its own bootstrap group, because the tiles do not overlap. Every test reports an unadjusted p-value, because T1 is exploratory. The Dutch and the Swiss tiles are analyzed separately.
+
+### E-B6: lane-level geometry (H3d)
+
+This subsection was written on 2026-12-10, before any E-B6 code ran on project data and before the annotation of T1. E-B6 trains no model. It measures lane counts and lane widths with three pipelines, compares them with the annotation of T1, and tests H3d.
+
+#### Pipelines
+
+1. The OSM pipeline runs `netconvert --osm-files` with its default options (eclipse-sumo 1.29.0, the Python wheel of SUMO, Simulation of Urban Mobility). Its input is an Overpass extract of every way with a `highway` tag and its nodes. The extract covers a square around the tiles of each country with a margin of 200 m.
+2. The layer pipeline runs the lane model on the predicted layers of R layered, seeds 0, 1, and 2. R layered has the highest validation line F1 at 3 px of the layered arms (0.979; R layered 15 cm 0.977, SR layered 0.976). The flat arm R flat partial of the post-hoc control reaches the same value (0.979). The models predict each tile in one pass, as in the T1 evaluation, with the threshold of the evaluation.
+3. The gold layer pipeline runs the lane model on the label rasters of T1. It is exploratory. It separates the error of the lane model from the error of the predicted layers.
+
+The plan also names a pipeline from the Track A graph with OSM tags. That pipeline takes lane counts and lane widths from the same OSM tags and defaults as netconvert. It thus equals the OSM pipeline on the H3d metrics, and E-B6 leaves it out.
+
+#### Stations
+
+Stations lie on the OSM ways of the classes motorway, trunk, primary, secondary, tertiary, unclassified, residential, living_street, and service and their link classes, from the same extract. They follow each way every 5 m from its first node. A station counts when it lies inside a T1 tile and at least 10 m from every junction. A junction is a node with at least three edges in the graph of these ways. The cross-section of a station runs through it perpendicular to the way, up to 20 m on each side and inside the tile. Its strip extends 6 m along the way on each side of the cross-section. Every pipeline is measured at the same stations.
+
+#### Lane model
+
+The lane model measures one station on a surface raster and a set of line polylines.
+
+1. The carriageway interval is the run of surface pixels along the cross-section that contains the station, or else the nearest run within 5 m. Gaps below 0.5 m are closed first. Without such a run, the station has no carriageway.
+2. The line profile gives, for each lateral offset, the length of line within 0.25 m of that offset. It counts the parts of the polylines inside the strip that run within 30 degrees of the way. The boundaries are the maxima of the profile of at least 0.6 m that lie inside the interval and at least 0.5 m apart.
+3. The lanes are the gaps of at least 2.25 m between consecutive positions of the interval start, the boundaries, and the interval end. Narrower gaps, such as the strip between an edge line and the road edge, hold no lane. The lane count is the number of lanes, the lane width is their mean width, and the carriageway width is the length of the interval.
+
+The reference applies the lane model to L0 of the annotation of annotator 1 and to its `line` and `wide line` polylines. The layer pipeline applies it to the predicted L0 and to the paths of the skeleton of the predicted L1. The gold layer pipeline applies it to L0 and to the skeleton paths of L1 of the label raster. The OSM pipeline takes the SUMO edges that netconvert builds from the station's way, per direction the edge nearest to the station. It counts the lanes of these edges that admit passenger cars or buses. Its lane width is the mean width of these lanes, and its carriageway width is their summed width.
+
+A station enters the H3d tests when its reference carriageway ends at least 0.5 m before both ends of the cross-section and holds at least two lanes. These stations lie on marked carriageways. The lane model gives an unmarked carriageway one lane, and netconvert gives a two-way road at least one lane per direction. Stations with one reference lane enter the descriptive results only.
+
+#### Metrics
+
+Each station yields, per pipeline, the absolute lane count error, the lane count accuracy, the absolute lane width error, and the absolute carriageway width error against the reference. A pipeline without a carriageway at a station has no lanes and a carriageway width of 0. The lane width error is undefined where the pipeline finds no lane. The layer pipeline averages each station's metrics over its seeds with a defined value. A tile's metric is the mean over its stations with a defined value.
+
+A crossing instance is a reference `crossing` polygon, a component of L2 as in the instance F1 of the section Metrics, or for the OSM pipeline a marked crossing node of the extract by the tag rule of the tile selection. A stop instance is a reference `stop line` or `give way` polyline, a component of L3, or for the OSM pipeline the end of a SUMO edge at a junction, at the midpoint of the ends of its lanes. Matching is greedy by centroid distance and one to one within 5 m. The metrics are the mean centroid distance of the matched pairs, the recall, and for crossings the precision.
+
+#### Hypothesis tests
+
+H3d is tested on the Dutch tiles. Its family holds two tests over the H3d stations: the tile lane count error and the tile lane width error of the OSM pipeline minus those of the layer pipeline. A two-sided Wilcoxon signed-rank test compares the paired tiles (`scipy.stats.wilcoxon`, zero differences dropped). The effect size is the matched-pairs rank-biserial correlation r. The 95% CI of the mean tile difference is a BCa bootstrap over tiles with 10,000 resamples (seed 0). Holm correction runs over the two tests at α = 0.05. H3d holds on a metric when its Holm-adjusted p lies below 0.05 and r is positive. H3d is supported when it holds on both metrics and partially supported when it holds on one. A significant effect against the predicted direction contradicts H3d. A test needs at least 8 tiles with H3d stations. With fewer tiles, the results are descriptive and H3d stays untested.
+
+The Swiss tiles repeat both tests as exploratory tests with unadjusted p-values. The carriageway width error and the lane count accuracy are exploratory in both countries. The gold layer pipeline enters descriptive comparisons with the reference and with the layer pipeline. The stations with one reference lane, the crossings, and the stop instances are descriptive, with tile bootstrap CIs.
+
+#### Export
+
+The OpenDRIVE export covers the 3 x 3 block group of the Dutch test blocks with the most T1 tiles, the first group in sort order on ties. Seed 0 of R layered predicts the blocks of the group, each in one pass as in the T2 evaluation. The drivable OSM ways inside the group, split at junctions, form the segments. The lane model runs at the stations of each segment. A segment takes the median lane count, rounded half up, the median lane width, and the median carriageway width of its stations with lanes. A segment without such stations takes one lane per direction at the default lane width of netconvert. A way is one-way when its `oneway` tag is yes, true, 1, or -1, when it is a roundabout, or when it is a motorway or a motorway link. A two-way segment keeps at least one lane per direction, and an odd lane count gives the extra lane to the direction of the way. When a segment keeps more lanes than its stations show, its lane width is its carriageway width divided by its lane count. The nodes and segments go to netconvert as plain XML. netconvert writes the SUMO network and the OpenDRIVE file and builds the junction shapes and turn connections by its defaults. A GeoPackage holds the segments with their lanes. The export passes when `netconvert --opendrive-files` reads the OpenDRIVE file without error and every exported road keeps its lane count in the reimported network.
+
+The export departs from section 7.6 of the plan in four points. netconvert writes the OpenDRIVE file in place of scenariogeneration, because netconvert builds junction shapes and turn connections from georeferenced edges. The check reads the file with netconvert, because esmini and the CARLA server do not install as Python packages. The OSM ways give the segments and the junctions, because the Track A models trained on SpaceNet and are untested on Dutch imagery. The lane directions follow the OSM ways and right-hand traffic, and the export leaves the predicted arrows unused.
