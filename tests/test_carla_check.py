@@ -191,3 +191,49 @@ def test_ablate_skips_carla_without_section(monkeypatch):
 
     monkeypatch.setattr("orx.carla_check.run", boom)
     assert ablate.run("x") == []
+
+
+def test_server_check_never_uses_a_server_it_did_not_start(monkeypatch, tmp_path):
+    """A server of another process on the configured port keeps its world: the check starts its
+    own server on other ports and connects only to that one."""
+    busy = socket.socket()
+    busy.bind(("127.0.0.1", 0))
+    busy.listen()
+    port = busy.getsockname()[1]
+    calls = {}
+
+    class Proc:
+        def poll(self):
+            return None
+
+    def start(exe, p, log_path):
+        calls["start"] = p
+        return Proc()
+
+    def connect(host, p, timeout_s, proc):
+        calls["connect"] = (host, p)
+        raise RuntimeError("stop before the world request")
+
+    monkeypatch.setenv("ORX_CARLA_SERVER", "CarlaUnreal.exe")
+    monkeypatch.setattr(carla_check, "start_server", start)
+    monkeypatch.setattr(carla_check, "connect", connect)
+    monkeypatch.setattr(carla_check, "stop_server", lambda proc: calls.setdefault("stop", proc))
+    try:
+        with pytest.raises(RuntimeError, match="stop before"):
+            carla_check.server_check("<x/>", cfg(port), {}, {}, tmp_path)
+    finally:
+        busy.close()
+    assert calls["start"] > port
+    assert calls["connect"] == (carla_check.HOST, calls["start"])
+    assert isinstance(calls["stop"], Proc)
+
+
+def test_free_port_skips_a_taken_streaming_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen()
+    taken = s.getsockname()[1]
+    try:
+        assert carla_check.free_port(taken - 1) > taken
+    finally:
+        s.close()

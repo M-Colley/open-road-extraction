@@ -637,9 +637,11 @@ Synthetic scenes alone do not transfer to the Dutch imagery. S layered reaches a
 
 E-B3 trains one seed per variant of the generator. The four variants reach tile mIoUs between 0.048 and 0.076, and S layered reaches 0.079 with seed 0. The three seeds of S layered range from 0.058 to 0.079. The variant without the sensor model falls below this range, 0.031 [0.025, 0.040] below seed 0 of S layered. The variants without textures, occluders, and wear lie within the range. Every E-B3 model stays below a tile mIoU of 0.08 on the real test blocks.
 
+SAM 3 without training (E-B5) segments every layer with labeled pixels worse than R layered. Line IoU falls by 0.233 [0.158, 0.306], and arrow IoU falls by 0.276 [0.177, 0.366]. The prompt "stop line" finds no labeled stop line. The mean tile mIoU of SAM 3 still exceeds that of R layered by 0.026 [0.011, 0.041], because SAM 3 predicts spurious markings on 119 test blocks and R layered on 230.7.
+
 T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
 
-E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours, so Phase 5 used 23.72 GPU-hours in total (see Compute). Every arm kept three seeds.
+E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours. E-B5 used 0.84 GPU-hours, including 0.33 hours for its smoke check and the download of the checkpoint. Phase 5 used 24.56 GPU-hours in total (see Compute). Every arm kept three seeds.
 
 ### E-B1, E-B2, and E-B4: heads, regimes, and resolution
 
@@ -963,29 +965,72 @@ T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.
 
 ### E-B5: SAM 3 zero-shot baseline
 
+E-B5 follows its preregistration (`docs/preregistration.md`, subsection "E-B5: SAM 3 zero-shot baseline"). SAM 3 ran without training on the 800 test blocks of T2. R layered enters every comparison with the mean over its three seeds. Inference and metrics for both score thresholds took 1,721 s, and the run took 0.51 GPU-hours with the model load.
+
+SAM 3 segments every layer with labeled pixels worse than R layered. At the score threshold 0.5, R layered exceeds SAM 3 in surface IoU by 0.019 [0.008, 0.031], in line IoU by 0.233 [0.158, 0.306], in stop IoU by 0.242 [0.128, 0.430], in arrow IoU by 0.276 [0.177, 0.366], and in line F1 at 3 px by 0.064 [0.033, 0.107]. The prompt "stop line" found no labeled stop or give-way line, so the stop IoU of SAM 3 is 0. Crossing IoU is 0 for every arm on T2. The pooled mIoU of SAM 3 is 0.219, and that of R layered is 0.379.
+
+The mean tile mIoU favors SAM 3 by 0.026 [0.011, 0.041] (r = 0.17). The difference comes from the blocks without markings. A layer IoU is undefined when neither the label nor the prediction holds the layer, and tile mIoU averages the defined layers only. On a block whose label holds no marking, the tile mIoU of a model without spurious markings equals its surface IoU, and each spurious marking layer adds an IoU of 0. SAM 3 predicts spurious markings on 119 test blocks, and R layered on 230.7. Tile mIoU therefore rewards a model that predicts few markings.
+
+The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and raises the blocks with spurious markings to 347. The prompt "road marking" reaches a pooled IoU of 0.354 against the union of the marking layers at 0.5 and of 0.268 at 0.3. The comparisons on T1 wait for the annotation of T1.
+
 #### Test tile metrics
 
 <!-- table: e_b5: chip metrics -->
+| Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 0.366 [0.349, 0.382] | 0.455 [0.435, 0.479] | 0.191 [0.106, 0.302] | 0.000 | 0.058 [0.022, 0.116] | 0.056 [0.024, 0.116] |
+| SAM 3 | 1 | 0.392 [0.376, 0.408] | 0.436 [0.417, 0.458] | 0.310 [0.190, 0.442] | 0.000 | 0.000 | 0.184 [0.086, 0.278] |
+| SAM 3 at 0.3 | 1 | 0.320 [0.306, 0.334] | 0.422 [0.408, 0.437] | 0.149 [0.083, 0.237] | 0.000 | 0.000 | 0.211 [0.104, 0.304] |
 <!-- /table -->
 
 #### Exploratory tests
 
 <!-- table: e_b5: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | SAM 3 vs R layered | mIoU | superiority | 800 | 0 | 0.026 [0.011, 0.041] | 0.018 | 132556 | < .001 | 0.17 | favors SAM 3 |
+|  | SAM 3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.019 [-0.031, -0.008] | -0.025 | 128520 | < .001 | -0.20 | favors R layered |
+|  | SAM 3 vs R layered | Line IoU | superiority | 90 | 710 | -0.233 [-0.306, -0.158] | -0.239 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Crossing IoU | superiority | 12 | 788 | 0.000 | 0.000 |  |  |  | n.s. |
+|  | SAM 3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Arrow IoU | superiority | 23 | 777 | -0.276 [-0.366, -0.177] | -0.176 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Line F1 (3 px) | superiority | 89 | 711 | -0.064 [-0.107, -0.033] | 0.000 | 111 | < .001 | -0.83 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | mIoU | superiority | 800 | 0 | -0.046 [-0.062, -0.030] | -0.036 | 115127 | < .001 | -0.28 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.033 [-0.047, -0.020] | -0.027 | 116341 | < .001 | -0.27 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Line IoU | superiority | 136 | 664 | -0.155 [-0.219, -0.093] | 0.000 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Crossing IoU | superiority | 34 | 766 | 0.000 | 0.000 |  |  |  | n.s. |
+|  | SAM 3 at 0.3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Arrow IoU | superiority | 30 | 770 | -0.162 [-0.228, -0.086] | -0.122 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Line F1 (3 px) | superiority | 133 | 667 | -0.033 [-0.067, -0.015] | 0.000 | 123 | < .001 | -0.81 | favors R layered |
 <!-- /table -->
 
 #### Marking prompt
 
 <!-- table: e_b5: marking prompt -->
+| Arm | Score threshold | Target | Tiles with markings | Pooled IoU | Mean tile IoU | Inference and metrics (s) |
+|---|---|---|---|---|---|---|
+| SAM 3 | 0.5 | test | 185 | 0.354 | 0.111 | 1721 |
+| SAM 3 at 0.3 | 0.3 | test | 417 | 0.268 | 0.048 | 1721 |
 <!-- /table -->
 
 #### Spurious markings
 
 <!-- table: e_b5: spurious markings -->
+| Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 800 | 106.3 | 66.3 | 50.7 | 129.7 | 230.7 |
+| SAM 3 | 1 | 800 | 85.0 | 40.0 | 2.0 | 3.0 | 119.0 |
+| SAM 3 at 0.3 | 1 | 800 | 241.0 | 165.0 | 2.0 | 12.0 | 347.0 |
 <!-- /table -->
 
 #### Pooled metrics
 
 <!-- table: e_b5: pooled metrics -->
+| Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| R layered | test | 3 | 0.379 ± 0.009 | 0.497 ± 0.020 | 0.820 ± 0.027 | 0.000 ± 0.000 | 0.220 ± 0.052 | 0.357 ± 0.048 | 0.935 ± 0.011 | 0.953 ± 0.011 | 0.000 ± 0.000 | 0.330 ± 0.051 | 0.312 ± 0.044 | 0.366 ± 0.034 |
+| SAM 3 | test | 1 | 0.219 | 0.460 | 0.336 | 0.000 | 0.000 | 0.301 | 0.754 | 0.822 | 0.000 | 0.000 | 0.239 | 0.392 |
+| SAM 3 at 0.3 | test | 1 | 0.205 | 0.442 | 0.252 | 0.000 | 0.000 | 0.333 | 0.687 | 0.754 | 0.000 | 0.000 | 0.291 | 0.320 |
 <!-- /table -->
 
 ### E-B6: lane-level geometry
@@ -1040,7 +1085,10 @@ The user asked for a check in the driving simulator Car Learning to Act (CARLA) 
 | T1 (sandbox) | 1 | 0.26 | 0.00 |
 | E-B6 export | 2 | 0.04 | 0.00 |
 | E-B6 (sandbox) | 2 | 0.03 | 0.00 |
-| Total | 15 | 23.72 | 0.00 |
+| E-B5 (smoke) | 1 | 0.33 | 0.00 |
+| E-B5 | 1 | 0.51 | 0.00 |
+| E-B6 (CARLA) | 1 | 0.00 | 0.02 |
+| Total | 18 | 24.56 | 0.02 |
 <!-- /table -->
 
 ### Deviations

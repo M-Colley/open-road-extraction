@@ -16,8 +16,11 @@ Two checks find every exported road by the SUMO edge id that netconvert writes i
 Both compare the driving lanes of every road with the lanes of its SUMO edge: the lane count of
 every lane section, and the lane width at the middle of each section. A check passes when every
 road keeps its lane count; the server check also needs the settled vehicle. The server check starts
-the server that `ORX_CARLA_SERVER` names (the CarlaUnreal executable of a CARLA package) or uses a
-server at `carla.host:carla.port`. Without either it records `not run`.
+the server that `ORX_CARLA_SERVER` names (the CarlaUnreal executable of a CARLA package) on the
+first free ports from `carla.port` on, and stops it afterwards. Without `ORX_CARLA_SERVER` it
+records `not run`. It never connects to a server that it did not start: on 2026-12-10 an earlier
+version found port 2000 taken by the CARLA server of another experiment, connected to it, and
+replaced that server's world.
 
 `orx ablate --matrix e_b6 --stage carla` writes `data/lanes/export/carla_check.json`,
 `carla_roads.csv`, and `carla_server.log`.
@@ -110,6 +113,18 @@ def listening(host: str, port: int, timeout: float = 1.0) -> bool:
         return False
 
 
+HOST = "127.0.0.1"  # the check only talks to a server that it starts on this machine
+
+
+def free_port(start: int, tries: int = 100) -> int:
+    """The first base port from `start` on, in steps of 3, where the RPC port and the two ports
+    after it (streaming and secondary server) are free."""
+    for p in range(start, start + 3 * tries, 3):
+        if not any(listening(HOST, q) for q in (p, p + 1, p + 2)):
+            return p
+    raise RuntimeError(f"no free CARLA ports from {start} on")
+
+
 def start_server(exe: str, port: int, log_path: Path) -> subprocess.Popen:
     """Start a CARLA server without a window. The process gets its own group, so `stop_server`
     also ends the engine process that the launcher starts."""
@@ -193,31 +208,30 @@ def settle(world, cmap, ticks: int) -> dict:
 def server_check(
     xodr_text: str, c: DictConfig, ids: dict, widths: dict, out: Path
 ) -> tuple[dict, pd.DataFrame | None]:
-    """The standalone-mode check on a CARLA server; `not run` without a server."""
+    """The standalone-mode check on a CARLA server that this function starts and stops; `not
+    run` without `ORX_CARLA_SERVER`."""
     import carla
 
-    host, port, timeout_s = str(c.host), int(c.port), float(c.timeout_s)
-    exe, proc = os.environ.get("ORX_CARLA_SERVER"), None
-    if not listening(host, port):
-        if not exe:
-            return {"status": "not run", "reason": "no server: set ORX_CARLA_SERVER"}, None
-        proc = start_server(exe, port, out / "carla_server.log")
+    exe = os.environ.get("ORX_CARLA_SERVER")
+    if not exe:
+        return {"status": "not run", "reason": "no server: set ORX_CARLA_SERVER"}, None
+    port, timeout_s = free_port(int(c.port)), float(c.timeout_s)
+    proc = start_server(exe, port, out / "carla_server.log")
     try:
-        client, version = connect(host, port, timeout_s, proc)
+        client, version = connect(HOST, port, timeout_s, proc)
         t0 = time.monotonic()
         world = client.generate_opendrive_world(xodr_text, carla.OpendriveGenerationParameters())
         load_s = time.monotonic() - t0
         cmap = world.get_map()
         cmp = compare(carla_roads(cmap), ids, widths)
-        res = {"server": version, "load_s": round(load_s, 1), **summary(cmp)}
+        res = {"server": version, "port": port, "load_s": round(load_s, 1), **summary(cmp)}
         res["roads_total"] = len(cmap.get_roads())
         res["vehicle"] = settle(world, cmap, int(c.ticks))
         ok = res["passed"] and res["vehicle"]["on_road"]
         res["status"] = "passed" if ok else "failed"
         return res, cmp
     finally:
-        if proc is not None:
-            stop_server(proc)
+        stop_server(proc)
 
 
 def run(m: DictConfig, force: bool = False) -> dict:

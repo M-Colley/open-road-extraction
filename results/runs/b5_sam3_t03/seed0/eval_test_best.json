@@ -1,0 +1,48 @@
+{
+  "name": "b5_sam3_t03",
+  "seed": 0,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "settings": {
+    "version": 1,
+    "checkpoint": "facebook/sam3",
+    "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+    "prompts": [
+      "road",
+      "lane line",
+      "crosswalk",
+      "stop line",
+      "arrow marking",
+      "road marking"
+    ],
+    "score_threshold": 0.3,
+    "mask_threshold": 0.5,
+    "window": 960,
+    "transformers": "5.27.0"
+  },
+  "n_tiles": 800,
+  "iou_surface": 0.4423329438826681,
+  "f1_surface": 0.6133576103336253,
+  "iou_line": 0.25189129943243005,
+  "f1_line": 0.4024172059453245,
+  "iou_crossing": 0.0,
+  "f1_crossing": 0.0,
+  "iou_stop": 0.0,
+  "f1_stop": 0.0,
+  "iou_arrow": 0.33258592028453243,
+  "f1_arrow": 0.4991586887148245,
+  "miou": 0.2053620327199261,
+  "line_f1_1px": 0.6873494112784722,
+  "line_f1_3px": 0.7542782872138983,
+  "inst_f1_crossing": 0.0,
+  "inst_f1_stop": 0.0,
+  "inst_f1_arrow": 0.29069767441860467,
+  "miou_tile_mean": 0.3198544077650503,
+  "marking": {
+    "pooled_iou": 0.267511833926811,
+    "mean_tile_iou": 0.04827873995291755,
+    "tiles": 417
+  },
+  "seconds": 1720.7
+}

@@ -1,0 +1,4 @@
+arm,n_runs,tiles,line,crossing,stop,arrow,any
+R layered,3,800,106.333,66.3333,50.6667,129.667,230.667
+SAM 3,1,800,85,40,2,3,119
+SAM 3 at 0.3,1,800,241,165,2,12,347

@@ -19,8 +19,7 @@ export:
   ckpt: best
   target: test # the Dutch test blocks
 carla: # CARLA check of the export (orx.carla_check), asked for after the preregistration
-  host: localhost
-  port: 2000
+  port: 2000 # first port to try; the check starts its own server on the first free ports from here
   timeout_s: 900 # server start and world generation
   ticks: 100 # synchronous ticks of 0.05 s before the vehicle height is read
 report:
