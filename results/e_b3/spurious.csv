@@ -1,0 +1,6 @@
+arm,n_runs,tiles,line,crossing,stop,arrow,any
+S full,1,800,721,648,677,710,785
+S without textures,1,800,747,717,624,755,795
+S without occluders,1,800,743,620,0,721,790
+S without sensor model,1,800,747,779,496,768,798
+S without wear,1,800,746,778,740,752,799

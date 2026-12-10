@@ -1,0 +1,7 @@
+{
+  "max_steps": 10000,
+  "global_step": 10000,
+  "best_val_iou": 0.109593465924263,
+  "precision": "bf16-mixed",
+  "wall_s_last_session": 972.3
+}

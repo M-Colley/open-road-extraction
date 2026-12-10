@@ -1,0 +1,30 @@
+{
+  "name": "b_layers_syn_no_occluders",
+  "seed": 0,
+  "target": "val",
+  "split": "val",
+  "ckpt": "best",
+  "settings": {
+    "threshold": 0.5,
+    "pad_multiple": 32,
+    "model_gsd_m": null
+  },
+  "n_tiles": 143,
+  "iou_surface": 0.23172352276570063,
+  "f1_surface": 0.37625898748022735,
+  "iou_line": 0.30137961904003246,
+  "f1_line": 0.4631694159500458,
+  "iou_crossing": 0.041913013931362555,
+  "f1_crossing": 0.08045395991977432,
+  "iou_stop": 0.0,
+  "f1_stop": 0.0,
+  "iou_arrow": 0.012579981238536606,
+  "f1_arrow": 0.024847382866782355,
+  "miou": 0.11751922739512646,
+  "line_f1_1px": 0.5070907255378108,
+  "line_f1_3px": 0.5245981833991628,
+  "inst_f1_crossing": 0.02247191011235955,
+  "inst_f1_stop": 0.0,
+  "inst_f1_arrow": 0.007911392405063292,
+  "miou_tile_mean": 0.09266064951927237
+}

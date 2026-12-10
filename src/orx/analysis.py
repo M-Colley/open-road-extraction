@@ -68,6 +68,7 @@ LAYER_CHIP_METRICS = (
     "inst_f1_stop",
     "inst_f1_arrow",
 )
+MARKINGS = ("line", "crossing", "stop", "arrow")
 
 
 def track_b_blocks() -> pd.Series:
@@ -442,6 +443,26 @@ TITLES = {
 }
 
 
+def spurious(m: DictConfig) -> pd.DataFrame:
+    """Track B tiles of `report.target` where a marking layer holds predicted but no labeled
+    positives, per arm as the mean over its runs. Such a layer has an IoU of 0, which enters the
+    tile mIoU."""
+    r, rows = m.report, []
+    for arm, exp in r.arms.items():
+        counts = []
+        for seed in m.seeds:
+            t = run_tiles(run_name(exp), int(seed), r.target, r.ckpt)
+            if t is None:
+                continue
+            only = pd.DataFrame(
+                {k: (t[f"{k}_tp"] + t[f"{k}_fn"] == 0) & (t[f"{k}_fp"] > 0) for k in MARKINGS}
+            )
+            counts.append({"tiles": len(t), **only.sum(), "any": only.any(axis=1).sum()})
+        if counts:
+            rows.append({"arm": arm, "n_runs": len(counts), **pd.DataFrame(counts).mean()})
+    return pd.DataFrame(rows)
+
+
 def _num(v, digits: int = 3) -> str:
     return "" if pd.isna(v) else f"{v:.{digits}f}"
 
@@ -449,6 +470,8 @@ def _num(v, digits: int = 3) -> str:
 def _ci(mean, low, high) -> str:
     if pd.isna(mean):
         return ""
+    if pd.isna(low) and pd.isna(high):  # a constant metric has no bootstrap CI
+        return f"{mean:.3f}"
     return f"{mean:.3f} [{_num(low)}, {_num(high)}]"
 
 
@@ -583,6 +606,19 @@ def tables(m: DictConfig, out: dict[str, pd.DataFrame]) -> dict[str, str]:
         bodies[f"{m.name}: hypotheses"] = md(
             h.rename(columns=str.capitalize).rename(columns={"Holding": "Comparisons holding"})
         )
+    sp = out.get("spurious")
+    if sp is not None and not sp.empty:
+        names = {k: k.capitalize() for k in MARKINGS} | {"any": "Any marking layer"}
+        bodies[f"{m.name}: spurious markings"] = md(
+            pd.DataFrame(
+                {
+                    "Arm": sp.arm,
+                    "Runs": sp.n_runs,
+                    "Tiles": sp.tiles.map("{:.0f}".format),
+                    **{v: sp[k].map("{:.1f}".format) for k, v in names.items()},
+                }
+            )
+        )
     a = out["aoi"]
     if not a.empty:
         cols = [k for k in prof.aoi if k in a]
@@ -610,6 +646,8 @@ def analyze(m: DictConfig) -> dict[str, pd.DataFrame]:
         "hypotheses": decide(t),
         "aoi": aoi_summary(m, arms),
     }
+    if m.report.get("kind") == "track_b":
+        out["spurious"] = spurious(m)
     # The outputs go through the same `results_dir` as the inputs (`orx.report`).
     d = report.results_dir() / m.name
     d.mkdir(parents=True, exist_ok=True)

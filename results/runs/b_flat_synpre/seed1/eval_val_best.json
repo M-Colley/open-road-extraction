@@ -1,0 +1,30 @@
+{
+  "name": "b_flat_synpre",
+  "seed": 1,
+  "target": "val",
+  "split": "val",
+  "ckpt": "best",
+  "settings": {
+    "threshold": 0.5,
+    "pad_multiple": 32,
+    "model_gsd_m": null
+  },
+  "n_tiles": 143,
+  "iou_surface": 0.2470718705517659,
+  "f1_surface": 0.39624319397477736,
+  "iou_line": 0.28698683857104484,
+  "f1_line": 0.4459825539314596,
+  "iou_crossing": 0.0,
+  "f1_crossing": 0.0,
+  "iou_stop": 0.0,
+  "f1_stop": 0.0,
+  "iou_arrow": 0.013880151383521564,
+  "f1_arrow": 0.027380260604926477,
+  "miou": 0.10958777210126647,
+  "line_f1_1px": 0.5299506834469644,
+  "line_f1_3px": 0.5525821172507785,
+  "inst_f1_crossing": 0.0,
+  "inst_f1_stop": 0.0,
+  "inst_f1_arrow": 0.009761388286334056,
+  "miou_tile_mean": 0.07309770145060314
+}

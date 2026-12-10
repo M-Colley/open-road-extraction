@@ -1,0 +1,30 @@
+{
+  "name": "b_layers_synreal",
+  "seed": 2,
+  "target": "val",
+  "split": "val",
+  "ckpt": "best",
+  "settings": {
+    "threshold": 0.5,
+    "pad_multiple": 32,
+    "model_gsd_m": null
+  },
+  "n_tiles": 143,
+  "iou_surface": 0.54456768117645,
+  "f1_surface": 0.7051392927782478,
+  "iou_line": 0.8712985073183936,
+  "f1_line": 0.931223430052302,
+  "iou_crossing": 0.4071905375336691,
+  "f1_crossing": 0.578728362183755,
+  "iou_stop": 0.24214734437464305,
+  "f1_stop": 0.38988505747126434,
+  "iou_arrow": 0.39917384514634024,
+  "f1_arrow": 0.5705850585058506,
+  "miou": 0.4928755831098992,
+  "line_f1_1px": 0.9597100710501256,
+  "line_f1_3px": 0.976524772681675,
+  "inst_f1_crossing": 0.0,
+  "inst_f1_stop": 0.17391304347826086,
+  "inst_f1_arrow": 0.40350877192982454,
+  "miou_tile_mean": 0.4218501591127036
+}

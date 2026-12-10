@@ -1,0 +1,9 @@
+kind,hypothesis,a,b,runs_a,runs_b,metric,test,margin,n_chips,n_dropped,n_blocks,n_pairs,mean_diff,median_diff,r_rb,w,p,ci_low,ci_high,p_holm,favors_a,favors_b,noninferior,exceeds
+difference,,S full,S without textures,1,1,miou,superiority,,800,0,99,800,0.0134372,0.0038029,0.301049,111972,1.62554e-13,0.00770204,0.0206468,,True,False,,
+difference,,S full,S without textures,1,1,line_f1_3px,superiority,,800,29,99,771,-0.00427395,0,-0.654902,220,5.5719e-05,-0.00890949,-0.00186775,,False,True,,
+difference,,S full,S without occluders,1,1,miou,superiority,,800,0,99,800,0.00302709,0.000644143,0.0224093,156219,0.583183,-0.00247792,0.00969372,,False,False,,
+difference,,S full,S without occluders,1,1,line_f1_3px,superiority,,800,34,99,766,-2.33222e-05,0,0.270588,465,0.0958747,-0.00355078,0.0019514,,False,False,,
+difference,,S full,S without sensor model,1,1,miou,superiority,,800,0,99,800,0.0308757,0.0149116,0.81005,30354,1.45918e-87,0.0251844,0.0395597,,True,False,,
+difference,,S full,S without sensor model,1,1,line_f1_3px,superiority,,800,30,99,770,0.00535063,0,0.612549,247,0.000163506,0.00196756,0.0120622,,True,False,,
+difference,,S full,S without wear,1,1,miou,superiority,,800,0,99,800,0.0188406,0.0027403,0.330031,107061,6.39464e-16,0.0134351,0.0268144,,True,False,,
+difference,,S full,S without wear,1,1,line_f1_3px,superiority,,800,30,99,770,-0.00212086,0,-0.251765,477,0.121297,-0.00516943,-0.0008053,,False,False,,

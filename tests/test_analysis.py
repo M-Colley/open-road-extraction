@@ -850,3 +850,21 @@ def test_analyze_writes_where_report_reads(tmp_path, monkeypatch):
     write_run(tmp_path, "exp_a", 0, "test", arm_a_df())
     analysis.analyze(matrix(arms={"A": "exp_a"}, targets=["test"]))
     assert (tmp_path / "t" / "arms.csv").is_file()
+
+
+def test_spurious_counts_marking_layers_without_labels(root):
+    cols = {f"{k}_{c}": 0 for k in analysis.MARKINGS for c in ("tp", "fp", "fn")}
+    df = pd.DataFrame([cols] * 3)
+    df.insert(0, "id", ["t0", "t1", "t2"])
+    df.loc[0, "line_fp"] = 5  # predicted line without a labeled line counts
+    df.loc[1, ["stop_fp", "stop_fn"]] = 5  # a labeled stop line does not count
+    df.loc[2, ["arrow_fp", "crossing_fp"]] = 1  # two layers in one tile
+    for seed in (0, 1):
+        d = root / "runs" / "exp_a" / f"seed{seed}"
+        d.mkdir(parents=True)
+        df.to_csv(d / "eval_test_best_tiles.csv", index=False)
+    s = analysis.spurious(matrix(kind="track_b", arms={"A": "exp_a", "B": "exp_b"}))
+    assert s.arm.tolist() == ["A"]  # B has no runs
+    row = s.iloc[0]
+    assert (row.n_runs, row.tiles) == (2, 3)
+    assert [row[k] for k in (*analysis.MARKINGS, "any")] == [1, 1, 0, 1, 2]

@@ -1,0 +1,30 @@
+{
+  "name": "b_layers_gsd30",
+  "seed": 1,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "settings": {
+    "threshold": 0.5,
+    "pad_multiple": 32,
+    "model_gsd_m": 0.3
+  },
+  "n_tiles": 800,
+  "iou_surface": 0.5735766120964252,
+  "f1_surface": 0.7290100878307637,
+  "iou_line": 0.4654918989334274,
+  "f1_line": 0.6352705180727488,
+  "iou_crossing": 0.0,
+  "f1_crossing": 0.0,
+  "iou_stop": 0.05371616980354444,
+  "f1_stop": 0.10195567144719687,
+  "iou_arrow": 0.42295217373786215,
+  "f1_arrow": 0.5944713835698864,
+  "miou": 0.3031473709142518,
+  "line_f1_1px": 0.9002518500239709,
+  "line_f1_3px": 0.9400428612162518,
+  "inst_f1_crossing": 0.0,
+  "inst_f1_stop": 0.0,
+  "inst_f1_arrow": 0.26246719160104987,
+  "miou_tile_mean": 0.5028441752877221
+}

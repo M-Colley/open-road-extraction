@@ -614,3 +614,219 @@ Nobody reviewed the candidates. The share of the unmatched candidate length that
 | Shanghai | 0.862 | 0.884 | 0.590 | 0.650 |
 | Vegas | 0.776 | 0.761 | 0.944 | 0.942 |
 <!-- /table -->
+
+## Phase 5: Track B layered road features
+
+The designs, hypotheses, and analysis plans of E-B1 to E-B4 are in `docs/preregistration.md`, committed in 0d7753f before the first Phase 5 training run. Every arm trains a U-Net with the ImageNet ResNet-34 encoder on the Dutch blocks. The arms of E-B1, E-B2, and E-B4 run three seeds, and the variants of E-B3 run seed 0. The test set T2 holds the automatic labels of the 800 Zoetermeer blocks. The gold set T1 waits for the user's decision on manual annotation. Tile metrics are averaged over the seeds of an arm. Each CI is a BCa bootstrap over groups of 3 x 3 blocks with 10,000 resamples.
+
+### Summary
+
+H3a and H3b are supported, and H3c is not supported. The surface layer carries the H3a effect, and fewer spurious markings carry the H3b effect.
+
+The layered head raises tile mIoU over the flat head by 0.271 [0.251, 0.290] with real training (R) and by 0.281 [0.264, 0.298] with synthetic pretraining and real fine-tuning (SR). Both lower bounds lie far above the non-inferiority bound of -0.02. Surface IoU rises by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers show no consistent difference. In R, line IoU changes by 0.001 [-0.001, 0.005], and arrow IoU changes by -0.005 [-0.011, -0.001].
+
+The flat head receives few surface labels. A flat pixel carries no label when its class depends on an unknown layer, and the marking layers are unknown on municipal paved ground. In the training blocks, the five flat classes other than background hold 86.9 M pixels, and the surface layer holds 483.8 M positive pixels (`results/data_nl/frequencies.csv`). The flat head thus learns the carriageway from about 18% of the pixels that the layered head learns from, mostly on Rijkswaterstaat roads. Its pooled test surface IoU is 0.279 ± 0.017, against 0.497 ± 0.020 for the layered head. The H3a test therefore combines two causes: the output structure of the heads and their use of partial labels.
+
+SR layered raises tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13). No layer metric rises. Surface IoU changes by -0.005 [-0.010, 0.000], and line F1 at 3 px changes by -0.010 [-0.018, -0.004]. The gain in tile mIoU comes from fewer spurious markings. A marking layer with predicted positives and no labeled positives has an IoU of 0, which enters the tile mIoU. Labeled markings occur in 51 of the 800 test blocks. SR layered predicts at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On T2, the tile mIoU thus rewards the absence of false marking predictions in blocks without markings. The pooled mIoU is 0.385 ± 0.026 for SR layered and 0.379 ± 0.009 for R layered. The tile mIoU of single seeds ranges from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. Both ranges exceed the H3b effect. The bootstrap CI resamples blocks and keeps the seeds fixed.
+
+At a ground sample distance (GSD) of 30 cm, line F1 at 3 px falls by 0.030 [0.015, 0.056] (Holm p < .001, r = 0.84). The lower bound lies below the preregistered drop of 0.10, so H3c is not supported. The test pairs 84 tiles. The other 716 tiles have no line F1 in any run of one arm. The pooled line F1 at 3 px falls from 0.953 to 0.926, and the pooled line IoU falls from 0.820 to 0.454. The 30 cm model therefore places line pixels less precisely, and the tolerance of 3 px (24 cm) absorbs most of this error. At 1 px, line F1 falls by 0.048 [0.029, 0.077] in the exploratory test. The 15 cm arm reaches the highest pooled line F1 at 3 px (0.964 ± 0.010). The 30 cm arm reaches the highest tile mIoU (0.460) and predicts spurious markings in the fewest blocks (41.7). Its crop of 512 px covers a whole block of 153.6 m.
+
+Synthetic scenes alone do not transfer to the Dutch imagery. S layered reaches a tile mIoU of 0.071 and a pooled line IoU of 0.233 ± 0.042. It predicts spurious markings in 791.0 of the 800 test blocks. Mixed batches (M) change tile mIoU by -0.093 [-0.111, -0.073] against R layered. The pooled surface IoU of M layered is 0.381 ± 0.088, against 0.497 ± 0.020 for R layered. SR layered exceeds M layered by 0.113 [0.096, 0.129].
+
+E-B3 trains one seed per variant of the generator. The four variants reach tile mIoUs between 0.048 and 0.076, and S layered reaches 0.079 with seed 0. The three seeds of S layered range from 0.058 to 0.079. The variant without the sensor model falls below this range, 0.031 [0.025, 0.040] below seed 0 of S layered. The variants without textures, occluders, and wear lie within the range. Every E-B3 model stays below a tile mIoU of 0.08 on the real test blocks.
+
+T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
+
+E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots (see Compute). Every arm kept three seeds.
+
+### E-B1, E-B2, and E-B4: heads, regimes, and resolution
+
+R trains on real blocks, S on synthetic scenes, SR on synthetic scenes and then on real blocks, and M on mixed batches. The 15 cm and 30 cm arms train R with the layered head at a coarser model GSD and are scored on the 8 cm labels. `docs/preregistration.md` defines the arms in the section on regimes and arms.
+
+#### Test tile metrics
+
+<!-- table: e_b: chip metrics -->
+| Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 0.366 [0.349, 0.382] | 0.455 [0.435, 0.479] | 0.191 [0.106, 0.302] | 0.000 | 0.058 [0.022, 0.116] | 0.056 [0.024, 0.116] |
+| R flat | 3 | 0.095 [0.076, 0.120] | 0.180 [0.148, 0.219] | 0.159 [0.091, 0.259] | 0.000 | 0.012 [0.004, 0.026] | 0.057 [0.025, 0.116] |
+| SR layered | 3 | 0.386 [0.369, 0.403] | 0.450 [0.428, 0.476] | 0.232 [0.133, 0.347] | 0.000 | 0.043 [0.013, 0.093] | 0.063 [0.025, 0.126] |
+| SR flat | 3 | 0.105 [0.089, 0.126] | 0.204 [0.173, 0.240] | 0.156 [0.088, 0.248] | 0.000 | 0.033 [0.012, 0.065] | 0.027 [0.011, 0.057] |
+| S layered | 3 | 0.071 [0.060, 0.085] | 0.237 [0.214, 0.265] | 0.049 [0.026, 0.084] | 0.000 | 0.001 [0.000, 0.004] | 0.008 [0.003, 0.019] |
+| M layered | 3 | 0.273 [0.253, 0.297] | 0.318 [0.290, 0.352] | 0.283 [0.166, 0.412] | 0.000 | 0.094 [0.034, 0.193] | 0.140 [0.063, 0.244] |
+| R layered 15 cm | 3 | 0.432 [0.414, 0.452] | 0.475 [0.452, 0.500] | 0.325 [0.193, 0.475] | 0.000 | 0.036 [0.011, 0.114] | 0.094 [0.040, 0.189] |
+| R layered 30 cm | 3 | 0.460 [0.442, 0.478] | 0.491 [0.470, 0.514] | 0.452 [0.286, 0.603] | 0.000 | 0.000 | 0.121 [0.068, 0.178] |
+<!-- /table -->
+
+#### Hypothesis tests
+
+<!-- table: e_b: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H3a | R layered vs R flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.271 [0.251, 0.290] | 0.267 | 2242 |  | 0.99 | non-inferior |
+| H3a | SR layered vs SR flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.281 [0.264, 0.298] | 0.275 | 1162 |  | 0.99 | non-inferior |
+| H3b | SR layered vs R layered | mIoU | superiority | 800 | 0 | 0.020 [0.011, 0.031] | 0.003 | 139571 | .002 | 0.13 | favors SR layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | superiority | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 | < .001 | 0.84 | favors R layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | margin (0.1) | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 |  | 0.84 | not shown |
+<!-- /table -->
+
+<!-- table: e_b: hypotheses -->
+| Hypothesis | Comparisons | Comparisons holding | Status | Contradicted |
+|---|---|---|---|---|
+| H3a | 2 | 2 | supported |  |
+| H3b | 1 | 1 | supported |  |
+| H3c | 1 | 0 | not supported |  |
+<!-- /table -->
+
+#### Exploratory tests
+
+<!-- table: e_b: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H3a | R layered vs R flat | mIoU | superiority | 800 | 0 | 0.271 [0.251, 0.290] | 0.267 | 2242 | < .001 | 0.99 | favors R layered |
+| H3a | SR layered vs SR flat | mIoU | superiority | 800 | 0 | 0.281 [0.264, 0.298] | 0.275 | 1162 | < .001 | 0.99 | favors SR layered |
+|  | S layered vs R layered | mIoU | superiority | 800 | 0 | -0.295 [-0.310, -0.279] | -0.290 | 994 | < .001 | -0.99 | favors R layered |
+|  | M layered vs R layered | mIoU | superiority | 800 | 0 | -0.093 [-0.111, -0.073] | -0.106 | 62930 | < .001 | -0.61 | favors R layered |
+|  | SR layered vs M layered | mIoU | superiority | 800 | 0 | 0.113 [0.096, 0.129] | 0.119 | 36350 | < .001 | 0.77 | favors SR layered |
+|  | R layered vs R layered 15 cm | Line F1 (3 px) | superiority | 122 | 678 | -0.004 [-0.011, 0.001] | 0.000 | 447 | .066 | -0.30 | n.s. |
+|  | R layered 15 cm vs R layered 30 cm | Line F1 (3 px) | superiority | 84 | 716 | 0.035 [0.020, 0.063] | 0.012 | 40 | < .001 | 0.94 | favors R layered 15 cm |
+|  | R layered vs R layered 30 cm | Line F1 (1 px) | superiority | 84 | 716 | 0.048 [0.029, 0.077] | 0.025 | 40 | < .001 | 0.94 | favors R layered |
+<!-- /table -->
+
+#### Layer differences
+
+<!-- table: e_b: differences -->
+| Comparison | Metric | Pairs | Mean difference [95% CI] |
+|---|---|---|---|
+| R layered vs R flat | Surface IoU | 800 | 0.275 [0.253, 0.297] |
+| R layered vs R flat | Line IoU | 189 | 0.001 [-0.001, 0.004] |
+| R layered vs R flat | Crossing IoU | 115 | 0.000 |
+| R layered vs R flat | Stop IoU | 94 | 0.008 [-0.002, 0.030] |
+| R layered vs R flat | Arrow IoU | 174 | -0.005 [-0.011, -0.001] |
+| R layered vs R flat | Line F1 (3 px) | 189 | 0.002 [0.001, 0.005] |
+| R layered vs R flat | Crossing instance F1 | 66 | 0.000 |
+| R layered vs R flat | Stop instance F1 | 40 | 0.021 [-0.003, 0.061] |
+| R layered vs R flat | Arrow instance F1 | 123 | -0.009 [-0.020, -0.004] |
+| SR layered vs SR flat | Surface IoU | 800 | 0.247 [0.227, 0.268] |
+| SR layered vs SR flat | Line IoU | 177 | -0.001 [-0.006, 0.006] |
+| SR layered vs SR flat | Crossing IoU | 118 | 0.000 |
+| SR layered vs SR flat | Stop IoU | 75 | -0.008 [-0.027, 0.002] |
+| SR layered vs SR flat | Arrow IoU | 164 | -0.007 [-0.019, -0.002] |
+| SR layered vs SR flat | Line F1 (3 px) | 177 | -0.002 [-0.008, 0.003] |
+| SR layered vs SR flat | Crossing instance F1 | 75 | 0.000 |
+| SR layered vs SR flat | Stop instance F1 | 37 | -0.025 [-0.069, 0.001] |
+| SR layered vs SR flat | Arrow instance F1 | 118 | -0.008 [-0.027, -0.000] |
+| SR layered vs R layered | Surface IoU | 800 | -0.005 [-0.010, 0.000] |
+| SR layered vs R layered | Line IoU | 148 | -0.008 [-0.016, -0.003] |
+| SR layered vs R layered | Crossing IoU | 65 | 0.000 |
+| SR layered vs R layered | Stop IoU | 59 | -0.003 [-0.021, 0.008] |
+| SR layered vs R layered | Arrow IoU | 125 | -0.007 [-0.025, -0.001] |
+| SR layered vs R layered | Line F1 (3 px) | 148 | -0.010 [-0.018, -0.004] |
+| SR layered vs R layered | Crossing instance F1 | 35 | 0.000 |
+| SR layered vs R layered | Stop instance F1 | 26 | -0.026 [-0.091, 0.012] |
+| SR layered vs R layered | Arrow instance F1 | 88 | -0.004 [-0.024, 0.005] |
+<!-- /table -->
+
+#### Spurious markings
+
+Each count gives the test blocks per run, averaged over the seeds, where a marking layer holds predicted positives and no labeled positives. The count was added after the results.
+
+<!-- table: e_b: spurious markings -->
+| Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
+|---|---|---|---|---|---|---|---|
+| R layered | 3 | 800 | 106.3 | 66.3 | 50.7 | 129.7 | 230.7 |
+| R flat | 3 | 800 | 146.0 | 142.7 | 136.7 | 141.7 | 271.7 |
+| SR layered | 3 | 800 | 62.3 | 57.0 | 47.3 | 69.3 | 159.0 |
+| SR flat | 3 | 800 | 142.7 | 261.7 | 89.3 | 254.0 | 403.0 |
+| S layered | 3 | 800 | 736.0 | 693.7 | 667.7 | 727.3 | 791.0 |
+| M layered | 3 | 800 | 53.7 | 36.0 | 34.3 | 37.7 | 107.7 |
+| R layered 15 cm | 3 | 800 | 45.3 | 17.0 | 4.7 | 47.3 | 92.0 |
+| R layered 30 cm | 3 | 800 | 27.3 | 7.7 | 4.7 | 11.3 | 41.7 |
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_b: pooled metrics -->
+| Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| R layered | val | 3 | 0.603 ± 0.010 | 0.551 ± 0.029 | 0.900 ± 0.006 | 0.746 ± 0.326 | 0.249 ± 0.377 | 0.572 ± 0.040 | 0.964 ± 0.003 | 0.979 ± 0.003 | 0.167 ± 0.289 | 0.222 ± 0.385 | 0.558 ± 0.012 | 0.436 ± 0.037 |
+| R layered | test | 3 | 0.379 ± 0.009 | 0.497 ± 0.020 | 0.820 ± 0.027 | 0.000 ± 0.000 | 0.220 ± 0.052 | 0.357 ± 0.048 | 0.935 ± 0.011 | 0.953 ± 0.011 | 0.000 ± 0.000 | 0.330 ± 0.051 | 0.312 ± 0.044 | 0.366 ± 0.034 |
+| R flat | val | 3 | 0.473 ± 0.071 | 0.311 ± 0.009 | 0.890 ± 0.009 | 0.352 ± 0.245 | 0.238 ± 0.209 | 0.573 ± 0.089 | 0.958 ± 0.007 | 0.973 ± 0.008 | 0.030 ± 0.052 | 0.254 ± 0.226 | 0.584 ± 0.074 | 0.141 ± 0.006 |
+| R flat | test | 3 | 0.299 ± 0.019 | 0.279 ± 0.017 | 0.783 ± 0.039 | 0.000 ± 0.000 | 0.081 ± 0.048 | 0.352 ± 0.076 | 0.907 ± 0.027 | 0.924 ± 0.028 | 0.000 ± 0.000 | 0.173 ± 0.129 | 0.309 ± 0.040 | 0.095 ± 0.003 |
+| SR layered | val | 3 | 0.476 ± 0.036 | 0.543 ± 0.042 | 0.886 ± 0.014 | 0.244 ± 0.172 | 0.160 ± 0.072 | 0.546 ± 0.134 | 0.960 ± 0.003 | 0.976 ± 0.003 | 0.000 ± 0.000 | 0.142 ± 0.056 | 0.551 ± 0.146 | 0.422 ± 0.068 |
+| SR layered | test | 3 | 0.385 ± 0.026 | 0.498 ± 0.042 | 0.824 ± 0.022 | 0.000 ± 0.000 | 0.163 ± 0.032 | 0.439 ± 0.159 | 0.935 ± 0.011 | 0.953 ± 0.011 | 0.000 ± 0.000 | 0.323 ± 0.025 | 0.405 ± 0.166 | 0.386 ± 0.066 |
+| SR flat | val | 3 | 0.403 ± 0.023 | 0.334 ± 0.003 | 0.886 ± 0.019 | 0.064 ± 0.053 | 0.294 ± 0.115 | 0.435 ± 0.050 | 0.956 ± 0.004 | 0.971 ± 0.002 | 0.000 ± 0.000 | 0.436 ± 0.289 | 0.428 ± 0.087 | 0.160 ± 0.016 |
+| SR flat | test | 3 | 0.296 ± 0.004 | 0.297 ± 0.010 | 0.774 ± 0.028 | 0.000 ± 0.000 | 0.141 ± 0.028 | 0.268 ± 0.063 | 0.900 ± 0.023 | 0.916 ± 0.024 | 0.000 ± 0.000 | 0.250 ± 0.065 | 0.222 ± 0.065 | 0.105 ± 0.013 |
+| S layered | val | 3 | 0.114 ± 0.011 | 0.245 ± 0.022 | 0.311 ± 0.028 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.017 ± 0.010 | 0.510 ± 0.060 | 0.531 ± 0.063 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.011 ± 0.007 | 0.083 ± 0.011 |
+| S layered | test | 3 | 0.097 ± 0.013 | 0.222 ± 0.020 | 0.233 ± 0.042 | 0.000 ± 0.000 | 0.005 ± 0.005 | 0.022 ± 0.003 | 0.395 ± 0.075 | 0.407 ± 0.077 | 0.000 ± 0.000 | 0.011 ± 0.012 | 0.013 ± 0.001 | 0.071 ± 0.011 |
+| M layered | val | 3 | 0.526 ± 0.016 | 0.413 ± 0.085 | 0.863 ± 0.020 | 0.570 ± 0.290 | 0.209 ± 0.161 | 0.577 ± 0.048 | 0.958 ± 0.005 | 0.974 ± 0.005 | 0.095 ± 0.165 | 0.356 ± 0.336 | 0.587 ± 0.028 | 0.282 ± 0.109 |
+| M layered | test | 3 | 0.362 ± 0.035 | 0.381 ± 0.088 | 0.782 ± 0.019 | 0.000 ± 0.000 | 0.183 ± 0.025 | 0.461 ± 0.107 | 0.929 ± 0.007 | 0.948 ± 0.007 | 0.000 ± 0.000 | 0.319 ± 0.102 | 0.391 ± 0.089 | 0.273 ± 0.125 |
+| R layered 15 cm | val | 3 | 0.508 ± 0.035 | 0.596 ± 0.014 | 0.582 ± 0.012 | 0.482 ± 0.443 | 0.364 ± 0.315 | 0.517 ± 0.023 | 0.942 ± 0.001 | 0.977 ± 0.000 | 0.000 ± 0.000 | 0.378 ± 0.402 | 0.524 ± 0.028 | 0.489 ± 0.024 |
+| R layered 15 cm | test | 3 | 0.370 ± 0.024 | 0.516 ± 0.025 | 0.627 ± 0.016 | 0.000 ± 0.000 | 0.206 ± 0.072 | 0.502 ± 0.115 | 0.939 ± 0.010 | 0.964 ± 0.010 | 0.000 ± 0.000 | 0.132 ± 0.021 | 0.378 ± 0.138 | 0.432 ± 0.017 |
+| R layered 30 cm | val | 3 | 0.523 ± 0.019 | 0.619 ± 0.043 | 0.408 ± 0.009 | 0.980 ± 0.015 | 0.254 ± 0.158 | 0.354 ± 0.056 | 0.889 ± 0.010 | 0.946 ± 0.007 | 0.667 ± 0.577 | 0.267 ± 0.462 | 0.244 ± 0.131 | 0.503 ± 0.045 |
+| R layered 30 cm | test | 3 | 0.285 ± 0.016 | 0.527 ± 0.043 | 0.454 ± 0.013 | 0.000 ± 0.000 | 0.083 ± 0.042 | 0.359 ± 0.061 | 0.880 ± 0.022 | 0.926 ± 0.016 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.187 ± 0.068 | 0.460 ± 0.045 |
+<!-- /table -->
+
+### E-B3: synthetic realism
+
+E-B3 compares S layered seed 0 with four variants of the generator. Each variant switches one component off and trains seed 0.
+
+#### Test tile metrics
+
+<!-- table: e_b3: chip metrics -->
+| Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
+|---|---|---|---|---|---|---|---|
+| S full | 1 | 0.079 [0.066, 0.094] | 0.248 [0.225, 0.276] | 0.051 [0.027, 0.088] | 0.000 | 0.001 [0.000, 0.006] | 0.009 [0.003, 0.022] |
+| S without textures | 1 | 0.065 [0.054, 0.082] | 0.222 [0.200, 0.252] | 0.053 [0.028, 0.092] | 0.000 | 0.006 [0.002, 0.017] | 0.010 [0.004, 0.023] |
+| S without occluders | 1 | 0.076 [0.064, 0.093] | 0.212 [0.189, 0.241] | 0.050 [0.026, 0.086] | 0.000 | 0.000 | 0.004 [0.002, 0.011] |
+| S without sensor model | 1 | 0.048 [0.040, 0.058] | 0.176 [0.155, 0.202] | 0.044 [0.023, 0.077] | 0.000 | 0.000 | 0.004 [0.001, 0.008] |
+| S without wear | 1 | 0.060 [0.052, 0.071] | 0.236 [0.216, 0.261] | 0.052 [0.027, 0.089] | 0.000 | 0.000 [0.000, 0.001] | 0.007 [0.003, 0.015] |
+<!-- /table -->
+
+#### Differences
+
+<!-- table: e_b3: differences -->
+| Comparison | Metric | Pairs | Mean difference [95% CI] |
+|---|---|---|---|
+| S full vs S without textures | mIoU | 800 | 0.013 [0.008, 0.021] |
+| S full vs S without textures | Line F1 (3 px) | 771 | -0.004 [-0.009, -0.002] |
+| S full vs S without occluders | mIoU | 800 | 0.003 [-0.002, 0.010] |
+| S full vs S without occluders | Line F1 (3 px) | 766 | -0.000 [-0.004, 0.002] |
+| S full vs S without sensor model | mIoU | 800 | 0.031 [0.025, 0.040] |
+| S full vs S without sensor model | Line F1 (3 px) | 770 | 0.005 [0.002, 0.012] |
+| S full vs S without wear | mIoU | 800 | 0.019 [0.013, 0.027] |
+| S full vs S without wear | Line F1 (3 px) | 770 | -0.002 [-0.005, -0.001] |
+<!-- /table -->
+
+#### Pooled metrics
+
+<!-- table: e_b3: pooled metrics -->
+| Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S full | val | 1 | 0.126 | 0.260 | 0.341 | 0.000 | 0.000 | 0.028 | 0.574 | 0.598 | 0.000 | 0.000 | 0.019 | 0.090 |
+| S full | test | 1 | 0.109 | 0.237 | 0.278 | 0.000 | 0.003 | 0.025 | 0.471 | 0.486 | 0.000 | 0.006 | 0.015 | 0.079 |
+| S without textures | val | 1 | 0.123 | 0.216 | 0.372 | 0.000 | 0.000 | 0.027 | 0.570 | 0.594 | 0.000 | 0.000 | 0.019 | 0.073 |
+| S without textures | test | 1 | 0.111 | 0.226 | 0.278 | 0.000 | 0.020 | 0.032 | 0.449 | 0.464 | 0.000 | 0.035 | 0.017 | 0.065 |
+| S without occluders | val | 1 | 0.118 | 0.232 | 0.301 | 0.042 | 0.000 | 0.013 | 0.507 | 0.525 | 0.022 | 0.000 | 0.008 | 0.093 |
+| S without occluders | test | 1 | 0.089 | 0.214 | 0.207 | 0.000 | 0.000 | 0.024 | 0.382 | 0.392 | 0.000 | 0.000 | 0.011 | 0.076 |
+| S without sensor model | val | 1 | 0.122 | 0.197 | 0.404 | 0.001 | 0.000 | 0.009 | 0.595 | 0.611 | 0.000 | 0.000 | 0.001 | 0.081 |
+| S without sensor model | test | 1 | 0.082 | 0.171 | 0.212 | 0.000 | 0.010 | 0.015 | 0.393 | 0.403 | 0.000 | 0.000 | 0.006 | 0.048 |
+| S without wear | val | 1 | 0.115 | 0.244 | 0.319 | 0.002 | 0.000 | 0.013 | 0.545 | 0.566 | 0.002 | 0.000 | 0.008 | 0.074 |
+| S without wear | test | 1 | 0.094 | 0.222 | 0.232 | 0.000 | 0.001 | 0.013 | 0.410 | 0.423 | 0.000 | 0.001 | 0.007 | 0.060 |
+<!-- /table -->
+
+### Compute
+
+<!-- table: phase5: compute -->
+| Experiment | Stages | GPU-hours | CPU hours |
+|---|---|---|---|
+| Pilots | 3 | 0.71 | 0.00 |
+| E-B1, E-B2, and E-B4 | 2 | 17.23 | 0.00 |
+| E-B3 | 2 | 2.35 | 0.00 |
+| Total | 7 | 20.30 | 0.00 |
+<!-- /table -->
+
+### Deviations
+
+1. The preregistration places the cost check after seed 0 of every `e_b` experiment. The batch ran unattended, so the check used the measured times after the batch. Seed 0 of every `e_b` experiment ended 5.43 h after the batch start, and the whole of Phase 5 used 20.30 GPU-hours. The cap of 60 GPU-hours was never reached, so every arm kept three seeds.
+2. The count of spurious markings was added after the results.

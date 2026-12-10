@@ -1,0 +1,152 @@
+name: b_layers_synreal
+data_config: nl
+model_config: unet_r34
+data:
+  root: track_b
+  manifest: manifest.csv
+  crop: 512
+  gsd_m: 0.08
+  ignore_index: 255
+  num_workers: 6
+  crs: EPSG:28992
+  block_px: 1920
+  region_blocks: 30
+  split:
+    val_frac: 0.1
+    group_blocks: 3
+    min_surface_frac: 0.01
+    seed: 0
+  sampling:
+    class_uniform: 0.5
+    cell_px: 256
+    min_px: 20
+  regions:
+    rotterdam:
+      kind: urban
+      center:
+      - 90536
+      - 438036
+      split: train
+    hattemerbroek:
+      kind: rural
+      center:
+      - 197433
+      - 499298
+      split: train
+    zoetermeer:
+      kind: suburban
+      center:
+      - 93536
+      - 452336
+      split: test
+  imagery:
+    wms: https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0
+    layer: 2026_orthoHR
+    workers: 4
+  bgt:
+    api: https://api.pdok.nl/kadaster/bgt/ogc/v1/collections
+    datetime: '2026-03-15T00:00:00Z'
+    collections:
+    - wegdeel
+    - ondersteunendwegdeel
+    - onbegroeidterreindeel
+    - overbruggingsdeel
+    - pand
+    - overigbouwwerk
+    - kunstwerkdeel_vlak
+    page: 1000
+  gdr:
+    mapserver: https://geo.rijkswaterstaat.nl/arcgis/rest/services/GDR/geografische_areaalregistratie/MapServer
+    layers:
+      line: 30
+      area: 48
+      point: 7
+    page: 500
+augment:
+  hflip: true
+  vflip: true
+  transpose: true
+  affine:
+    p: 0.5
+    degrees: 10
+    translate: 0.1
+    scale:
+    - 0.9
+    - 1.1
+  color:
+    p: 0.5
+    brightness: 0.1
+    saturation: 0.05
+    hue: 0.08
+model:
+  classes: 5
+  mean:
+  - 0.485
+  - 0.456
+  - 0.406
+  std:
+  - 0.229
+  - 0.224
+  - 0.225
+  arch: unet
+  encoder: resnet34
+  weights: imagenet
+  norm: group
+  gn_groups: 32
+loss:
+  bce: 1.0
+  dice: 1.0
+  layer_weights:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  class_weights:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  cldice: 0.5
+  cldice_iters: 10
+optim:
+  name: adam
+  lr: 0.0002
+  weight_decay: 0.0
+  schedule: plateau
+  plateau_factor: 0.2
+  plateau_patience: 3
+  warmup_steps: 500
+train:
+  batch_size: 8
+  max_steps: 10000
+  val_every_steps: 1000
+  grad_accum: 1
+  precision: auto
+  accelerator: auto
+  devices: 1
+  cuda_mem_fraction: 0.85
+  log_every_steps: 50
+  progress_bar: null
+  init_from:
+    exp: b_layers_synpre
+    ckpt: best
+eval:
+  batch_size: 4
+  num_workers: 2
+  threshold: 0.5
+  relaxed_tol_m: 2.0
+  pad_multiple: 32
+  tta: false
+  sliding_window: null
+  graph: null
+  targets:
+    val:
+      data: nl
+      split: val
+    test:
+      data: nl
+      split: test
+task: layers
