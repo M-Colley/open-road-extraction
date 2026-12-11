@@ -278,3 +278,30 @@ def test_connect_makes_a_new_client_per_attempt(monkeypatch):
     monkeypatch.setattr(carla_check.time, "sleep", lambda s: None)
     client, version = carla_check.connect(carla_check.HOST, 2100, 5.0, None)
     assert version == "1.0" and client.up and Client.made == 3
+
+
+def test_stop_server_waits_for_the_engine_of_the_launcher(tmp_path):
+    import sys
+    import time
+
+    import psutil
+
+    marker = tmp_path / "engine_started"
+    engine = f"import time; open({str(marker)!r}, 'w').close(); time.sleep(300)"
+    launcher = (
+        "import subprocess, sys, time; "
+        f"subprocess.Popen([sys.executable, '-c', {engine!r}]); time.sleep(300)"
+    )
+    if os.name == "nt":
+        kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        kw = {"start_new_session": True}
+    proc = subprocess.Popen([sys.executable, "-c", launcher], **kw)
+    deadline = time.monotonic() + 60
+    while not marker.exists() and time.monotonic() < deadline:
+        time.sleep(0.2)
+    kids = psutil.Process(proc.pid).children(recursive=True)
+    assert marker.exists() and kids
+    carla_check.stop_server(proc)
+    assert proc.poll() is not None
+    assert not [k for k in kids if k.is_running() and k.status() != psutil.STATUS_ZOMBIE]

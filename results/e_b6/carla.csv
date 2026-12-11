@@ -1,2 +1,2 @@
-passed,settings.version,settings.xodr,settings.carla,parse.roads,parse.kept_lane_count,parse.max_width_diff_m,parse.passed,parse.roads_total,parse.seconds,server.status,server.reason
-False,1,77c5588d7442f74c,1.0,213,213,0.0,True,678,0.03,not run,no server: set ORX_CARLA_SERVER
+passed,settings.version,settings.xodr,settings.carla,parse.roads,parse.kept_lane_count,parse.max_width_diff_m,parse.passed,parse.roads_total,parse.seconds,server.server,server.port,server.load_s,server.roads,server.kept_lane_count,server.max_width_diff_m,server.passed,server.roads_total,server.vehicle.vehicle,server.vehicle.road,server.vehicle.spawned,server.vehicle.height_m,server.vehicle.on_road,server.status
+True,3,77c5588d7442f74c,1.0,213,213,0.0,True,678,0.08,1.0,2100,17.2,213,213,0.0,True,678,vehicle.ambulance.ford,1237,True,-0.032,True,passed

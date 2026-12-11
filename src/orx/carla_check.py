@@ -147,8 +147,16 @@ def start_server(exe: str, port: int, log_path: Path) -> subprocess.Popen:
 
 
 def stop_server(proc: subprocess.Popen) -> None:
+    """End the launcher and the engine that it started, and wait up to 120 s for both to exit.
+    On 2026-12-11 the engine still held its ports when `taskkill` returned."""
+    import psutil
+
     if proc.poll() is not None:
         return
+    try:
+        kids = psutil.Process(proc.pid).children(recursive=True)
+    except psutil.Error:
+        kids = []
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
     else:
@@ -157,6 +165,7 @@ def stop_server(proc: subprocess.Popen) -> None:
         proc.wait(timeout=120)
     except subprocess.TimeoutExpired:
         proc.kill()
+    psutil.wait_procs(kids, timeout=120)
 
 
 def connect(host: str, port: int, timeout_s: float, proc: subprocess.Popen | None):

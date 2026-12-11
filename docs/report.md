@@ -641,7 +641,7 @@ SAM 3 without training (E-B5) segments every layer with labeled pixels worse tha
 
 T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
 
-E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours. E-B5 used 0.84 GPU-hours, including 0.33 hours for its smoke check and the download of the checkpoint. Phase 5 used 24.56 GPU-hours in total (see Compute). Every arm kept three seeds.
+E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours. E-B5 used 0.84 GPU-hours, including 0.33 hours for its smoke check and the download of the checkpoint. A failed run of the E-B6 simulator check with rendering used 0.27 GPU-hours. Phase 5 used 24.83 GPU-hours in total (see Compute). Every arm kept three seeds.
 
 ### E-B1, E-B2, and E-B4: heads, regimes, and resolution
 
@@ -1113,13 +1113,13 @@ The export covers the Dutch block group `zoetermeer/5/3`. Seed 0 of R layered pr
 
 #### Check in a driving simulator
 
-The user asked for a check in the driving simulator Car Learning to Act (CARLA) after the preregistration, so it enters no hypothesis test. The client library of CARLA 1.0 reads the OpenDRIVE file without a server. For each road that carries a SUMO edge, the check counts the driving lanes of every lane section and measures their width at the middle of the section. A road keeps its lane count when every section holds as many driving lanes as its edge. In standalone mode, a CARLA server generates a world from the file, and the check repeats the comparison on the map of the server. A car then starts 0.5 m above the middle of a driving lane of the longest road. After 100 synchronous ticks of 0.05 s, the check reads the height of the car above the lane. The car counts as on the road when this height is below 1 m. Without a server, all 213 roads kept their lane count, and the largest width difference was 0.000 m.
+The user asked for a check in the driving simulator Car Learning to Act (CARLA) after the preregistration, so it enters no hypothesis test. The client library of CARLA 1.0 reads the OpenDRIVE file without a server. For each road that carries a SUMO edge, the check counts the driving lanes of every lane section and measures their width at the middle of the section. A road keeps its lane count when every section holds as many driving lanes as its edge. In standalone mode, a CARLA server generates a world from the file, and the check repeats the comparison on the map of the server. A car then starts 0.5 m above the middle of a driving lane of the longest road. After 100 synchronous ticks of 0.05 s, the check reads the height of the car above the lane. The car counts as on the road when this height is below 1 m. Without a server, all 213 roads kept their lane count, and the largest width difference was 0.000 m. In standalone mode, CARLA 1.0 generated the world from the file in 17.2 s. Again all 213 roads kept their lane count, and the largest width difference was 0.000 m. After 100 ticks the height of the car above the lane was -0.032 m, so the car rested on the generated road. The server ran without rendering (`-nullrhi`), because the check uses no camera.
 
 <!-- table: e_b6: carla -->
 | Check | CARLA | Roads | Roads with their lane count | Largest width difference (m) | Vehicle height above lane (m) | Status |
 |---|---|---|---|---|---|---|
 | Client library, no server | 1.0 | 213 | 213 | 0.000 |  | passed |
-| Standalone mode | 1.0 |  |  |  |  | not run |
+| Standalone mode | 1.0 | 213 | 213 | 0.000 | -0.03 | passed |
 <!-- /table -->
 
 ### Compute
@@ -1136,8 +1136,8 @@ The user asked for a check in the driving simulator Car Learning to Act (CARLA) 
 | E-B6 (sandbox) | 2 | 0.03 | 0.00 |
 | E-B5 (smoke) | 1 | 0.33 | 0.00 |
 | E-B5 | 1 | 0.51 | 0.00 |
-| E-B6 (CARLA) | 1 | 0.00 | 0.02 |
-| Total | 18 | 24.56 | 0.02 |
+| E-B6 (CARLA) | 4 | 0.27 | 0.30 |
+| Total | 21 | 24.83 | 0.30 |
 <!-- /table -->
 
 ### Deviations
