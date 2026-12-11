@@ -20,5 +20,5 @@ Phase 2, Phase 3, and Phase 5 runs have trained weights. None are released yet. 
 1. The default released weights are trained only on commercially usable data.
 2. Weights trained on Massachusetts, SkyScapes, or Argoverse 2 inherit the research or non-commercial restriction of that data. They are not released as defaults. Weights trained on DeepGlobe are never released, because the DeepGlobe license agreements expired on 2019-07-31 (`docs/data_card.md`, section "DeepGlobe roads").
 3. Weights derived from DINOv3 carry the DINOv3 License.
-4. E-B5 trains no weights. The outputs of its zero-shot model enter no label and no released file.
+4. E-B5 trains no weights. The masks of its zero-shot model enter no label and no released file. The repository keeps only their metrics, and `docs/report.md` acknowledges the use of the model as its license requires.
 5. The license status of weights trained on CC BY-SA imagery and ODbL labels needs legal review before release.

@@ -18,9 +18,9 @@ every lane section, and the lane width at the middle of each section. A check pa
 road keeps its lane count; the server check also needs the settled vehicle. The server check starts
 the server that `ORX_CARLA_SERVER` names (the CarlaUnreal executable of a CARLA package) on the
 first free ports from `carla.port` on, and stops it afterwards. Without `ORX_CARLA_SERVER` it
-records `not run`. It never connects to a server that it did not start: on 2026-12-10 an earlier
-version found port 2000 taken by the CARLA server of another experiment, connected to it, and
-replaced that server's world.
+records `not run`. It connects only to the ports of the server that it started. On 2026-12-10 an
+earlier version found port 2000 taken by the CARLA server of another experiment, connected to
+it, and replaced that server's world.
 
 `orx ablate --matrix e_b6 --stage carla` writes `data/lanes/export/carla_check.json`,
 `carla_roads.csv`, and `carla_server.log`.

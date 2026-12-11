@@ -965,7 +965,7 @@ T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.
 
 ### E-B5: SAM 3 zero-shot baseline
 
-E-B5 follows its preregistration (`docs/preregistration.md`, subsection "E-B5: SAM 3 zero-shot baseline"). SAM 3 ran without training on the 800 test blocks of T2. R layered enters every comparison with the mean over its three seeds. Inference and metrics for both score thresholds took 1,721 s, and the run took 0.51 GPU-hours with the model load.
+E-B5 follows its preregistration (`docs/preregistration.md`, subsection "E-B5: SAM 3 zero-shot baseline"). SAM 3 ran without training on the 800 test blocks of T2. R layered enters every comparison with the mean over its three seeds. Inference and metrics for both score thresholds took 1,721 s, and the run took 0.51 GPU-hours with the model load. E-B5 uses the SAM Materials of Meta under the SAM License, and section 1.b.ii of that license asks for this acknowledgement.
 
 SAM 3 segments every layer with labeled pixels worse than R layered. At the score threshold 0.5, R layered exceeds SAM 3 in surface IoU by 0.019 [0.008, 0.031], in line IoU by 0.233 [0.158, 0.306], in stop IoU by 0.242 [0.128, 0.430], in arrow IoU by 0.276 [0.177, 0.366], and in line F1 at 3 px by 0.064 [0.033, 0.107]. The prompt "stop line" found no labeled stop or give-way line, so the stop IoU of SAM 3 is 0. Crossing IoU is 0 for every arm on T2. The pooled mIoU of SAM 3 is 0.219, and that of R layered is 0.379.
 
