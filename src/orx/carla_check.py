@@ -23,11 +23,11 @@ earlier version found port 2000 taken by the CARLA server of another experiment,
 it, and replaced that server's world. The ports now start at 2100, away from the CARLA default
 2000, so that the clients of other experiments do not reach this server either.
 
-The server runs with `-nullrhi`, without rendering, because the check uses no camera. On
-2026-12-11 the first launch of a server with `-RenderOffScreen` opened no port within 900 s, and
-the notes of the CARLA package name the shader compilation of a first launch as the usual cause.
-Without rendering the server needs no GPU. It runs at below-normal CPU priority, so that other
-work on the machine keeps the processor.
+The server runs with `-nullrhi`, without rendering, because the check uses no camera. Without
+rendering the server needs no GPU. It runs at below-normal CPU priority, so that other work on
+the machine keeps the processor. `connect` makes a new client for every attempt, because a
+`carla.Client` whose first connection was refused keeps failing after the server listens. On
+2026-12-11 two runs failed for this reason before `connect` changed.
 
 `orx ablate --matrix e_b6 --stage carla` writes `data/lanes/export/carla_check.json`,
 `carla_roads.csv`, and `carla_server.log`.
@@ -49,7 +49,7 @@ import pandas as pd
 from omegaconf import DictConfig
 
 log = logging.getLogger(__name__)
-VERSION = 2  # stored in carla_check.json; a check of another version runs again
+VERSION = 3  # stored in carla_check.json; a check of another version runs again
 ROAD_COLS = ["road", "section", "lanes", "width_m"]
 
 
@@ -160,13 +160,15 @@ def stop_server(proc: subprocess.Popen) -> None:
 
 
 def connect(host: str, port: int, timeout_s: float, proc: subprocess.Popen | None):
-    """A client of a server that answers, waiting up to `timeout_s` for a starting server."""
+    """A client of a server that answers, waiting up to `timeout_s` for a starting server. Every
+    attempt makes a new client: in CARLA 1.0, a client whose first connection was refused keeps
+    reporting the refused connection after the server listens."""
     import carla
 
-    client = carla.Client(host, port)
-    client.set_timeout(10.0)
     t0 = time.monotonic()
     while True:
+        client = carla.Client(host, port)
+        client.set_timeout(10.0)
         try:
             version = client.get_server_version()
             break

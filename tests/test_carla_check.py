@@ -256,3 +256,25 @@ def test_start_server_runs_without_rendering(monkeypatch, tmp_path):
         assert seen["kw"]["creationflags"] & subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         assert seen["kw"]["start_new_session"] is True
+
+
+def test_connect_makes_a_new_client_per_attempt(monkeypatch):
+    class Client:
+        made = 0
+
+        def __init__(self, host, port):
+            Client.made += 1
+            self.up = Client.made >= 3  # the server listens from the third attempt on
+
+        def set_timeout(self, seconds):
+            pass
+
+        def get_server_version(self):
+            if not self.up:
+                raise RuntimeError("No connection could be made: actively refused")
+            return "1.0"
+
+    monkeypatch.setattr(carla, "Client", Client)
+    monkeypatch.setattr(carla_check.time, "sleep", lambda s: None)
+    client, version = carla_check.connect(carla_check.HOST, 2100, 5.0, None)
+    assert version == "1.0" and client.up and Client.made == 3
