@@ -1,7 +1,9 @@
 """CARLA check of the E-B6 export (orx.carla_check). No CARLA server is used."""
 
 import json
+import os
 import socket
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -237,3 +239,20 @@ def test_free_port_skips_a_taken_streaming_port():
         assert carla_check.free_port(taken - 1) > taken
     finally:
         s.close()
+
+
+def test_start_server_runs_without_rendering(monkeypatch, tmp_path):
+    seen = {}
+
+    class FakePopen:
+        def __init__(self, args, **kw):
+            seen["args"], seen["kw"] = args, kw
+
+    monkeypatch.setattr(carla_check.subprocess, "Popen", FakePopen)
+    carla_check.start_server("CarlaUnreal.exe", 2100, tmp_path / "server.log")
+    assert seen["args"] == ["CarlaUnreal.exe", "-nullrhi", "-nosound", "-carla-rpc-port=2100"]
+    if os.name == "nt":
+        assert seen["kw"]["creationflags"] & subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        assert seen["kw"]["creationflags"] & subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        assert seen["kw"]["start_new_session"] is True

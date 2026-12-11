@@ -23,6 +23,12 @@ earlier version found port 2000 taken by the CARLA server of another experiment,
 it, and replaced that server's world. The ports now start at 2100, away from the CARLA default
 2000, so that the clients of other experiments do not reach this server either.
 
+The server runs with `-nullrhi`, without rendering, because the check uses no camera. On
+2026-12-11 the first launch of a server with `-RenderOffScreen` opened no port within 900 s, and
+the notes of the CARLA package name the shader compilation of a first launch as the usual cause.
+Without rendering the server needs no GPU. It runs at below-normal CPU priority, so that other
+work on the machine keeps the processor.
+
 `orx ablate --matrix e_b6 --stage carla` writes `data/lanes/export/carla_check.json`,
 `carla_roads.csv`, and `carla_server.log`.
 """
@@ -43,7 +49,7 @@ import pandas as pd
 from omegaconf import DictConfig
 
 log = logging.getLogger(__name__)
-VERSION = 1  # stored in carla_check.json; a check of another version runs again
+VERSION = 2  # stored in carla_check.json; a check of another version runs again
 ROAD_COLS = ["road", "section", "lanes", "width_m"]
 
 
@@ -127,12 +133,15 @@ def free_port(start: int, tries: int = 100) -> int:
 
 
 def start_server(exe: str, port: int, log_path: Path) -> subprocess.Popen:
-    """Start a CARLA server without a window. The process gets its own group, so `stop_server`
-    also ends the engine process that the launcher starts."""
-    args = [exe, "-RenderOffScreen", "-nosound", f"-carla-rpc-port={port}"]
-    kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
-    if os.name != "nt":
-        kw["start_new_session"] = True
+    """Start a CARLA server without rendering and sound. The process gets its own group, so
+    `stop_server` also ends the engine process that the launcher starts. On Windows the engine
+    inherits the below-normal priority of the launcher."""
+    args = [exe, "-nullrhi", "-nosound", f"-carla-rpc-port={port}"]
+    if os.name == "nt":
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        kw = {"creationflags": flags}
+    else:
+        kw = {"start_new_session": True}
     with log_path.open("w", encoding="utf-8") as f:
         return subprocess.Popen(args, stdout=f, stderr=subprocess.STDOUT, **kw)
 
