@@ -1033,6 +1033,55 @@ The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and r
 | SAM 3 at 0.3 | test | 1 | 0.205 | 0.442 | 0.252 | 0.000 | 0.000 | 0.333 | 0.687 | 0.754 | 0.000 | 0.000 | 0.291 | 0.320 |
 <!-- /table -->
 
+#### Gold test set T1
+
+The matrices `configs/matrix/e_b5_t1_nl.yaml` and `configs/matrix/e_b5_t1_ch.yaml` repeat the comparisons of E-B5 on the Dutch and the Swiss tiles of T1. Every tile forms its own bootstrap group.
+
+#### Dutch tiles of T1: tile metrics
+
+<!-- table: e_b5_t1_nl: chip metrics -->
+<!-- /table -->
+
+#### Dutch tiles of T1: exploratory tests
+
+<!-- table: e_b5_t1_nl: exploratory tests -->
+<!-- /table -->
+
+#### Dutch tiles of T1: spurious markings
+
+<!-- table: e_b5_t1_nl: spurious markings -->
+<!-- /table -->
+
+#### Dutch tiles of T1: pooled metrics
+
+<!-- table: e_b5_t1_nl: pooled metrics -->
+<!-- /table -->
+
+#### Swiss tiles of T1: tile metrics
+
+<!-- table: e_b5_t1_ch: chip metrics -->
+<!-- /table -->
+
+#### Swiss tiles of T1: exploratory tests
+
+<!-- table: e_b5_t1_ch: exploratory tests -->
+<!-- /table -->
+
+#### Swiss tiles of T1: spurious markings
+
+<!-- table: e_b5_t1_ch: spurious markings -->
+<!-- /table -->
+
+#### Swiss tiles of T1: pooled metrics
+
+<!-- table: e_b5_t1_ch: pooled metrics -->
+<!-- /table -->
+
+#### T1: marking prompt
+
+<!-- table: e_b5_t1_nl: marking prompt -->
+<!-- /table -->
+
 ### E-B6: lane-level geometry
 
 E-B6 measures lane counts and lane widths at stations every 5 m on the OSM ways inside the T1 tiles (`configs/matrix/e_b6.yaml`, `orx.lanes`). The OSM pipeline runs netconvert, the network converter of Simulation of Urban Mobility (SUMO), on the OSM ways with its default options (`netconvert --osm-files`). The layer pipeline runs the lane model on the predicted layers of R layered, seeds 0, 1, and 2. The gold layer pipeline runs the lane model on the label rasters of T1. The reference applies the lane model to the annotated surface and lane lines. H3d is tested on the Dutch tiles over the stations with at least two reference lanes. The annotation by the user is pending, so the tables of the tests, the lane metrics, and the instances are empty.

@@ -1,0 +1,13 @@
+# E-B5 on the gold test set T1, Dutch tiles (docs/preregistration.md, subsection "E-B5: SAM 3
+# zero-shot baseline"). The comparisons of e_b5 with every tile as its own bootstrap group.
+# After the annotation of T1, `orx ablate --matrix e_b5_t1_nl --stage all` evaluates R layered on
+# T1 and runs SAM 3 on the Dutch and the Swiss tiles. `orx report --matrix e_b5_t1_nl` and
+# `--matrix e_b5_t1_ch` fill the tables.
+extends: e_b5
+eval_targets: [t1_nl, t1_ch]
+zeroshot:
+  targets: [t1_nl, t1_ch] # the model loads once for both
+report:
+  kind: t1
+  target: t1_nl
+  targets: [t1_nl]

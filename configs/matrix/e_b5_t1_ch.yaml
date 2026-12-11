@@ -1,0 +1,5 @@
+# E-B5 on the gold test set T1, Swiss tiles: the comparisons of e_b5_t1_nl on the target t1_ch.
+extends: e_b5_t1_nl
+report:
+  target: t1_ch
+  targets: [t1_ch]

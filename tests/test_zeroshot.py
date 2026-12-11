@@ -558,3 +558,21 @@ def test_real_configs_describe_the_two_sam3_runs():
     p = zeroshot.prompts(m.zeroshot)
     assert len(p) == 6 and p[-1] == "road marking"
     assert p[:5] == [str(m.zeroshot.prompts[n]) for n in lm.LAYERS]
+
+
+def test_t1_matrices_repeat_e_b5_on_the_gold_tiles():
+    from orx.config import load_config
+    from orx.evaluate import target_config
+
+    base = ablate.load_matrix("e_b5")
+    for name, target in (("e_b5_t1_nl", "t1_nl"), ("e_b5_t1_ch", "t1_ch")):
+        m = ablate.load_matrix(name)
+        assert m.name == name and m.report.kind == "t1"
+        assert m.report.target == target and list(m.report.targets) == [target]
+        assert list(m.zeroshot.targets) == ["t1_nl", "t1_ch"]
+        assert list(m.eval_targets) == ["t1_nl", "t1_ch"]
+        assert m.zeroshot.runs == base.zeroshot.runs
+        assert m.report.arms == base.report.arms
+        assert m.report.exploratory == base.report.exploratory
+    cfg = load_config(base.zeroshot.base)
+    assert [target_config(cfg, t)[1] for t in ("t1_nl", "t1_ch")] == ["nl", "ch"]
