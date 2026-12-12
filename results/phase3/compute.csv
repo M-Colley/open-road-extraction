@@ -14,3 +14,5 @@ e_a3_eval,E-A3 stage 2,gpu,orx ablate --matrix e_a3 --stage eval,a3a4331,2026-12
 e_a3_m7,E-A3 M7,cpu,orx ablate --matrix e_a3 --stage m7,a3a4331,2026-12-07 09:32:35,2026-12-07 10:24:38,3123,0,CPU only on cached probabilities while E-A5 trained
 e_a5_train,E-A5,gpu,orx ablate --matrix e_a5 --stage train,fe3cf8e,2026-12-07 09:36:14,2026-12-07 10:52:18,4564,0,ran while M7 used the CPU
 e_a5_eval,E-A5,gpu,orx ablate --matrix e_a5 --stage eval,fe3cf8e,2026-12-07 10:52:18,2026-12-07 11:18:07,1549,0,
+e_a7_train,E-A7,gpu,orx ablate --matrix e_a7 --stage train,792eecd to e5b1bb6,2026-12-12 20:42:29,2026-12-12 22:43:56,7287,0,seeds 1 and 2 started at e5b1bb6; it changed no training code
+e_a7_eval,E-A7,gpu,orx ablate --matrix e_a7 --stage eval,e5b1bb6,2026-12-12 22:44:27,2026-12-12 22:54:59,632,0,

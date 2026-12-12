@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Open road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported, without releasing code or weights, that OSM labels train road segmentation models that generalize better than models trained on human labels. We reimplemented this method openly, preregistered ten hypotheses, and ran 96 training runs on SpaceNet and 8 cm Dutch aerial imagery. Our OSM-trained model exceeded a DeepGlobe-trained model in tile IoU on one of five targets. Of six training components, only self-training supported its hypothesis. Fine-tuning on 48 human-labeled chips raised the Average Path Length Similarity by 0.053. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head raised tile mIoU over a flat head by at least 0.27, and a control attributed 66% to 73% of this gain to partial labels.
+Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and ran 99 training runs on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and this support did not hold across runs. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
 
 ## 1 Introduction
 
@@ -14,13 +14,13 @@ Bonafilia et al. (2019) used OSM itself as training data. They trained a DLinkNe
 
 Three questions therefore remain open. First, the OSM advantage has, to our knowledge, not been reproduced with open code and open data. Second, encoders, losses, and training schemes from 2021 to 2026 were developed with human labels, and their effect under OSM supervision is unknown. Third, driving simulation and lane-level navigation need lane lines, crossings, stop lines, and arrows, which OSM records at most as tags. Open aerial imagery at 8 to 10 cm and national open data now provide the resolution and the labels for such layers in some countries.
 
-We built an open reimplementation and ran two tracks of experiments. Track A reproduces the comparison of Bonafilia et al. (2019) on SpaceNet with 15 runs (E-A1). It then tests six training components and one graph post-processing step with 41 runs (E-A2 to E-A5), and it measures the recovery of roads that OSM lacks (E-A6). Track B extracts five layers of road features from 8 cm Dutch aerial imagery with 40 runs (E-B1 to E-B4 and a post-hoc control). Its labels come from national open data and from synthetic scenes. Track B further compares the trained models with the Segment Anything Model 3 (SAM 3) without training (E-B5). It also converts the layers into lane-level networks for the traffic simulator Simulation of Urban MObility (SUMO) and the OpenDRIVE format (E-B6). We preregistered every hypothesis before the first run of its experiment. Three research questions guided the work:
+We built an open reimplementation and ran two tracks of experiments. Track A reproduces the comparison of Bonafilia et al. (2019) on SpaceNet with 15 runs (E-A1). It then tests six training components and one graph post-processing step with 41 runs (E-A2 to E-A5), and it measures the recovery of roads that OSM lacks (E-A6). A reference arm trains the same model on human labels with 3 runs (E-A7). Track B extracts five layers of road features from 8 cm Dutch aerial imagery with 40 runs (E-B1 to E-B4 and a post-hoc control). Its labels come from national open data and from synthetic scenes. Track B further compares the trained models with the Segment Anything Model 3 (SAM 3) without training (E-B5). It also converts the layers into lane-level networks for the traffic simulator Simulation of Urban MObility (SUMO) and the OpenDRIVE format (E-B6). We preregistered every hypothesis before the first run of its experiment. A post-hoc re-analysis repeated the tests with the training runs as the unit of analysis. Three research questions guided the work:
 
 - RQ1: Does an open reimplementation trained on OSM labels reproduce the generalization advantage over a DeepGlobe-trained model?
 - RQ2: Which components from 2021 to 2026 improve road extraction under OSM supervision, measured against human labels?
 - RQ3: Does imagery to layered road features (drivable surface, lane lines, crosswalks, stop lines, arrows) yield more accurate lane-level geometry than the OSM to SUMO path?
 
-The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license, (2) preregistered tests of ten hypotheses, six of them unsupported, (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM, and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
+The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and this support did not hold with the training runs as the unit of analysis. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
 
 ## 2 Related Work
 
@@ -76,9 +76,9 @@ E-B6 measures lane counts and lane widths at stations every 5 m along the OSM wa
 
 ### 3.3 Training
 
-Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, and E-A5 ran three seeds per configuration, and E-A2 and E-A4 ran one seed. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate.
+Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, and E-A2 and E-A4 ran one seed. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
 
-Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 57.1 of the agreed 250 GPU-hours: 7.5 for E-A1, 24.77 for E-A2 to E-A5, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 59.3 of the agreed 250 GPU-hours: 7.5 for E-A1, 26.97 for E-A2 to E-A5 and E-A7, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
 
 ### 3.4 Measurements
 
@@ -96,7 +96,9 @@ T1 requires manual labels. The first annotator labels all 80 tiles in Label Stud
 
 We averaged each chip or tile metric over the seeds of a configuration. Paired comparisons used the Wilcoxon signed-rank test (Wilcoxon, 1945) across chips or tiles, with Holm correction (Holm, 1979) within each preregistered family. The matched-pairs rank-biserial correlation r (Kerby, 2014) serves as effect size. The 95% CIs of mean differences are BCa bootstrap intervals (Efron, 1987) with 10,000 resamples of spatial groups. The groups are zoom 15 tiles in Track A, groups of 3 × 3 blocks in T2, and single tiles in T1. H2d and H3a are non-inferiority tests with a margin of 0.02 in correctness and in tile mIoU. H3c requires a drop of at least 0.10 in line F1 at 3 px. Exploratory tests report unadjusted p-values.
 
-The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
+A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom.
+
+The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. The run-level re-analysis and E-A7 were registered in 59fc50a after the other results and before either ran. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
 
 ## 4 Results
 
@@ -137,7 +139,7 @@ The skeleton metrics favored the DeepGlobe arm on all five test targets in the e
 
 ### 4.2 Encoders and Ablation (E-A2, E-A3)
 
-Self-training was the only component that supported its hypothesis (Tables 4 and 5). B0+M5 raised completeness by 0.036 [0.031, 0.041], and its correctness rose by 0.044 [0.035, 0.053], which passes the non-inferiority check of H2d. B0+M5 also reached a higher test APLS than B0 with every seed, 0.330 to 0.339 against 0.296 to 0.308.
+Self-training was the only component that supported its hypothesis at the chip level (Tables 4 and 5). B0+M5 raised completeness by 0.036 [0.031, 0.041], and its correctness rose by 0.044 [0.035, 0.053], which passes the non-inferiority check of H2d. B0+M5 also reached a higher test APLS than B0 with every seed, 0.330 to 0.339 against 0.296 to 0.308. With the training runs as the unit, the completeness gain missed the Holm-adjusted threshold (Section 4.11).
 
 However, H2a, H2b, H2c, and H2e were not supported. The Satlas encoder (B0+RS) lowered APLS by 0.034 [-0.043, -0.026], and we found no statistically significant difference in IoU between B0+RS and B0 (Holm p = .801, r = 0.01). The clDice loss (B0+M2) lowered APLS by 0.018 [-0.025, -0.011]. The noise-aware targets (B0+M3) and the date-matched labels (B0+M4) lowered IoU by 0.044 and 0.051 and relaxed F1 by 0.016 and 0.076. The training recipe (B0+M6) raised IoU by 0.005, relaxed F1 by 0.012, and clDice by 0.019. We found no statistically significant difference in APLS between B0+M6 and B0 (Holm p = .116, r = -0.08), so H2e failed on one of its four metrics.
 
@@ -197,7 +199,7 @@ Figure 1. Eight test chips spread over the APLS differences between B0+M5 and B0
 
 Fewer training labels lowered every test metric. With 10% and 30% of the training blocks, APLS fell by 0.085 and 0.053. The tile filter threshold of 25 ways in B0 gave the highest test APLS among the thresholds of 0, 10, 25, and 50 ways. However, B0 reached a test APLS between 0.296 and 0.308 over its three seeds, a range of 0.012. The APLS differences of the other thresholds lay between 0.009 and 0.021, so one seed per arm does not separate them from the variation between seeds. The APLS differences of the block subsets are more than four times this range (Appendix A.4).
 
-### 4.4 Fine-Tuning with Human Labels (E-A5)
+### 4.4 Fine-Tuning and Training with Human Labels (E-A5, E-A7)
 
 Fine-tuning on few human labels raised every test metric of B0+M5 (Table 6). With the human labels of 1% of the training chips (48 chips), IoU rose by 0.073 [0.065, 0.081] and APLS by 0.053 [0.040, 0.067]. With 5% and 10%, IoU rose by 0.085 and 0.092, and APLS rose by 0.056 and 0.060. All six Holm-adjusted p were below .001, with r between 0.45 and 0.93. The 1% subset gave 79% of the IoU gain and 88% of the APLS gain of the 10% subset.
 
@@ -215,6 +217,10 @@ Table 6. Tests of the fine-tuned models against B0+M5 on the test chips.
 <!-- /table -->
 
 Fine-tuning narrowed the predicted roads on the test chips from 12.1 px to between 6.9 and 7.1 px. Per AOI, APLS rose most in Shanghai, from 0.171 to at least 0.328, and in Moscow, from 0.233 to at least 0.311. It fell in Vegas and Khartoum with every fraction.
+
+Training on the human labels of the B0 training chips gave the highest test metrics of Track A (E-A7, Table A20). This human-label arm exceeded B0 by 0.165 [0.152, 0.180] in IoU and by 0.200 [0.180, 0.221] in APLS. It exceeded B0+M5 by 0.154 [0.142, 0.167] and 0.168 [0.150, 0.187], and it exceeded 10% human labels by 0.063 [0.057, 0.069] and 0.108 [0.098, 0.119]. All six Holm-adjusted p were below .001, with r between 0.88 and 0.99 (Table A22). The six differences also held with the training runs as the unit (Table E4).
+
+B0+M5 closed 9% of the IoU difference between B0 and the human-label arm and 16% of the APLS difference. Fine-tuning on 10% of the human labels closed 64% and 46%. We computed these shares from the mean chip metrics without a test. Per AOI, the human-label arm exceeded the APLS of B0 most in Shanghai, with 0.465 against 0.134, and least in Vegas, with 0.763 against 0.736 (Table A23). The human-label arm predicted roads 6.4 px wide on the test chips, against 9.9 px for B0.
 
 ### 4.5 Road Graphs and Missing-Road Recovery (E-A6)
 
@@ -250,7 +256,7 @@ Recall depended on the city and the road class. The recall of deleted roads was 
 
 ### 4.6 Layered Heads, Data Regimes, and Resolution (E-B1, E-B2, E-B4)
 
-H3a and H3b were supported, and H3c was not supported (Tables 8 and 9). The layered head raised tile mIoU over the flat head by 0.271 [0.251, 0.290] in R and by 0.281 [0.264, 0.298] in SR. Both lower bounds exceed the non-inferiority bound of -0.02. Surface IoU rose by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers showed no consistent difference. In R, line IoU changed by 0.001 [-0.001, 0.005], and arrow IoU changed by -0.005 [-0.011, -0.001].
+H3a and H3b were supported at the chip level, and H3c was not supported (Tables 8 and 9). The layered head raised tile mIoU over the flat head by 0.271 [0.251, 0.290] in R and by 0.281 [0.264, 0.298] in SR. Both lower bounds exceed the non-inferiority bound of -0.02. Surface IoU rose by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers showed no consistent difference. In R, line IoU changed by 0.001 [-0.001, 0.005], and arrow IoU changed by -0.005 [-0.011, -0.001].
 
 Table 8. Outcome of each hypothesis of E-B1, E-B2, and E-B4.
 
@@ -276,7 +282,7 @@ Table 9. Hypothesis tests on the test blocks of T2.
 
 The post-hoc control separated two causes of the H3a effect: the output structure of the heads and their use of partial labels (Table 10). The partial-label loss raised the tile mIoU of the flat head by 0.179 [0.164, 0.194] in R and by 0.204 [0.187, 0.221] in SR, which is 66% and 73% of the H3a effect. The surface IoU of the flat partial head differed from that of the layered head by 0.003 [-0.003, 0.009] in R and by 0.003 [-0.005, 0.009] in SR, inside the H3a margin of 0.02. The layered head still exceeded the flat partial head in tile mIoU by 0.091 [0.082, 0.100] in R (p < .001, r = 0.82) and by 0.077 [0.067, 0.086] in SR (p < .001, r = 0.73).
 
-Spurious marking layers carried this gap. The flat partial head predicted at least one spurious marking layer in 521.0 test blocks per run in R and in 414.7 in SR, against 230.7 and 159.0 for the layered head. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the control results, we found no statistically significant difference between the layered head and the flat partial head in R (0.002 [-0.004, 0.007], p = .157, r = 0.06) or in SR (0.000 [-0.007, 0.007], p = .941, r = 0.00). Both CIs lie inside the H3a margin of 0.02.
+Spurious marking layers carried this gap. The flat partial head predicted at least one spurious marking layer in 521.0 test blocks per run in R and in 414.7 in SR, against 230.7 and 159.0 for the layered head. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the control results, we found no statistically significant difference between the layered head and the flat partial head in R (0.002 [-0.004, 0.007], p = .157, r = 0.06) or in SR (0.000 [-0.007, 0.007], p = .941, r = 0.00). Both CIs lie inside the H3a margin of 0.02. With the training runs as the unit, the CIs spanned 0.12 in R and 0.29 in SR (Section 4.11).
 
 Table 10. Exploratory tests of the post-hoc control with unadjusted p-values.
 
@@ -293,7 +299,7 @@ Table 10. Exploratory tests of the post-hoc control with unadjusted p-values.
 |  | SR flat partial vs SR flat | mIoU over labeled layers | superiority | 800 | 0 | 0.243 [0.220, 0.266] | 0.246 | 6571 | < .001 | 0.96 | favors SR flat partial |
 <!-- /table -->
 
-SR layered raised tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13), and no layer metric rose. Surface IoU changed by -0.005 [-0.010, 0.000], and line F1 at 3 px changed by -0.010 [-0.018, -0.004]. The gain in tile mIoU came from fewer spurious markings. Labeled markings occur in 51 of the 800 test blocks. SR layered predicted at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On the tile mIoU over the layers with labeled positives, SR layered differed from R layered by -0.006 [-0.012, -0.002] (unadjusted p = .006, r = -0.11). The tile mIoU of single seeds ranged from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. The width of each range exceeds both differences.
+SR layered raised tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13), and no layer metric rose. Surface IoU changed by -0.005 [-0.010, 0.000], and line F1 at 3 px changed by -0.010 [-0.018, -0.004]. The gain in tile mIoU came from fewer spurious markings. Labeled markings occur in 51 of the 800 test blocks. SR layered predicted at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On the tile mIoU over the layers with labeled positives, SR layered differed from R layered by -0.006 [-0.012, -0.002] (unadjusted p = .006, r = -0.11). The tile mIoU of single seeds ranged from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. The width of each range exceeds both differences. With the training runs as the unit, we found no statistically significant difference in tile mIoU between SR layered and R layered (Holm p = 1.000, Section 4.11).
 
 At a GSD of 30 cm, line F1 at 3 px fell by 0.030 [0.015, 0.056] (Holm p < .001, r = 0.84). The lower bound lies below the preregistered drop of 0.10, so H3c was not supported. The test paired 84 tiles, because the other 716 tiles have no line F1 in any run of one arm. The pooled line F1 at 3 px fell from 0.953 to 0.926, and the pooled line IoU fell from 0.820 to 0.454. At 1 px, line F1 fell by 0.048 [0.029, 0.077] in the exploratory test. The 15 cm arm reached the highest pooled line F1 at 3 px (0.964 ± 0.010).
 
@@ -358,19 +364,50 @@ Table 13. Check of the OpenDRIVE export in CARLA 1.0.
 
 T1 repeats every comparison of T2 and of E-B5 as an exploratory test, with every tile as its own bootstrap group. The models predict each tile in one pass of 512 px. The annotation of T1 was pending on 2026-12-12, so its tables in Appendix B are empty.
 
+### 4.11 Run-Level Re-Analysis
+
+Two of the three supported hypotheses lost their support when the training runs were the unit (Tables 14 and 15). Self-training raised completeness by 0.036 [0.015, 0.056] (t(3.0) = 5.62, unadjusted p = .011), and its correctness passed the non-inferiority check with 0.044 [0.019, 0.069]. After Holm correction over the 12 tests of E-A3, p was .089, so H2d did not hold. The H3b difference of 0.020 in tile mIoU had a CI of [-0.115, 0.156] (t(3.0) = 0.47, unadjusted p = .668, Holm p = 1.000), because the SDs of the runs were 0.066 for SR layered and 0.034 for R layered. H3a held: the layered head exceeded the flat head by 0.271 [0.186, 0.355] in R and by 0.281 [0.125, 0.436] in SR.
+
+The other confirmatory outcomes kept their status. The OSM arm of E-A1 exceeded the DeepGlobe arm on Vegas by 0.043 [0.017, 0.070] (Holm p = .020), and the DeepGlobe arm exceeded the OSM arm on the other four targets (Holm p between .004 and .020). The Satlas encoder lowered APLS by 0.034 [-0.047, -0.021] (Holm p = .043). The noise-aware and the date-matched labels lowered IoU by 0.043 and 0.051 (Holm p = .004 and .031). We found no statistically significant difference at the run level in the APLS of B0+M2 (-0.018 [-0.053, 0.017], Holm p = .906), so the contradiction of H2b rests on the chip level only. All six tests of E-A5 held (Holm p ≤ .009). M7 raised APLS by 0.017 [0.014, 0.020] for B0 and by 0.012 [0.008, 0.016] for B0+M5 in paired tests over runs (p = .002 and .006).
+
+In the post-hoc control, the partial-label loss raised the tile mIoU of the flat head by 0.179 [0.052, 0.306] in R and by 0.204 [0.064, 0.344] in SR (p = .026 and .023). We found no statistically significant difference between the layered head and the flat partial head in tile mIoU (R: 0.091 [-0.014, 0.196], p = .071; SR: 0.077 [-0.066, 0.219], p = .209) or in tile mIoU over labeled layers (R: 0.002 [-0.058, 0.062]; SR: 0.000 [-0.146, 0.146]). Appendix E gives every run-level test.
+
+Table 14. Outcome of each hypothesis of E-A3 with the training runs as the unit, next to its chip-level status.
+
+<!-- table: e_a3: seed-level hypotheses -->
+| Hypothesis | Comparisons | Comparisons holding | Status | Chip-level status | Contradicted |
+|---|---|---|---|---|---|
+| H2a | 1 | 0 | not supported | not supported | B0+RS vs B0: apls |
+| H2b | 1 | 0 | not supported | not supported |  |
+| H2c (M3) | 1 | 0 | not supported | not supported | B0+M3 vs B0: iou |
+| H2c (M4) | 1 | 0 | not supported | not supported | B0+M4 vs B0: iou |
+| H2d | 1 | 0 | not supported | supported |  |
+| H2e | 1 | 0 | not supported | not supported |  |
+<!-- /table -->
+
+Table 15. Outcome of each hypothesis of E-B1, E-B2, and E-B4 with the training runs as the unit, next to its chip-level status.
+
+<!-- table: e_b: seed-level hypotheses -->
+| Hypothesis | Comparisons | Comparisons holding | Status | Chip-level status | Contradicted |
+|---|---|---|---|---|---|
+| H3a | 2 | 2 | supported | supported |  |
+| H3b | 1 | 0 | not supported | supported |  |
+| H3c | 1 | 0 | not supported | not supported |  |
+<!-- /table -->
+
 ## 5 Discussion
 
 ### 5.1 Why Did the OSM Arm Fall Short of the Original Results?
 
-Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Kaiser et al. (2017) reported that large volumes of map labels can replace a large part of the manual labels. Our OSM configurations may hold too few labels for this effect.
+Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Kaiser et al. (2017) reported that large volumes of map labels can replace a large part of the manual labels. Our OSM configurations may hold too few labels for this effect. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
 
 A second explanation is the road width. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px on the SpaceNet cities after training on 5 px lines, and the DeepGlobe arm predicted 13.4 to 18.5 px. The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. A third explanation is the test labels. We rasterized the SpaceNet centerlines as 3 m lines, and the line width of Singh et al. (2018), which Bonafilia et al. (2019) followed, is unverified. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
-Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060. Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
+Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Its completeness gain missed the Holm-adjusted threshold at the run level, so it needs more runs to confirm. Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060 at both levels of analysis. With 10% of the human labels, fine-tuning closed 64% of the IoU difference and 46% of the APLS difference between B0 and the model trained on all human labels (E-A7). Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
 
-Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder of the pilot reached the validation APLS of B0, and the Satlas encoder lowered APLS (H2a). A potential explanation is that label noise limits what a stronger encoder can learn. Another explanation is our budget of 20,000 steps of batch 8, which may be too short for ViT encoders with DPT heads. The clDice loss also lowered APLS (H2b). Shit et al. (2021) designed this loss to preserve connectivity. One potential explanation is that clDice enforces the connectivity of the OSM label skeletons, which also contain the omissions and offsets of OSM. The most important implication for practitioners is therefore to improve the labels: one round of self-training and a small set of human labels from the target region.
+Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder of the pilot reached the validation APLS of B0, and the Satlas encoder lowered APLS (H2a). A potential explanation is that label noise limits what a stronger encoder can learn. Another explanation is our budget of 20,000 steps of batch 8, which may be too short for ViT encoders with DPT heads. The clDice loss also lowered APLS at the chip level (H2b). Shit et al. (2021) designed this loss to preserve connectivity. One potential explanation is that clDice enforces the connectivity of the OSM label skeletons, which also contain the omissions and offsets of OSM. The most important implication for practitioners is therefore to improve the labels: one round of self-training and a small set of human labels from the target region.
 
 ### 5.3 Do Deletion Experiments Measure What OSM Lacks?
 
@@ -378,13 +415,17 @@ Deletion experiments overstate the recall of roads that OSM lacks. The recall of
 
 ### 5.4 What Does the Layered Head Contribute?
 
-The layered head gained mostly from its use of partial labels. The flat target assigns one class per pixel. A carriageway pixel with unknown markings therefore carries no flat label, and the flat head learned the carriageway from about 18% of the pixels available to the layered head. With the marginal loss of Shi et al. (2021), the surface IoU of the flat head came within 0.003 of the layered head. The remaining gap came from spurious markings, and the tile mIoU over labeled layers showed no statistically significant difference. Once both heads used partial labels, their difference on the labeled layers of T2 stayed inside the margin of 0.02.
+The layered head gained mostly from its use of partial labels. The flat target assigns one class per pixel. A carriageway pixel with unknown markings therefore carries no flat label, and the flat head learned the carriageway from about 18% of the pixels available to the layered head. With the marginal loss of Shi et al. (2021), the surface IoU of the flat head came within 0.003 of the layered head. The remaining gap came from spurious markings, and the tile mIoU over labeled layers showed no statistically significant difference. Once both heads used partial labels, their chip-level difference on the labeled layers of T2 stayed inside the margin of 0.02. The run-level CIs of this difference spanned 0.12 in R and 0.29 in SR, so three runs per arm cannot show the two heads equivalent.
 
-Further, tile mIoU on T2 rewards models that predict few markings, because labeled markings occur in 51 of the 800 test blocks. This property explains why SAM 3 led R layered in tile mIoU while it segmented every labeled layer worse. It also explains why synthetic pretraining raised the tile mIoU (H3b) while it lowered the tile mIoU over labeled layers by 0.006. We therefore recommend reporting the IoU of each layer and the tile mIoU over labeled layers next to the tile mIoU. Only T1, with markings on municipal roads, can show whether the spurious markings are false.
+Further, tile mIoU on T2 rewards models that predict few markings, because labeled markings occur in 51 of the 800 test blocks. This property explains why SAM 3 led R layered in tile mIoU while it segmented every labeled layer worse. It also explains why synthetic pretraining raised the tile mIoU (H3b) while it lowered the tile mIoU over labeled layers by 0.006. Neither difference was significant at the run level. We therefore recommend reporting the IoU of each layer and the tile mIoU over labeled layers next to the tile mIoU. Only T1, with markings on municipal roads, can show whether the spurious markings are false.
 
 ### 5.5 Can Synthetic Scenes Replace Real Labels?
 
 Synthetic scenes alone transferred poorly to real imagery. S layered reached a tile mIoU of 0.071 and predicted spurious markings in 791.0 of the 800 test blocks. Without the sensor model, the tile mIoU fell by another 0.031, which indicates that image degradation matters most among the four generator components. The generator draws junctions as two straight roads, vehicles as flat shapes, and tree crowns as single blobs, and these simplifications could explain part of the gap. Synthetic scenes helped only as pretraining before real fine-tuning, and only through fewer spurious markings.
+
+### 5.6 What Do Three Training Runs Support?
+
+Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support. The effects that held were large relative to the SDs of the runs: H3a, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
 
 ## 6 Limitations
 
@@ -392,13 +433,13 @@ Our training data are small compared with those of Bonafilia et al. (2019). E-A1
 
 The test labels of T2 are automatic and partial. Labeled lane lines occur in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. The validation split holds crossings and stop lines in 1 block each, so checkpoint selection depended on single validation blocks. Over the last eight validations of R layered seed 0, the validation mIoU ranged from 0.381 to 0.606, and the crossing IoU ranged from 0.033 to 0.957. T1 was not annotated as of 2026-12-12. H3d and every test on gold labels therefore remain open.
 
-Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. We ran no a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds followed from the compute budget.
+Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. With three runs per arm, H2d and H3b lost their support at the run level. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. We ran no a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds followed from the compute budget.
 
 Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes false positives and real roads without human labels. The CARLA check covered loading the export, the lane counts and widths, and a car resting on the road. Driving behavior on the exported network remains untested.
 
 ## 7 Conclusion
 
-We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 96 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported. The RS encoder, the topology loss, the noise-aware and date-matched labels, the training recipe, and the resolution effect (H3c) were not supported. The recall of deleted OSM roads exceeded the recall of roads absent from OSM by a factor of 3.5 to 3.9. The layered head gained mostly from partial labels. The next step is the annotation of T1, which tests the marking layers on municipal roads and the lane geometry of H3d.
+We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 99 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level, and only H3a held across training runs. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads exceeded the recall of roads absent from OSM by a factor of 3.5 to 3.9. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H2d and H3b.
 
 ## Open Science
 
@@ -447,6 +488,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - Singh, S., Batra, A., Pang, G., Torresani, L., Basu, S., Paluri, M., & Jawahar, C. V. (2018). Self-supervised feature learning for semantic segmentation of overhead imagery. In British Machine Vision Conference. http://bmvc2018.org/contents/papers/0345.pdf
 - SpaceNet. (n.d.). SpaceNet 5 challenge [Web page]. https://spacenet.ai/sn5-challenge/
 - Van Etten, A., Lindenbaum, D., & Bacastow, T. M. (2018). SpaceNet: A remote sensing dataset and challenge series. arXiv:1807.01232. https://arxiv.org/abs/1807.01232
+- Welch, B. L. (1947). The generalization of "Student's" problem when several different population variances are involved. Biometrika, 34(1–2), 28–35. https://doi.org/10.1093/biomet/34.1-2.28
 - Wiedemann, C., Heipke, C., Mayer, H., & Jamet, O. (1998). Empirical evaluation of automatically extracted road axes. In K. J. Bowyer & P. J. Phillips (Eds.), Empirical Evaluation Methods in Computer Vision (pp. 172–187). IEEE Computer Society Press.
 - Wilcoxon, F. (1945). Individual comparisons by ranking methods. Biometrics Bulletin, 1(6), 80–83. https://doi.org/10.2307/3001968
 - Wu, Y., & He, K. (2018). Group normalization. In Computer Vision, ECCV 2018 (pp. 3–19). Springer. https://doi.org/10.1007/978-3-030-01261-8_1
@@ -863,6 +905,78 @@ Table A19. Precision and recall of deleted roads per AOI.
 | Paris | 0.700 | 0.735 | 0.810 | 0.812 |
 | Shanghai | 0.862 | 0.884 | 0.590 | 0.650 |
 | Vegas | 0.776 | 0.761 | 0.944 | 0.942 |
+<!-- /table -->
+
+### A.7 E-A7: Human-Label Reference
+
+Table A20. Mean chip metrics of the E-A7 arms on the test chips with block bootstrap 95% CIs.
+
+<!-- table: e_a7: chip metrics -->
+| Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
+|---|---|---|---|---|---|
+| B0 | 3 | 0.233 [0.215, 0.254] | 0.426 [0.392, 0.463] | 0.412 [0.381, 0.446] | 0.302 [0.267, 0.342] |
+| B0+M5 | 3 | 0.249 [0.232, 0.267] | 0.472 [0.439, 0.506] | 0.472 [0.442, 0.503] | 0.334 [0.300, 0.372] |
+| 10% human labels | 3 | 0.339 [0.321, 0.358] | 0.613 [0.585, 0.642] | 0.560 [0.533, 0.587] | 0.393 [0.364, 0.427] |
+| Human labels | 3 | 0.399 [0.381, 0.416] | 0.687 [0.662, 0.711] | 0.632 [0.607, 0.656] | 0.501 [0.475, 0.530] |
+<!-- /table -->
+
+Table A21. Pooled metrics of the E-A7 arms (mean ± SD over runs).
+
+<!-- table: e_a7: pooled metrics -->
+| Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| B0 | val | 3 | 0.282 ± 0.005 | 0.440 ± 0.012 | 0.652 ± 0.008 | 0.525 ± 0.009 | 0.354 ± 0.008 | 0.527 ± 0.010 | 0.317 ± 0.011 | 10.296 ± 0.586 |
+| B0 | test | 3 | 0.279 ± 0.003 | 0.442 ± 0.006 | 0.670 ± 0.009 | 0.532 ± 0.003 | 0.361 ± 0.003 | 0.527 ± 0.005 | 0.302 ± 0.006 | 9.869 ± 0.584 |
+| B0+M5 | val | 3 | 0.286 ± 0.006 | 0.472 ± 0.004 | 0.677 ± 0.007 | 0.556 ± 0.005 | 0.383 ± 0.005 | 0.581 ± 0.002 | 0.351 ± 0.004 | 12.760 ± 0.752 |
+| B0+M5 | test | 3 | 0.284 ± 0.005 | 0.473 ± 0.005 | 0.696 ± 0.009 | 0.563 ± 0.006 | 0.390 ± 0.006 | 0.579 ± 0.006 | 0.334 ± 0.005 | 12.065 ± 0.695 |
+| 10% human labels | val | 3 | 0.373 ± 0.003 | 0.621 ± 0.007 | 0.763 ± 0.008 | 0.685 ± 0.005 | 0.517 ± 0.006 | 0.634 ± 0.004 | 0.404 ± 0.009 | 7.183 ± 0.105 |
+| 10% human labels | test | 3 | 0.370 ± 0.004 | 0.623 ± 0.009 | 0.759 ± 0.010 | 0.685 ± 0.005 | 0.517 ± 0.006 | 0.630 ± 0.004 | 0.393 ± 0.006 | 6.955 ± 0.098 |
+| Human labels | val | 3 | 0.432 ± 0.002 | 0.736 ± 0.003 | 0.780 ± 0.003 | 0.757 ± 0.002 | 0.608 ± 0.003 | 0.698 ± 0.002 | 0.506 ± 0.004 | 6.486 ± 0.198 |
+| Human labels | test | 3 | 0.427 ± 0.001 | 0.730 ± 0.002 | 0.770 ± 0.002 | 0.750 ± 0.001 | 0.598 ± 0.001 | 0.692 ± 0.003 | 0.501 ± 0.002 | 6.433 ± 0.192 |
+<!-- /table -->
+
+Table A22. Exploratory tests of the human-label arm against B0, B0+M5, and 10% human labels on the test chips, with Holm correction over the six tests.
+
+<!-- table: e_a7: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | Human labels vs B0 | IoU | superiority | 893 | 74 | 0.165 [0.152, 0.180] | 0.149 | 2199 | < .001 | 0.99 | favors Human labels |
+|  | Human labels vs B0 | APLS | superiority | 881 | 86 | 0.200 [0.180, 0.221] | 0.175 | 12545 | < .001 | 0.93 | favors Human labels |
+|  | Human labels vs B0+M5 | IoU | superiority | 892 | 75 | 0.154 [0.142, 0.167] | 0.141 | 3130 | < .001 | 0.98 | favors Human labels |
+|  | Human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.168 [0.150, 0.187] | 0.139 | 21952 | < .001 | 0.88 | favors Human labels |
+|  | Human labels vs 10% human labels | IoU | superiority | 891 | 76 | 0.063 [0.057, 0.069] | 0.053 | 15890 | < .001 | 0.91 | favors Human labels |
+|  | Human labels vs 10% human labels | APLS | superiority | 881 | 86 | 0.108 [0.098, 0.119] | 0.085 | 21564 | < .001 | 0.88 | favors Human labels |
+<!-- /table -->
+
+Table A23. Test chip metrics of the E-A7 arms per AOI.
+
+<!-- table: e_a7: per AOI -->
+| Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
+|---|---|---|---|---|---|
+| B0 | Khartoum | 50 | 0.332 | 0.620 | 0.406 |
+| B0 | Moscow | 272 | 0.153 | 0.279 | 0.189 |
+| B0 | Mumbai | 197 | 0.159 | 0.272 | 0.142 |
+| B0 | Paris | 48 | 0.206 | 0.384 | 0.268 |
+| B0 | Shanghai | 213 | 0.169 | 0.327 | 0.134 |
+| B0 | Vegas | 187 | 0.460 | 0.821 | 0.736 |
+| B0+M5 | Khartoum | 50 | 0.327 | 0.639 | 0.441 |
+| B0+M5 | Moscow | 272 | 0.177 | 0.334 | 0.233 |
+| B0+M5 | Mumbai | 197 | 0.193 | 0.324 | 0.186 |
+| B0+M5 | Paris | 48 | 0.209 | 0.421 | 0.279 |
+| B0+M5 | Shanghai | 213 | 0.191 | 0.388 | 0.171 |
+| B0+M5 | Vegas | 187 | 0.443 | 0.830 | 0.741 |
+| 10% human labels | Khartoum | 50 | 0.376 | 0.683 | 0.379 |
+| 10% human labels | Moscow | 272 | 0.296 | 0.553 | 0.326 |
+| 10% human labels | Mumbai | 197 | 0.218 | 0.421 | 0.207 |
+| 10% human labels | Paris | 48 | 0.265 | 0.491 | 0.269 |
+| 10% human labels | Shanghai | 213 | 0.335 | 0.618 | 0.330 |
+| 10% human labels | Vegas | 187 | 0.500 | 0.841 | 0.721 |
+| Human labels | Khartoum | 50 | 0.421 | 0.736 | 0.477 |
+| Human labels | Moscow | 272 | 0.381 | 0.663 | 0.451 |
+| Human labels | Mumbai | 197 | 0.272 | 0.515 | 0.326 |
+| Human labels | Paris | 48 | 0.337 | 0.581 | 0.401 |
+| Human labels | Shanghai | 213 | 0.406 | 0.697 | 0.465 |
+| Human labels | Vegas | 187 | 0.517 | 0.853 | 0.763 |
 <!-- /table -->
 
 ## Appendix B: Track B
@@ -1292,7 +1406,7 @@ The deviations follow `docs/preregistration.md`.
 
 E-A1 used 7.5 GPU-hours. E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU.
 
-Table D1. GPU-hours and CPU hours of E-A2 to E-A5 per experiment.
+Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 per experiment.
 
 <!-- table: phase3: compute -->
 | Experiment | Stages | GPU-hours | CPU hours |
@@ -1304,7 +1418,8 @@ Table D1. GPU-hours and CPU hours of E-A2 to E-A5 per experiment.
 | E-A3 stage 2 | 2 | 9.28 | 0.00 |
 | E-A3 M7 | 1 | 0.00 | 0.87 |
 | E-A5 | 2 | 1.70 | 0.00 |
-| Total | 15 | 24.77 | 0.87 |
+| E-A7 | 2 | 2.20 | 0.00 |
+| Total | 17 | 26.97 | 0.87 |
 <!-- /table -->
 
 Table D2. GPU-hours and CPU hours of Track B per experiment.
@@ -1323,4 +1438,106 @@ Table D2. GPU-hours and CPU hours of Track B per experiment.
 | E-B5 | 1 | 0.51 | 0.00 |
 | E-B6 (CARLA) | 4 | 0.27 | 0.30 |
 | Total | 21 | 24.83 | 0.30 |
+<!-- /table -->
+
+## Appendix E: Run-Level Re-Analysis
+
+Each table repeats the tests and exploratory comparisons of one matrix with the training runs as the unit (Section 3.6). Runs gives the number of runs per arm, and SD of runs gives the SD of the run values of each arm. The p column holds Holm-adjusted p-values for the Holm family and unadjusted p-values for exploratory comparisons. The last column repeats the chip-level result.
+
+Table E1. Run-level tests of H1 on tile IoU (E-A1).
+
+<!-- table: e_a1: seed-level tests -->
+| Comparison | Target | Runs | SD of runs | Mean difference [95% CI] | t | df | p (Holm) | Supported | Supported at chip level |
+|---|---|---|---|---|---|---|---|---|---|
+| OSM vs DeepGlobe | Vegas | 3 vs 3 | 0.013 vs 0.009 | 0.043 [0.017, 0.070] | 4.77 | 3.6 | .020 | yes | yes |
+| OSM vs DeepGlobe | Paris | 3 vs 3 | 0.008 vs 0.010 | -0.060 [-0.081, -0.040] | -8.27 | 3.9 | .005 | no | no |
+| OSM vs DeepGlobe | Shanghai | 3 vs 3 | 0.009 vs 0.004 | -0.091 [-0.110, -0.073] | -16.22 | 2.8 | .004 | no | no |
+| OSM vs DeepGlobe | Khartoum | 3 vs 3 | 0.016 vs 0.005 | -0.072 [-0.106, -0.037] | -7.49 | 2.5 | .020 | no | no |
+| OSM vs DeepGlobe | Massachusetts | 12 vs 3 | 0.052 vs 0.044 | -0.166 [-0.252, -0.081] | -5.67 | 3.6 | .020 | no | no |
+<!-- /table -->
+
+Table E2. Run-level tests of E-A3.
+
+<!-- table: e_a3: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| H2a | B0+RS vs B0 | IoU | superiority | 3 vs 3 | 0.004 vs 0.005 | 0.006 [-0.004, 0.015] | 1.56 | 4.0 | .906 | Holm | n.s. | n.s. |
+| H2a | B0+RS vs B0 | APLS | superiority | 3 vs 3 | 0.003 vs 0.006 | -0.034 [-0.047, -0.021] | -8.92 | 2.7 | .043 | Holm | favors B0 | favors B0 |
+| H2b | B0+M2 vs B0 | APLS | superiority | 3 vs 3 | 0.016 vs 0.006 | -0.018 [-0.053, 0.017] | -1.82 | 2.6 | .906 | Holm | n.s. | favors B0 |
+| H2c (M3) | B0+M3 vs B0 | IoU | superiority | 3 vs 3 | 0.003 vs 0.004 | -0.043 [-0.052, -0.035] | -14.75 | 3.3 | .004 | Holm | favors B0 | favors B0 |
+| H2c (M3) | B0+M3 vs B0 | Relaxed F1 | superiority | 3 vs 3 | 0.016 vs 0.007 | -0.015 [-0.049, 0.019] | -1.47 | 2.8 | .906 | Holm | n.s. | favors B0 |
+| H2c (M4) | B0+M4 vs B0 | IoU | superiority | 3 vs 3 | 0.009 vs 0.005 | -0.051 [-0.068, -0.033] | -8.96 | 3.0 | .031 | Holm | favors B0 | favors B0 |
+| H2c (M4) | B0+M4 vs B0 | Relaxed F1 | superiority | 3 vs 3 | 0.016 vs 0.007 | -0.076 [-0.111, -0.041] | -7.42 | 2.7 | .066 | Holm | n.s. | favors B0 |
+| H2d | B0+M5 vs B0 | Completeness | superiority | 3 vs 3 | 0.005 vs 0.010 | 0.036 [0.015, 0.056] | 5.62 | 3.0 | .089 | Holm | n.s. | favors B0+M5 |
+| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 3 vs 3 | 0.012 vs 0.011 | 0.044 [0.019, 0.069] | 4.85 | 4.0 |  | Holm | non-inferior | non-inferior |
+| H2e | B0+M6 vs B0 | IoU | superiority | 3 vs 3 | 0.001 vs 0.005 | 0.005 [-0.006, 0.017] | 1.77 | 2.3 | .906 | Holm | n.s. | favors B0+M6 |
+| H2e | B0+M6 vs B0 | Relaxed F1 | superiority | 3 vs 3 | 0.001 vs 0.008 | 0.013 [-0.006, 0.032] | 2.84 | 2.0 | .620 | Holm | n.s. | favors B0+M6 |
+| H2e | B0+M6 vs B0 | clDice | superiority | 3 vs 3 | 0.001 vs 0.009 | 0.019 [-0.002, 0.040] | 3.81 | 2.0 | .425 | Holm | n.s. | favors B0+M6 |
+| H2e | B0+M6 vs B0 | APLS | superiority | 3 vs 3 | 0.005 vs 0.006 | -0.004 [-0.018, 0.009] | -0.92 | 4.0 | .906 | Holm | n.s. | n.s. |
+|  | B0+M1 vs B0 | IoU | superiority | 3 vs 3 | 0.016 vs 0.005 | -0.010 [-0.047, 0.026] | -1.03 | 2.3 | .396 | exploratory | n.s. | favors B0 |
+|  | B0+M1 vs B0 | APLS | superiority | 3 vs 3 | 0.030 vs 0.006 | -0.035 [-0.105, 0.034] | -2.03 | 2.2 | .169 | exploratory | n.s. | favors B0 |
+|  | B0 (m7) vs B0 | APLS | superiority | 3 paired | 0.005 vs 0.006 | 0.017 [0.014, 0.020] | 24.20 | 2.0 | .002 | exploratory | favors B0 (m7) | favors B0 (m7) |
+|  | B0+M5 (m7) vs B0+M5 | APLS | superiority | 3 paired | 0.003 vs 0.005 | 0.012 [0.008, 0.016] | 12.82 | 2.0 | .006 | exploratory | favors B0+M5 (m7) | favors B0+M5 (m7) |
+<!-- /table -->
+
+Table E3. Run-level tests of E-A5.
+
+<!-- table: e_a5: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | 1% human labels vs B0+M5 | IoU | superiority | 3 vs 3 | 0.004 vs 0.005 | 0.073 [0.063, 0.084] | 20.07 | 3.8 | < .001 | Holm | favors 1% human labels | favors 1% human labels |
+|  | 1% human labels vs B0+M5 | APLS | superiority | 3 vs 3 | 0.012 vs 0.005 | 0.053 [0.027, 0.080] | 7.03 | 2.6 | .009 | Holm | favors 1% human labels | favors 1% human labels |
+|  | 5% human labels vs B0+M5 | IoU | superiority | 3 vs 3 | 0.005 vs 0.005 | 0.085 [0.074, 0.096] | 21.55 | 4.0 | < .001 | Holm | favors 5% human labels | favors 5% human labels |
+|  | 5% human labels vs B0+M5 | APLS | superiority | 3 vs 3 | 0.010 vs 0.005 | 0.056 [0.034, 0.078] | 8.49 | 2.8 | .009 | Holm | favors 5% human labels | favors 5% human labels |
+|  | 10% human labels vs B0+M5 | IoU | superiority | 3 vs 3 | 0.003 vs 0.005 | 0.092 [0.082, 0.102] | 26.44 | 3.5 | < .001 | Holm | favors 10% human labels | favors 10% human labels |
+|  | 10% human labels vs B0+M5 | APLS | superiority | 3 vs 3 | 0.006 vs 0.005 | 0.060 [0.047, 0.072] | 13.65 | 3.8 | < .001 | Holm | favors 10% human labels | favors 10% human labels |
+<!-- /table -->
+
+Table E4. Run-level tests of E-A7.
+
+<!-- table: e_a7: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | Human labels vs B0 | IoU | superiority | 3 vs 3 | 0.003 vs 0.004 | 0.166 [0.157, 0.175] | 56.93 | 3.3 | < .001 | Holm | favors Human labels | favors Human labels |
+|  | Human labels vs B0 | APLS | superiority | 3 vs 3 | 0.002 vs 0.006 | 0.200 [0.186, 0.214] | 54.80 | 2.3 | < .001 | Holm | favors Human labels | favors Human labels |
+|  | Human labels vs B0+M5 | IoU | superiority | 3 vs 3 | 0.003 vs 0.005 | 0.154 [0.144, 0.164] | 47.48 | 3.3 | < .001 | Holm | favors Human labels | favors Human labels |
+|  | Human labels vs B0+M5 | APLS | superiority | 3 vs 3 | 0.002 vs 0.005 | 0.168 [0.157, 0.178] | 57.85 | 2.5 | < .001 | Holm | favors Human labels | favors Human labels |
+|  | Human labels vs 10% human labels | IoU | superiority | 3 vs 3 | 0.003 vs 0.003 | 0.062 [0.055, 0.069] | 26.02 | 4.0 | < .001 | Holm | favors Human labels | favors Human labels |
+|  | Human labels vs 10% human labels | APLS | superiority | 3 vs 3 | 0.002 vs 0.006 | 0.108 [0.095, 0.122] | 30.52 | 2.3 | < .001 | Holm | favors Human labels | favors Human labels |
+<!-- /table -->
+
+Table E5. Run-level tests of E-B1, E-B2, and E-B4 on T2.
+
+<!-- table: e_b: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| H3a | R layered vs R flat | mIoU | noninferiority (0.02) | 3 vs 3 | 0.034 vs 0.003 | 0.271 [0.186, 0.355] | 13.57 | 2.0 |  | Holm | non-inferior | non-inferior |
+| H3a | SR layered vs SR flat | mIoU | noninferiority (0.02) | 3 vs 3 | 0.066 vs 0.013 | 0.281 [0.125, 0.436] | 7.27 | 2.2 |  | Holm | non-inferior | non-inferior |
+| H3b | SR layered vs R layered | mIoU | superiority | 3 vs 3 | 0.066 vs 0.034 | 0.020 [-0.115, 0.156] | 0.47 | 3.0 | 1.000 | Holm | n.s. | favors SR layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | superiority | 3 vs 3 | 0.032 vs 0.017 | -0.008 [-0.073, 0.057] | -0.38 | 3.1 | 1.000 | Holm | n.s. | favors R layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | margin (0.1) | 3 vs 3 | 0.032 vs 0.017 | -0.008 [-0.073, 0.057] | -0.38 | 3.1 |  | Holm | not shown | not shown |
+| H3a | R layered vs R flat | mIoU | superiority | 3 vs 3 | 0.034 vs 0.003 | 0.271 [0.186, 0.355] | 13.57 | 2.0 | .005 | exploratory | favors R layered | favors R layered |
+| H3a | SR layered vs SR flat | mIoU | superiority | 3 vs 3 | 0.066 vs 0.013 | 0.281 [0.125, 0.436] | 7.27 | 2.2 | .015 | exploratory | favors SR layered | favors SR layered |
+| H3b | SR layered vs R layered | mIoU over labeled layers | superiority | 3 vs 3 | 0.061 vs 0.029 | -0.006 [-0.135, 0.122] | -0.16 | 2.8 | .880 | exploratory | n.s. | favors R layered |
+|  | S layered vs R layered | mIoU | superiority | 3 vs 3 | 0.011 vs 0.034 | -0.295 [-0.371, -0.218] | -14.09 | 2.4 | .002 | exploratory | favors R layered | favors R layered |
+|  | M layered vs R layered | mIoU | superiority | 3 vs 3 | 0.125 vs 0.034 | -0.093 [-0.377, 0.191] | -1.24 | 2.3 | .325 | exploratory | n.s. | favors R layered |
+|  | SR layered vs M layered | mIoU | superiority | 3 vs 3 | 0.066 vs 0.125 | 0.113 [-0.145, 0.371] | 1.39 | 3.0 | .258 | exploratory | n.s. | favors SR layered |
+|  | R layered vs R layered 15 cm | Line F1 (3 px) | superiority | 3 vs 3 | 0.044 vs 0.184 | -0.105 [-0.531, 0.321] | -0.96 | 2.2 | .428 | exploratory | n.s. | n.s. |
+|  | R layered 15 cm vs R layered 30 cm | Line F1 (3 px) | superiority | 3 vs 3 | 0.104 vs 0.026 | 0.061 [-0.181, 0.302] | 0.98 | 2.2 | .421 | exploratory | n.s. | favors R layered 15 cm |
+|  | R layered vs R layered 30 cm | Line F1 (1 px) | superiority | 3 vs 3 | 0.031 vs 0.010 | 0.016 [-0.053, 0.084] | 0.84 | 2.5 | .476 | exploratory | n.s. | favors R layered |
+<!-- /table -->
+
+Table E6. Run-level tests of the post-hoc control of H3a on T2.
+
+<!-- table: e_b1p: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | R layered vs R flat partial | mIoU | superiority | 3 vs 3 | 0.034 vs 0.051 | 0.091 [-0.014, 0.196] | 2.56 | 3.5 | .071 | exploratory | n.s. | favors R layered |
+|  | R layered vs R flat partial | mIoU over labeled layers | superiority | 3 vs 3 | 0.029 vs 0.023 | 0.002 [-0.058, 0.062] | 0.10 | 3.8 | .926 | exploratory | n.s. | n.s. |
+|  | SR layered vs SR flat partial | mIoU | superiority | 3 vs 3 | 0.066 vs 0.060 | 0.077 [-0.066, 0.219] | 1.50 | 4.0 | .209 | exploratory | n.s. | favors SR layered |
+|  | SR layered vs SR flat partial | mIoU over labeled layers | superiority | 3 vs 3 | 0.061 vs 0.012 | 0.000 [-0.146, 0.146] | 0.00 | 2.1 | .998 | exploratory | n.s. | n.s. |
+|  | R flat partial vs R flat | mIoU | superiority | 3 vs 3 | 0.051 vs 0.003 | 0.179 [0.052, 0.306] | 6.05 | 2.0 | .026 | exploratory | favors R flat partial | favors R flat partial |
+|  | R flat partial vs R flat | mIoU over labeled layers | superiority | 3 vs 3 | 0.023 vs 0.021 | 0.271 [0.221, 0.321] | 15.13 | 4.0 | < .001 | exploratory | favors R flat partial | favors R flat partial |
+|  | SR flat partial vs SR flat | mIoU | superiority | 3 vs 3 | 0.060 vs 0.013 | 0.204 [0.064, 0.344] | 5.78 | 2.2 | .023 | exploratory | favors SR flat partial | favors SR flat partial |
+|  | SR flat partial vs SR flat | mIoU over labeled layers | superiority | 3 vs 3 | 0.012 vs 0.003 | 0.243 [0.215, 0.270] | 34.64 | 2.3 | < .001 | exploratory | favors SR flat partial | favors SR flat partial |
 <!-- /table -->

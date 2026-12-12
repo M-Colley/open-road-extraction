@@ -482,3 +482,34 @@ On 2026-12-12 the user approved the start of Phase 6 before Phase 5 passed its a
 3. For 18 of the 41 checked references, the subagent could not read the abstract and summarized the work from memory. The report uses these works only for one-sentence descriptions of their methods.
 
 Phase 6 acceptance status on 2026-12-12: the README, the report in paper format, and the model and data cards meet their criteria. The repository is public with topics. The Zenodo archive waits for the user's confirmation.
+
+## Additions after Phase 5 (2026-12-12)
+
+On 2026-12-12 the user asked for three additions after a review of the implementation: a re-analysis with the training runs as the unit, a reference arm trained on human labels (E-A7), and unit tests for the modules with low coverage. All commands ran with `ORX_DATA_DIR=D:/orx/data` and `ORX_RUNS_DIR=D:/orx/runs`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| CI of Phase 6 | `gh run list --commit` with the full SHA of 7e8b7e6 | Run 49010136982 passed. |
+| Preregistration | `docs/preregistration.md`, commit 59fc50a | The run-level re-analysis (post hoc) and E-A7 (exploratory, six tests with Holm correction) were registered before either ran. |
+| E-A7 setup | `configs/exp/p3_b0_human.yaml`, `configs/matrix/e_a7.yaml`, and `data.tile_filter.human` in `orx.data.splits.track_a_manifest` (792eecd) | B0 trains on the human labels of the B0 training chips that have human labels. The manifest holds 2,783 training, 483 validation, and 967 test chips. |
+| Run-level re-analysis | `orx report --matrix <m>` for e_a1, e_a3, e_a5, e_b, and e_b1p (a349c8c) | `orx.stats.run_test` and `orx.analysis.seed_comparisons` repeat every test and exploratory comparison with the run means. H2d (Holm p = .089) and H3b (Holm p = 1.000) lose their support, and H1 stays unsupported. H3a, the six E-A5 tests, and M7 hold. Every existing table of the report stays byte-identical. |
+| Unit tests | a Sonnet subagent wrote 89 tests in four files (e5b1bb6) | Line coverage rose from 42% to 99% for `orx.data.labels`, from 39% to 97% for `orx.data.nl_labels`, from 37% to 100% for `orx.data.pseudo`, and from 30% to 100% for `orx.optim`. |
+| Missing GDR types | `orx.data.nl_labels._types` (e5b1bb6) | pandas 3 keeps NaN in `astype(str)`, so a GDR marking without a type crashed `line_spec`. A missing type now maps to "". No GDR row of the three regions lacks a type, so no label changes. |
+| Corridor and ignore order | a script recomputed the labels of the 274 blocks with GDR markings under both orders | All 274 label stacks equal the stored rasters. Inside a marking corridor, the corridor label overrides the GDR ignore buffers. These buffers cover 1.05% of the lane-line positives (101 blocks), 1.63% of the stop-line positives (5 blocks), and 0.44% of the arrow positives (10 blocks). |
+| CI | `gh run list --commit` with the full SHA of e5b1bb6 | Run 49026696434 passed on Ubuntu, Windows, and macOS. |
+| E-A7 training | `orx ablate --matrix e_a7 --stage train` | Three runs reached 20,000 steps from 20:42:29 to 22:43:56 (7,287 s, exit 0). The best validation IoU on the human labels was 0.430, 0.433, and 0.434. Seeds 1 and 2 started after commit e5b1bb6, which changed no training code, and the configuration and manifest hashes of the three runs are identical. |
+| E-A7 evaluation | `orx ablate --matrix e_a7 --stage eval` and `orx report --matrix e_a7` | The evaluation ran from 22:44:27 to 22:54:59 (632 s, exit 0). Human labels exceeded B0, B0+M5, and 10% human labels in test IoU and APLS, with Holm p < .001 in all six tests at the chip level and at the run level. Over B0, Human labels raised the mean chip IoU by 0.165 and the APLS by 0.200. B0+M5 closed 9% of the IoU difference and 16% of the APLS difference, and 10% human labels closed 64% and 46%. The report gained Table A23 (`e_a7: per AOI`). |
+| Report | `docs/report.md`, `README.md`, and `docs/data_card.md`, checked with mechcheck 0.3.0 | The report gained the E-A7 results (Section 4.4, Tables A20 to A23) and the run-level results (Section 4.11, Tables 14, 15, and E1 to E6). The Introduction, Sections 4.3, 4.6, and 5, the Limitations, and the Conclusion now give both levels of analysis. The abstract has 150 words in 9 sentences, the conclusion has 149 words in 8 sentences, and the main text has 11,845 words with tables. mechcheck 0.3.0 with STY022 found 0 errors, 0 warnings, and 26 notes in the report, 0, 0, and 6 in the README, 0, 1, and 42 in this log, and 0, 0, and 16 in the data card. STA001 compared a Holm-adjusted p with the p of its t statistic, so the report now gives the unadjusted p as well. |
+
+### Decisions and deviations
+
+1. The run-level re-analysis is post hoc. It keeps the preregistered families, margins, and decision rules, and the report gives both levels.
+2. We kept the order of corridor and ignore buffers. Both orders are defensible, the buffers cover at most 1.63% of the positives of a marking layer, and a change would alter the labels of 101 blocks and require new Track B runs.
+3. The unit tests also flagged the relaxed F1 of a `tau_high` candidate in `orx.data.pseudo`. The F1 pools the counts of all validation chips, so it is NaN only when the new targets of a candidate have no length on any chip. `idxmax` skips such a candidate, so we changed nothing.
+4. E-A7 used 2.20 GPU-hours, 2.02 for training and 0.18 for evaluation, inside the preregistered 1 to 3 GPU-hours. The project has used 59.3 of the 250 GPU-hours.
+
+### Open issues
+
+1. H2d and H3b need more runs per arm before the run-level tests can decide them.
+2. mechcheck 0.3.0 STA001 recomputes a p-value labeled as Holm-adjusted from its test statistic and reports a mismatch.
+
