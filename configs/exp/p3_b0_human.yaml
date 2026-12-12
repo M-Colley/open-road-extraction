@@ -1,0 +1,4 @@
+# E-A7 (docs/preregistration.md): B0 on the human labels of the B0 training chips, the training
+# chips that pass the tile filter and have human labels. An in-domain reference for OSM labels.
+extends: p3_b0
+data: {label_train: human_fixed, tile_filter: {human: true}}

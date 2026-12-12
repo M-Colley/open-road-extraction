@@ -1,0 +1,23 @@
+# E-A7 (docs/preregistration.md): B0 trained on the human labels of the B0 training chips, an
+# in-domain reference for OSM supervision. E-A7 is exploratory.
+experiments: [p3_b0_human]
+seeds: [0, 1, 2]
+report:
+  kind: phase3 # orx.analysis
+  ckpt: best
+  targets: [val, test]
+  target: test
+  arms:
+    B0: p3_b0
+    B0+M5: p3_b0_m5
+    10% human labels: p3_b0_m5_ft10
+    Human labels: p3_b0_human
+  # The preregistration names these six tests exploratory and applies the Holm correction over
+  # the six, so they form the Holm family of this matrix.
+  tests:
+    - {a: Human labels, b: B0, metrics: [iou, apls]}
+    - {a: Human labels, b: B0+M5, metrics: [iou, apls]}
+    - {a: Human labels, b: 10% human labels, metrics: [iou, apls]}
+  seed: 0 # bootstrap seed
+  n_resamples: 10000
+  alpha: 0.05

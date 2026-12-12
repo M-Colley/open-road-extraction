@@ -38,6 +38,7 @@ tile_filter: # OSM-supervised training only
   zoom: 15
   min_ways: 25
   snapshot: now
+  human: false # also filter the human-supervised training chips (E-A7)
 # Chips with less valid imagery are excluded from training and evaluation. Most pixels of such a
 # chip are ignore pixels in every label set.
 min_valid_frac: 0.25

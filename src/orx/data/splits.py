@@ -125,9 +125,10 @@ def track_a_manifest(data, chips: pd.DataFrame | None = None) -> pd.DataFrame:
     """Train, val, and test rows of `data.aois` under `data.split.scheme`.
 
     Train rows take `data.label_train` and need valid imagery. Human training labels (`human_*`)
-    need a human label. Every other training label set needs the tile filter: the OSM sets and the
-    M5 targets (`pseudo_*`), which exist for the training chips of their OSM teacher. Val and test
-    rows take `data.label_eval` and need valid imagery and human labels.
+    need a human label, and with `data.tile_filter.human` also the tile filter (E-A7). Every other
+    training label set needs the tile filter: the OSM sets and the M5 targets (`pseudo_*`), which
+    exist for the training chips of their OSM teacher. Val and test rows take `data.label_eval`
+    and need valid imagery and human labels.
     The flags are recomputed from `data`, so experiments can change the filter thresholds.
     `data.train_subset` ({fraction, unit, seed}) keeps a block subsample of the train rows
     (`subset_train`). `chips` defaults to `results/data/chips.csv`.
@@ -137,10 +138,13 @@ def track_a_manifest(data, chips: pd.DataFrame | None = None) -> pd.DataFrame:
     chips = filter_flags(chips[chips["aoi"].isin(list(data.aois))], data)
     split = scheme_split(chips, data.split.scheme)
     train = split == "train"
-    human = str(data.label_train).startswith("human_")
-    keep = chips["pass_valid"] & np.where(
-        train, chips["has_human"] if human else chips["pass_tile_filter"], chips["has_human"]
-    )
+    if str(data.label_train).startswith("human_"):
+        need = chips["has_human"]
+        if data.tile_filter.get("human", False):
+            need = need & chips["pass_tile_filter"]
+    else:
+        need = chips["pass_tile_filter"]
+    keep = chips["pass_valid"] & np.where(train, need, chips["has_human"])
     label = np.where(train, data.label_train, data.label_eval)
     out = chips.assign(
         split=split,
