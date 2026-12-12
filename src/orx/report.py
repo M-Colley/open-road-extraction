@@ -27,7 +27,7 @@ from orx.ablate import load_matrix, runs
 from orx.config import load_config
 from orx.metrics import summarize
 from orx.paths import results_dir, runs_dir
-from orx.stats import block_ci, holm, paired_test
+from orx.stats import block_ci, holm, paired_test, run_test
 
 log = logging.getLogger(__name__)
 COPY = ("config.yaml", "run.json", "done.json")
@@ -135,13 +135,47 @@ def summary(m: DictConfig) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def run_tile_ious(names: list[str], seeds, target: str, ckpt: str) -> list[pd.Series]:
+    """Tile IoU of each run that evaluated `target`, indexed by tile id."""
+    return [df.set_index("id").pipe(tile_iou) for _, df in _evals(names, seeds, target, ckpt)]
+
+
 def per_tile(names: list[str], seeds, target: str, ckpt: str) -> pd.Series:
     """Tile IoU averaged over all runs that evaluated `target`, indexed by tile id."""
-    evals = _evals(names, seeds, target, ckpt)
-    if not evals:
+    runs_ = run_tile_ious(names, seeds, target, ckpt)
+    if not runs_:
         return pd.Series(dtype=float)
-    stacked = pd.concat([df.set_index("id").pipe(tile_iou) for _, df in evals], axis=1)
-    return stacked.mean(axis=1, skipna=True)
+    return pd.concat(runs_, axis=1).mean(axis=1, skipna=True)
+
+
+def seed_tests(m: DictConfig) -> pd.DataFrame:
+    """Run-level re-analysis of the H1 tests (post hoc, docs/preregistration.md).
+
+    Each test keeps the tiles of its chip-level test. The value of a run is its mean tile IoU over
+    these tiles, where defined, and Welch's t-test compares the runs of the two groups
+    (`orx.stats.run_test`), with Holm correction over the tests.
+    """
+    r = m.report
+    rows = []
+    for t in r.tests:
+        a_names = [run_name(e) for e in r.groups[t.a]]
+        b_names = [run_name(e) for e in r.groups[t.b]]
+        for target in t.targets:
+            ra = run_tile_ious(a_names, m.seeds, target, r.ckpt)
+            rb = run_tile_ious(b_names, m.seeds, target, r.ckpt)
+            if not ra or not rb:
+                continue
+            a = pd.concat(ra, axis=1).mean(axis=1, skipna=True)
+            b = pd.concat(rb, axis=1).mean(axis=1, skipna=True)
+            ids = a.index.intersection(b.index)
+            ok = ids[np.isfinite((a[ids] - b[ids]).to_numpy())]
+            res = run_test([s.reindex(ok).mean() for s in ra], [s.reindex(ok).mean() for s in rb])
+            rows.append({"a": t.a, "b": t.b, "target": target, "n_tiles": len(ok), **res})
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df["p_holm"] = holm(df["p"].to_numpy())
+        df["supported"] = (df["p_holm"] < r.alpha) & (df["mean_diff"] > 0)
+    return df
 
 
 def tests(m: DictConfig) -> pd.DataFrame:
@@ -243,11 +277,35 @@ def _p(p: float) -> str:
     return "< .001" if p < 0.001 else f"{p:.3f}".replace("0.", ".", 1)
 
 
-def tables(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame) -> dict[str, str]:
-    """Markdown bodies of the marked report tables, keyed by `<matrix>: <table>`."""
+def tables(
+    m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, st: pd.DataFrame | None = None
+) -> dict[str, str]:
+    """Markdown bodies of the marked report tables, keyed by `<matrix>: <table>`. `st` holds the
+    seed-level tests (`seed_tests`)."""
     from orx.data.card import md
 
     r, out = m.report, {}
+    if st is not None and not st.empty:
+        chip = {} if t.empty else {(x.target, x.a, x.b): x.supported for x in t.itertuples()}
+        rows = [
+            {
+                "Comparison": f"{_title(x.a)} vs {_title(x.b)}",
+                "Target": _title(x.target),
+                "Runs": f"{x.n_runs_a} vs {x.n_runs_b}",
+                "SD of runs": f"{_num(x.sd_a)} vs {_num(x.sd_b)}",
+                "Mean difference [95% CI]": f"{_num(x.mean_diff)} "
+                f"[{_num(x.ci_low)}, {_num(x.ci_high)}]",
+                "t": _num(x.t, 2),
+                "df": _num(x.df, 1),
+                "p (Holm)": _p(x.p_holm),
+                "Supported": "yes" if x.supported else "no",
+                "Supported at chip level": {True: "yes", False: "no"}.get(
+                    chip.get((x.target, x.a, x.b)), ""
+                ),
+            }
+            for x in st.itertuples()
+        ]
+        out[f"{m.name}: seed-level tests"] = md(pd.DataFrame(rows))
     refs = r.get("reference", {}).get("iou", {})
     groups = list(r.groups)
     if not s.empty:
@@ -331,7 +389,13 @@ def compute_table(path: Path) -> str | None:
     return md(out)
 
 
-def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | None = None) -> None:
+def fill_report(
+    m: DictConfig,
+    s: pd.DataFrame,
+    t: pd.DataFrame,
+    doc: Path | None = None,
+    st: pd.DataFrame | None = None,
+) -> None:
     """Rewrite the marked tables of `docs/report.md` that belong to this matrix."""
     from orx.data.card import fill
     from orx.paths import repo_root
@@ -339,7 +403,7 @@ def fill_report(m: DictConfig, s: pd.DataFrame, t: pd.DataFrame, doc: Path | Non
     doc = doc or repo_root() / "docs" / "report.md"
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")
-        doc.write_text(fill(text, tables(m, s, t)), encoding="utf-8", newline="\n")
+        doc.write_text(fill(text, tables(m, s, t, st)), encoding="utf-8", newline="\n")
 
 
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -368,5 +432,12 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
 
         return lanes.report(m)
     s, t = analyze(m)
-    fill_report(m, s, t)
+    st = seed_tests(m)
+    st.to_csv(
+        results_dir() / m.name / "seed_tests.csv",
+        index=False,
+        lineterminator="\n",
+        float_format="%.6g",
+    )
+    fill_report(m, s, t, st=st)
     return s, t

@@ -1,0 +1,9 @@
+kind,hypothesis,a,b,paired,metric,test,margin,n_chips,n_runs_a,n_runs_b,mean_diff,sd_a,sd_b,t,df,p,ci_low,ci_high,p_holm,favors_a,favors_b,noninferior,exceeds
+exploratory,,R layered,R flat partial,False,miou,superiority,,800,3,3,0.0912802,0.0344406,0.0512767,2.55955,3.49937,0.0714387,-0.0135797,0.19614,,False,False,,
+exploratory,,R layered,R flat partial,False,miou_labeled,superiority,,800,3,3,0.00211714,0.0288354,0.0230166,0.0993901,3.81269,0.925833,-0.0581886,0.0624228,,False,False,,
+exploratory,,SR layered,SR flat partial,False,miou,superiority,,800,3,3,0.0766955,0.0655713,0.0597756,1.49716,3.96623,0.20929,-0.0660133,0.219404,,False,False,,
+exploratory,,SR layered,SR flat partial,False,miou_labeled,superiority,,800,3,3,9.08903e-05,0.061453,0.0117589,0.00251609,2.14626,0.998207,-0.145615,0.145797,,False,False,,
+exploratory,,R flat partial,R flat,False,miou,superiority,,800,3,3,0.179256,0.0512767,0.00258199,6.04734,2.01014,0.0259572,0.052331,0.306181,,True,False,,
+exploratory,,R flat partial,R flat,False,miou_labeled,superiority,,800,3,3,0.270837,0.0230166,0.0207592,15.1347,3.95812,0.000119061,0.220944,0.32073,,True,False,,
+exploratory,,SR flat partial,SR flat,False,miou,superiority,,800,3,3,0.203878,0.0597756,0.0127879,5.77683,2.18268,0.0233707,0.0635792,0.344176,,True,False,,
+exploratory,,SR flat partial,SR flat,False,miou_labeled,superiority,,800,3,3,0.242536,0.0117589,0.00296585,34.64,2.25344,0.00040381,0.215436,0.269637,,True,False,,

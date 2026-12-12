@@ -2,7 +2,8 @@
 
 Each tile's metric is averaged over runs first. The Wilcoxon signed-rank test then runs across
 tiles, with Holm correction over a family of tests. The matched-pairs rank-biserial correlation
-is the effect size. 95% CIs of a mean over tiles resample whole spatial blocks (BCa).
+is the effect size. 95% CIs of a mean over tiles resample whole spatial blocks (BCa). The post hoc
+seed-level re-analysis compares the run means of two arms with a t-test (`run_test`).
 """
 
 from __future__ import annotations
@@ -39,6 +40,48 @@ def paired_test(a: np.ndarray, b: np.ndarray) -> dict:
     if np.any(d != 0):
         res = stats.wilcoxon(d)
         out["w"], out["p"] = float(res.statistic), float(res.pvalue)
+    return out
+
+
+def run_test(a, b, paired: bool = False, confidence: float = 0.95) -> dict:
+    """t-test of the mean run value of a minus that of b, with its CI (post hoc re-analysis).
+
+    Welch's t-test (`scipy.stats.ttest_ind`, `equal_var=False`) compares the runs of two arms, and
+    the paired t-test (`scipy.stats.ttest_rel`) two values of the same runs, given in the same
+    order. Non-finite values are dropped, pairwise when paired. Each side needs two values and a
+    nonzero spread, else t, df, p, and the CI are NaN.
+    """
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if paired:
+        ok = np.isfinite(a) & np.isfinite(b)
+        a, b = a[ok], b[ok]
+    else:
+        a, b = a[np.isfinite(a)], b[np.isfinite(b)]
+    nan = float("nan")
+    out = {
+        "n_runs_a": int(a.size),
+        "n_runs_b": int(b.size),
+        "mean_diff": float(a.mean() - b.mean()) if a.size and b.size else nan,
+        "sd_a": float(a.std(ddof=1)) if a.size > 1 else nan,
+        "sd_b": float(b.std(ddof=1)) if b.size > 1 else nan,
+        "t": nan,
+        "df": nan,
+        "p": nan,
+        "ci_low": nan,
+        "ci_high": nan,
+    }
+    spread = np.std(a - b) if paired else np.std(a) + np.std(b)
+    if a.size < 2 or b.size < 2 or spread == 0:
+        return out
+    res = stats.ttest_rel(a, b) if paired else stats.ttest_ind(a, b, equal_var=False)
+    ci = res.confidence_interval(confidence)
+    out |= {
+        "t": float(res.statistic),
+        "df": float(res.df),
+        "p": float(res.pvalue),
+        "ci_low": float(ci.low),
+        "ci_high": float(ci.high),
+    }
     return out
 
 

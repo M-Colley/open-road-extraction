@@ -1,0 +1,15 @@
+kind,hypothesis,a,b,paired,metric,test,margin,n_chips,n_runs_a,n_runs_b,mean_diff,sd_a,sd_b,t,df,p,ci_low,ci_high,p_holm,favors_a,favors_b,noninferior,exceeds
+test,H3a,R layered,R flat,False,miou,noninferiority,0.02,800,3,3,0.270536,0.0344406,0.00258199,13.5674,2.02248,0.00515646,0.185648,0.355424,,False,False,1,
+test,H3a,SR layered,SR flat,False,miou,noninferiority,0.02,800,3,3,0.280573,0.0655713,0.0127879,7.27423,2.15192,0.0149978,0.125353,0.435793,,False,False,1,
+test,H3b,SR layered,R layered,False,miou,superiority,,800,3,3,0.0202137,0.0655713,0.0344406,0.472702,3.02546,0.668437,-0.115228,0.155656,1,False,False,,
+test,H3c,R layered,R layered 30 cm,False,line_f1_3px,superiority,,84,3,3,-0.00782675,0.0315779,0.0173336,-0.37633,3.10492,0.730923,-0.0727664,0.0571129,1,False,False,,
+test,H3c,R layered,R layered 30 cm,False,line_f1_3px,margin,0.1,84,3,3,-0.00782675,0.0315779,0.0173336,-0.37633,3.10492,0.730923,-0.0727664,0.0571129,,False,False,,0
+exploratory,H3a,R layered,R flat,False,miou,superiority,,800,3,3,0.270536,0.0344406,0.00258199,13.5674,2.02248,0.00515646,0.185648,0.355424,,True,False,,
+exploratory,H3a,SR layered,SR flat,False,miou,superiority,,800,3,3,0.280573,0.0655713,0.0127879,7.27423,2.15192,0.0149978,0.125353,0.435793,,True,False,,
+exploratory,H3b,SR layered,R layered,False,miou_labeled,superiority,,800,3,3,-0.00643938,0.061453,0.0288354,-0.164305,2.83997,0.880482,-0.135236,0.122358,,False,False,,
+exploratory,,S layered,R layered,False,miou,superiority,,800,3,3,-0.294757,0.0112533,0.0344406,-14.0905,2.42224,0.00220556,-0.37128,-0.218233,,False,True,,
+exploratory,,M layered,R layered,False,miou,superiority,,800,3,3,-0.092951,0.124797,0.0344406,-1.24357,2.30289,0.325275,-0.377233,0.191331,,False,False,,
+exploratory,,SR layered,M layered,False,miou,superiority,,800,3,3,0.113165,0.0655713,0.124797,1.39037,3.02608,0.257878,-0.144603,0.370932,,False,False,,
+exploratory,,R layered,R layered 15 cm,False,line_f1_3px,superiority,,122,3,3,-0.105041,0.0435362,0.18368,-0.963809,2.22401,0.427923,-0.531492,0.321409,,False,False,,
+exploratory,,R layered 15 cm,R layered 30 cm,False,line_f1_3px,superiority,,84,3,3,0.0607718,0.104439,0.0256954,0.978674,2.24124,0.421278,-0.180654,0.302198,,False,False,,
+exploratory,,R layered,R layered 30 cm,False,line_f1_1px,superiority,,84,3,3,0.0157567,0.0308994,0.0104455,0.836718,2.45122,0.476417,-0.0525279,0.0840413,,False,False,,

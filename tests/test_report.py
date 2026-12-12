@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from omegaconf import OmegaConf
+from scipy import stats as sps
 
 from orx import report
 from orx.ablate import load_matrix
@@ -204,3 +205,28 @@ def test_compute_table(tmp_path):
         "| B | 2 | 2.00 | 1.50 |",
         "| Total | 4 | 3.50 | 1.50 |",
     ]
+
+
+def test_seed_tests_compare_run_means(env):
+    build_tree()
+    m = load_matrix(matrix(env / "rep.yaml"))
+    st = report.seed_tests(m).set_index("target")
+    base = np.arange(N_TILES)
+
+    def run_mean(off, seed):
+        tp = base + off + seed
+        return np.mean(tp / (tp + 20))
+
+    a = [run_mean(off, s) for off in (80, 90) for s in SEEDS]
+    b = [run_mean(30, s) for s in SEEDS]
+    ref = sps.ttest_ind(a, b, equal_var=False)
+    row = st.loc["t1"]
+    assert (row.n_runs_a, row.n_runs_b, row.n_tiles) == (4, 2, N_TILES)
+    assert row.t == pytest.approx(ref.statistic)
+    assert row.p_holm >= row.p
+    assert st.loc["t2", "mean_diff"] < 0
+    assert not bool(st.loc["t2", "supported"])
+    s, t = report.analyze(m)
+    bodies = report.tables(m, s, t, report.seed_tests(m))
+    body = next(v for k, v in bodies.items() if k.endswith(": seed-level tests"))
+    assert "Supported at chip level" in body and "| 4 vs 2 |" in body

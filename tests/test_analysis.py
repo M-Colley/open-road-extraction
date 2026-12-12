@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from omegaconf import OmegaConf
+from scipy import stats as sps
 from statsmodels.stats.multitest import multipletests
 
 from orx import analysis, report
@@ -919,3 +920,68 @@ def test_comparisons_t1_resamples_single_tiles(root):
     assert row.n_chips == N
     assert row.n_blocks == row.n_chips
     assert row.mean_diff > 0
+
+
+# seed-level re-analysis
+
+
+def three_runs(root, a_apls, b_apls):
+    for seed in (0, 1, 2):
+        write_run(root, "exp_a", seed, "test", make_df(apls=a_apls(seed)))
+        write_run(root, "exp_b", seed, "test", make_df(apls=b_apls(seed)))
+
+
+def test_seed_comparisons_welch_over_run_means(root):
+    three_runs(root, lambda s: 0.6 + 0.01 * s, lambda s: 0.5 + 0.02 * s)
+    m = matrix(tests=[{"a": "A", "b": "B", "metrics": ["apls"]}])
+    m.seeds = [0, 1, 2]
+    row = analysis.seed_comparisons(m).iloc[0]
+    ref = sps.ttest_ind([0.6, 0.61, 0.62], [0.5, 0.52, 0.54], equal_var=False)
+    assert (row.n_runs_a, row.n_runs_b, row.n_chips) == (3, 3, N)
+    assert not row.paired
+    assert row.t == pytest.approx(ref.statistic)
+    assert row.p == pytest.approx(ref.pvalue)
+    assert row.p_holm == pytest.approx(ref.pvalue)
+    assert bool(row.favors_a) and not bool(row.favors_b)
+
+
+def test_seed_comparisons_keep_the_chips_of_the_chip_level_test(root):
+    # c00 is undefined in every run of B, so it leaves the run means of A too.
+    for seed in (0, 1, 2):
+        a = make_df(apls=np.r_[10.0, np.full(N - 1, 0.6 + 0.01 * seed)])
+        b = make_df(apls=np.r_[np.nan, np.full(N - 1, 0.5 + 0.02 * seed)])
+        write_run(root, "exp_a", seed, "test", a)
+        write_run(root, "exp_b", seed, "test", b)
+    m = matrix(tests=[{"a": "A", "b": "B", "metrics": ["apls"]}])
+    m.seeds = [0, 1, 2]
+    row = analysis.seed_comparisons(m).iloc[0]
+    assert row.n_chips == N - 1
+    assert row.mean_diff == pytest.approx(0.61 - 0.52)
+
+
+def test_seed_comparisons_pair_two_tags_of_the_same_runs(root):
+    for seed in (0, 1, 2):
+        write_run(root, "exp_a", seed, "test", make_df(apls=0.5 + 0.01 * seed))
+        m7 = make_df(apls=0.52 + 0.01 * seed + 0.001 * seed**2)
+        write_run(root, "exp_a", seed, "test", m7, tag="m7")
+    m = matrix(exploratory=[{"a": "A", "a_tag": "m7", "b": "A", "metrics": ["apls"]}])
+    m.seeds = [0, 1, 2]
+    row = analysis.seed_comparisons(m).iloc[0]
+    ref = sps.ttest_rel([0.52, 0.531, 0.544], [0.5, 0.51, 0.52])
+    assert row.paired and row.kind == "exploratory" and row.a == "A (m7)"
+    assert row.df == 2
+    assert row.t == pytest.approx(ref.statistic)
+    assert np.isnan(row.p_holm)
+
+
+def test_seed_tables_sit_next_to_the_chip_results(root):
+    three_runs(root, lambda s: 0.6 + 0.01 * s, lambda s: 0.5 + 0.02 * s)
+    m = matrix(tests=[{"hypothesis": "H", "a": "A", "b": "B", "metrics": ["apls"]}])
+    m.seeds = [0, 1, 2]
+    out = analysis.analyze(m)
+    bodies = analysis.tables(m, out)
+    body = bodies["t: seed-level tests"]
+    assert "Chip-level result" in body and "| 3 vs 3 |" in body and "favors A" in body
+    hyp = bodies["t: seed-level hypotheses"]
+    assert "| H | 1 | 1 | supported | supported |" in hyp
+    assert (root / "t" / "seed_comparisons.csv").is_file()

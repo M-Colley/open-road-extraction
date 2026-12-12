@@ -4,7 +4,15 @@ import pytest
 from scipy import stats as sps
 from statsmodels.stats.multitest import multipletests
 
-from orx.stats import block_ci, block_means, block_ratio_ci, holm, paired_test, rank_biserial
+from orx.stats import (
+    block_ci,
+    block_means,
+    block_ratio_ci,
+    holm,
+    paired_test,
+    rank_biserial,
+    run_test,
+)
 
 
 def test_rank_biserial_extremes():
@@ -118,3 +126,36 @@ def test_block_ratio_ci_paired_difference():
 def test_block_ratio_ci_single_block_is_nan():
     lo, hi = block_ratio_ci(pd.DataFrame({"n": [1.0], "d": [2.0]}), "n", "d")
     assert np.isnan(lo) and np.isnan(hi)
+
+
+def test_run_test_welch_matches_scipy_and_hand_values():
+    a, b = [0.30, 0.33, 0.34], [0.29, 0.30, 0.31]
+    res = run_test(a, b)
+    ref = sps.ttest_ind(a, b, equal_var=False)
+    assert res["t"] == pytest.approx(ref.statistic)
+    assert res["p"] == pytest.approx(ref.pvalue)
+    va, vb = np.var(a, ddof=1) / 3, np.var(b, ddof=1) / 3
+    df = (va + vb) ** 2 / (va**2 / 2 + vb**2 / 2)
+    assert res["df"] == pytest.approx(df)
+    half = sps.t.ppf(0.975, df) * np.sqrt(va + vb)
+    assert res["mean_diff"] == pytest.approx(np.mean(a) - np.mean(b))
+    assert res["ci_low"] == pytest.approx(res["mean_diff"] - half)
+    assert res["ci_high"] == pytest.approx(res["mean_diff"] + half)
+    assert res["sd_a"] == pytest.approx(np.std(a, ddof=1))
+    assert (res["n_runs_a"], res["n_runs_b"]) == (3, 3)
+
+
+def test_run_test_paired_drops_incomplete_pairs():
+    res = run_test([0.5, 0.6, np.nan, 0.7], [0.4, 0.45, 0.3, 0.62], paired=True)
+    d = np.array([0.1, 0.15, 0.08])
+    assert (res["n_runs_a"], res["n_runs_b"], res["df"]) == (3, 3, 2)
+    assert res["mean_diff"] == pytest.approx(d.mean())
+    assert res["t"] == pytest.approx(d.mean() / (d.std(ddof=1) / np.sqrt(3)))
+
+
+def test_run_test_needs_two_runs_and_a_spread():
+    one = run_test([0.5], [0.4, 0.45])
+    assert one["mean_diff"] == pytest.approx(0.075)
+    assert np.isnan(one["p"]) and np.isnan(one["ci_low"]) and np.isnan(one["sd_a"])
+    flat = run_test([0.0, 0.0, 0.0], [0.0, 0.0, 0.0])
+    assert flat["mean_diff"] == 0 and np.isnan(flat["p"]) and np.isnan(flat["t"])
