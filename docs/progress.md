@@ -511,5 +511,5 @@ On 2026-12-12 the user asked for three additions after a review of the implement
 ### Open issues
 
 1. H2d and H3b need more runs per arm before the run-level tests can decide them.
-2. mechcheck 0.3.0 STA001 recomputes a p-value labeled as Holm-adjusted from its test statistic and reports a mismatch.
+2. mechcheck 0.3.0 STA001 recomputes a p-value labeled as Holm-adjusted from its test statistic and reports a mismatch. M-Colley/mechcheck#25 skips such p-values in both engines and adds six tests to each suite. It is open as of 2026-12-12.
 
