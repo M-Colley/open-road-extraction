@@ -269,7 +269,7 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 | H2c (M4) | B0+M4 vs B0 | IoU | superiority | 889 | 78 | -0.051 [-0.059, -0.043] | -0.029 | 46030 | < .001 | -0.75 | favors B0 |
 | H2c (M4) | B0+M4 vs B0 | Relaxed F1 | superiority | 889 | 78 | -0.076 [-0.091, -0.062] | -0.041 | 74511 | < .001 | -0.59 | favors B0 |
 | H2d | B0+M5 vs B0 | Completeness | superiority | 881 | 86 | 0.036 [0.031, 0.041] | 0.025 | 52964 | < .001 | 0.71 | favors B0+M5 |
-| H2d | B0+M5 vs B0 | Correctness | noninferiority | 862 | 105 | 0.044 [0.035, 0.053] | 0.026 | 76361 |  | 0.57 | non-inferior |
+| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 862 | 105 | 0.044 [0.035, 0.053] | 0.026 | 76361 |  | 0.57 | non-inferior |
 | H2e | B0+M6 vs B0 | IoU | superiority | 884 | 83 | 0.005 [0.002, 0.008] | 0.006 | 126411 | < .001 | 0.30 | favors B0+M6 |
 | H2e | B0+M6 vs B0 | Relaxed F1 | superiority | 884 | 83 | 0.012 [0.006, 0.019] | 0.009 | 130931 | < .001 | 0.27 | favors B0+M6 |
 | H2e | B0+M6 vs B0 | clDice | superiority | 884 | 83 | 0.019 [0.013, 0.025] | 0.015 | 107084 | < .001 | 0.40 | favors B0+M6 |

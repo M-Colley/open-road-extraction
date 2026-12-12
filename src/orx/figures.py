@@ -120,13 +120,17 @@ def chip_grid(
     notes: dict[str, dict[str, str]] | None = None,
     label_set: str = "human_fixed",
 ) -> Path:
-    """Show image, human label, and one prediction overlay per arm for each chip."""
+    """Show image, human label, and one prediction overlay per arm for each chip.
+
+    The overlays lie on a grayscale copy of the image. Blue roofs in the Mumbai chips looked like
+    the blue prediction overlay on the color image."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.colors import to_rgb
     from matplotlib.patches import Patch
+    from skimage.color import rgb2gray
 
     data_root = Path(data_root)
     notes = notes or {}
@@ -144,11 +148,15 @@ def chip_grid(
         for r, cid in enumerate(ids):
             with rasterio.open(data_root / "images" / f"{cid}.tif") as src:
                 img = np.moveaxis(src.read(), 0, -1)
+            gray = rgb2gray(img[..., :3])
             with rasterio.open(data_root / "labels" / label_set / f"{cid}.tif") as src:
                 human = src.read(1) == 1
             for c, title in enumerate(titles):
                 ax = axes[r, c]
-                ax.imshow(img)
+                if c == 0:
+                    ax.imshow(img)
+                else:
+                    ax.imshow(gray, cmap="gray", vmin=0, vmax=1)
                 missing = False
                 if c >= 1:
                     ax.imshow(overlay(human, HUMAN))
