@@ -22,3 +22,14 @@ Phase 2, Phase 3, and Phase 5 runs have trained weights. None are released yet. 
 3. Weights derived from DINOv3 carry the DINOv3 License.
 4. E-B5 trains no weights. The masks of its zero-shot model enter no label and no released file. The repository keeps only their metrics, and `docs/report.md` acknowledges the use of the model as its license requires.
 5. The license status of weights trained on CC BY-SA imagery and ODbL labels needs legal review before release.
+
+## Release classes
+
+The rules above sort the trained weights into four classes. No weights are released yet.
+
+| Runs | Training data | Release |
+|---|---|---|
+| Track B heads (`b_layers_*`, `b_flat_*`) | PDOK imagery (CC BY 4.0), BGT and GDR labels (CC0 1.0), and synthetic scenes on PDOK backgrounds | Default release. The attribution "Beeldmateriaal Nederland" applies, and so does the ImageNet note of B0 |
+| Track A runs on SpaceNet (`e_a1_osm_*`, `p3_*` except `p3_b0_dinov3`) | SpaceNet imagery and human labels (CC BY-SA 4.0) and OSM labels (ODbL 1.0) | After the legal review of rule 5 |
+| `p3_b0_dinov3` | As the Track A runs, with the DINOv3 encoder | DINOv3 License, after the legal review of rule 5 |
+| `e_a1_deepglobe` | DeepGlobe | Never released (rule 2) |

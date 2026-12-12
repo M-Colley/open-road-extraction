@@ -452,3 +452,33 @@ The user approved the Dutch PDOK imagery on 2026-12-07. The design of E-B1 to E-
 6. E-B6 is preregistered (`docs/preregistration.md`, subsection "E-B6: lane-level geometry (H3d)"). The lane model, the netconvert baseline, and the OpenDRIVE export are built, and the export passed its check. The CARLA client library and a CARLA 1.0 server in standalone mode read the export with every lane count kept (problems 7 and 8). The H3d tests and the lane metrics need the annotation of T1: `orx ablate --matrix e_b6 --stage lanes`, then `orx report --matrix e_b6`.
 7. Label Studio 1.23.2 does not start with sentry-sdk 3 (HumanSignal/label-studio issue 10100, opened on 2026-12-07). `orx gold --stage serve` keeps sentry-sdk below 3. The development branch already pins sentry-sdk below 3 for version 1.24.0, so the next release fixes it and no upstream pull request is needed.
 8. C: had 66 MB free on 2026-12-10 and 2.4 GB after the E-B6 runs. The Hugging Face cache of 27 GB moved to D: on 2026-12-11, and C: then had 35.8 GB free. The user temp folder holds 24 GB, and the uv cache 9.5 GB. Tests that write checkpoints need about 2 GB of temp space. `--basetemp` on D: works except for one time stamp test.
+
+## Phase 6: report and release (2026-12-12)
+
+On 2026-12-12 the user approved the start of Phase 6 before Phase 5 passed its acceptance criteria. Phase 5 waits only for the annotation of T1. All commands ran with `ORX_DATA_DIR=D:/orx/data` and `ORX_RUNS_DIR=D:/orx/runs`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| References | a Sonnet subagent checked 41 references against publisher pages, Crossref, arXiv, and OpenReview | 38 references were verified and 3 corrected. No peer-reviewed SpaceNet 5 paper exists, so the report cites the SpaceNet 5 page that `docs/data_card.md` names. The book of Wiedemann et al. (1998) is "Empirical Evaluation Methods in Computer Vision". arXiv:2410.05717 is Liu et al. (2024), a comparison of twelve fine-tuned segmentation models for lane markings. |
+| Report | drafts assembled by a script that copies the 72 marked table blocks of the previous report | `docs/report.md` is in paper format: abstract, introduction with RQ1 to RQ3, related work, method, results, discussion, limitations, conclusion, open science statement, acknowledgments, 42 references, and four appendices. The abstract holds 149 words in 9 sentences, and the conclusion holds 126 words. The main text from the title through the acknowledgments holds 10,669 words with its 13 tables and 7,998 words without them. The appendices hold the other 59 tables. |
+| Number check | a script compares every number of the new prose with the previous report, `docs/progress.md`, `docs/data_card.md`, `docs/preregistration.md`, `docs/model_card.md`, `README.md`, and `docs/plan.md`; a second script requires the decimals of each sentence to appear within three lines of one source | All 72 table blocks are byte-identical to the previous report. Every number has a source except section numbers, citation years, and three computed values: 57.1 GPU-hours (7.5 + 24.77 + 24.83) and the recall ratios 3.9 (0.718 / 0.185) and 3.5 (0.742 / 0.210). |
+| Code check | configs and the source of `orx.data.pseudo`, `orx.graph`, `orx.markings`, `orx.lanes`, and `orx.export` | The method text follows the code. A draft sentence described the lane model as placing lane centerlines. The lane model counts the gaps between lane boundaries on a cross-section, and the text now says so. |
+| Table refill | `orx report --matrix e_b5` | The report stays byte-identical, and no other file changes. |
+| mechcheck | `uvx mechcheck@0.3.0 check docs/report.md` | 0 errors, 0 warnings, and 15 notes. The notes concern proper names (CROW, NVIDIA, ASAM), venue abbreviations in the reference list, and capitalized table references. |
+| README | `README.md`, checked with mechcheck 0.3.0 | Sections Status, Results, Quickstart with a reproduction example, Commands with the Track B commands, Benchmark, Limitations, Licenses, and Citation. 0 errors, 0 warnings, and 5 notes on product names. |
+| Cards | `docs/model_card.md` and `docs/data_card.md`, checked with mechcheck 0.3.0 | The model card sorts the trained weights into four release classes. The Track B heads are the default release, because their imagery is CC BY 4.0 and their labels are CC0 1.0. Track A weights wait for the legal review of rule 5, weights derived from DINOv3 carry the DINOv3 License, and DeepGlobe weights are never released. The data card marks SkyScapes and Argoverse 2 as not downloaded. |
+
+### Decisions and deviations
+
+1. Phase 6 started on 2026-12-12 with the user's approval, before Phase 5 passed its acceptance criteria. The T1 tables of the report stay marked, so `orx report` fills them after the annotation.
+2. The limit of 12,000 words applies to the main text from the title through the acknowledgments, tables included. The references and the appendices are outside the limit.
+3. The report cites in author-year form with an APA reference list, because Markdown has no `\citet` or `\autoref`.
+4. The repository has been public since Phase 0 (decision 5 of 2026-12-05) and carries its topics. The remaining release step is the Zenodo archive with a DOI.
+
+### Open issues
+
+1. Sections 4.10, 6, and 7 of the report and the README describe T1 as pending. After the annotation, `orx report` fills the T1 tables, and this prose needs the T1 results.
+2. The Zenodo archive waits for the user. The user enables the repository in the GitHub integration of Zenodo, and a GitHub release then archives it. `CITATION.cff` and the open science statement of the report receive the DOI afterwards.
+3. For 18 of the 41 checked references, the subagent could not read the abstract and summarized the work from memory. The report uses these works only for one-sentence descriptions of their methods.
+
+Phase 6 acceptance status on 2026-12-12: the README, the report in paper format, and the model and data cards meet their criteria. The repository is public with topics. The Zenodo archive waits for the user's confirmation.

@@ -15,8 +15,8 @@ This card lists every dataset, its license, and its role, and it describes the d
 | SWISSIMAGE 10 cm (swisstopo), 2025 flight, 20 windows of the Winterthur area | Swiss tiles of the gold test set | swisstopo terms of use for free geodata (OGD): free use including commercial use; the source is mandatory | With attribution "© swisstopo" | Downloaded; section "Gold test set T1" |
 | BGT (Basisregistratie Grootschalige Topografie), PDOK OGC API, seven collections | Surface labels (L0); paved and Rijkswaterstaat masks | CC0 1.0 | Yes | Downloaded |
 | Rijkswaterstaat Geografische Areaalregistratie (GDR), road markings | Marking labels (L1 to L4) | CC0 1.0 | Yes | Downloaded |
-| DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Phase 5; needs the user's registration |
-| Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Phase 5 |
+| DLR SkyScapes | Lane-marking benchmark | Non-commercial; registration | No redistribution | Not downloaded; needs the user's registration |
+| Argoverse 2 HD maps (optional) | Marking types, drivable areas, crosswalks | CC BY-NC-SA 4.0 | Non-commercial | Not downloaded (optional) |
 | Synthetic layered scenes | Track B pretraining | Apache-2.0 (this project); backgrounds are PDOK windows under CC BY 4.0 | With the PDOK attribution | Generated; section "Track B: Netherlands" |
 | Gold test set T1 | Exploratory Track B test on municipal and Swiss roads | CC BY 4.0 (this project); images keep their source terms | Yes, with the image attributions | Tiles selected; annotation by the user; section "Gold test set T1" |
 | OSM, current Overpass extracts of every way with a `highway` tag around the T1 tiles of each country and around the export block group | E-B6: the netconvert baseline, the stations, and the segments of the OpenDRIVE export | ODbL 1.0 (https://www.openstreetmap.org/copyright) | Derived databases, including the SUMO and OpenDRIVE networks, stay ODbL; attribution "© OpenStreetMap contributors" | Downloaded by `orx ablate --matrix e_b6 --stage lanes` and `--stage export` |

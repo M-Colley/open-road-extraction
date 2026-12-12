@@ -1,20 +1,112 @@
-# Report
+# Weakly Supervised Road Extraction from OpenStreetMap: An Open Reimplementation, a Preregistered Ablation, and Layered Road Features
 
-This report gives the results of the experiments in `docs/plan.md`. `orx report --matrix <name>` fills the marked tables from `results/<name>/`. The per-run outputs are in `results/runs/`.
+<!-- `orx report --matrix <name>` fills every marked table of this report from `results/<name>/`. The per-run outputs are in `results/runs/`. -->
 
-## E-A1: reproduction
+## Abstract
 
-The design, the outcomes, and the analysis plan are in `docs/preregistration.md`. OpenStreetMap (OSM) road labels of five SpaceNet areas of interest (AOIs) train the OSM arm. Each of its four leave-one-city-out (LOCO) configurations holds out one SpaceNet 3 city. The DeepGlobe arm trains on the human road masks of DeepGlobe tiles. The paper values come from Bonafilia et al. (2019). DeepGlobe results appear as metrics only, and no figure shows DeepGlobe imagery or masks.
+Open road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported, without releasing code or weights, that OSM labels train road segmentation models that generalize better than models trained on human labels. We reimplemented this method openly, preregistered ten hypotheses, and ran 96 training runs on SpaceNet and 8 cm Dutch aerial imagery. Our OSM-trained model exceeded a DeepGlobe-trained model in tile IoU on one of five targets. Of six training components, only self-training supported its hypothesis. Fine-tuning on 48 human-labeled chips raised the Average Path Length Similarity by 0.053. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head raised tile mIoU over a flat head by at least 0.27, and a control attributed 66% to 73% of this gain to partial labels.
 
-### Summary
+## 1 Introduction
 
-H1 is not supported. The OSM arm reaches a higher tile IoU than the DeepGlobe arm on Vegas. The DeepGlobe arm reaches a higher tile IoU on Paris, Shanghai, Khartoum, and Massachusetts, which contradicts H1 on these four targets. The Holm-adjusted p is below .001 on all five targets. In pooled IoU, the ordering of the two arms matches Bonafilia et al. (2019) on Vegas only. Our OSM arm stays below the paper on all six targets. Our DeepGlobe arm exceeds the paper on all five targets with a paper value.
+Humanitarian response, routing, and traffic simulation depend on road maps. OSM is an open map that volunteers create and edit (Haklay & Weber, 2008). Barrington-Leigh and Millard-Ball (2017) estimated that the OSM road map is more than 80% complete, with large differences between countries. OSM further stores a road as a centerline with tags, so lane geometry is missing even where the road exists. Road extraction from overhead imagery could close both gaps.
 
-### Runs
+Bonafilia et al. (2019) used OSM itself as training data. They trained a DLinkNet-34 (Zhou et al., 2018) on about 1.8 million zoom 15 tiles labeled with rasterized OSM roads. Tiles with fewer than 25 mapped roads were discarded, because sparsely mapped tiles often contain only major roads. Their OSM-trained model reached a higher IoU than a model trained on the human labels of DeepGlobe (Demir et al., 2018) on four SpaceNet cities (Van Etten et al., 2018) and on the Massachusetts roads (Mnih, 2013). Meta released the RapiD editor and the predicted roads. The model code and the weights remained unreleased.
 
-All 15 runs trained for 20,000 steps, and all 54 evaluations completed. Every test tile has a defined IoU in both arms, so no tile was dropped. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. `docs/progress.md` gives the commands and the problems found during the batch. The per-run outputs are in `results/runs/`, and the analysis tables are in `results/e_a1/`.
+Three questions therefore remain open. First, the OSM advantage has, to our knowledge, not been reproduced with open code and open data. Second, encoders, losses, and training schemes from 2021 to 2026 were developed with human labels, and their effect under OSM supervision is unknown. Third, driving simulation and lane-level navigation need lane lines, crossings, stop lines, and arrows, which OSM records at most as tags. Open aerial imagery at 8 to 10 cm and national open data now provide the resolution and the labels for such layers in some countries.
 
-### Pooled IoU
+We built an open reimplementation and ran two tracks of experiments. Track A reproduces the comparison of Bonafilia et al. (2019) on SpaceNet with 15 runs (E-A1). It then tests six training components and one graph post-processing step with 41 runs (E-A2 to E-A5), and it measures the recovery of roads that OSM lacks (E-A6). Track B extracts five layers of road features from 8 cm Dutch aerial imagery with 40 runs (E-B1 to E-B4 and a post-hoc control). Its labels come from national open data and from synthetic scenes. Track B further compares the trained models with the Segment Anything Model 3 (SAM 3) without training (E-B5). It also converts the layers into lane-level networks for the traffic simulator Simulation of Urban MObility (SUMO) and the OpenDRIVE format (E-B6). We preregistered every hypothesis before the first run of its experiment. Three research questions guided the work:
+
+- RQ1: Does an open reimplementation trained on OSM labels reproduce the generalization advantage over a DeepGlobe-trained model?
+- RQ2: Which components from 2021 to 2026 improve road extraction under OSM supervision, measured against human labels?
+- RQ3: Does imagery to layered road features (drivable surface, lane lines, crosswalks, stop lines, arrows) yield more accurate lane-level geometry than the OSM to SUMO path?
+
+The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license, (2) preregistered tests of ten hypotheses, six of them unsupported, (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM, and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
+
+## 2 Related Work
+
+### 2.1 Road Extraction from Overhead Imagery
+
+Most road extraction methods segment road pixels and convert the mask into a graph. D-LinkNet won the road challenge of DeepGlobe 2018 (Demir et al., 2018) with a pretrained ResNet encoder (He et al., 2016), a LinkNet decoder (Chaurasia & Culurciello, 2017), and dilated convolutions in its center block (Zhou et al., 2018). Batra et al. (2019) improved road connectivity by learning the orientation of road segments jointly with their segmentation. Graph-based methods construct the road graph directly. RoadTracer grows the graph by an iterative search that a convolutional neural network guides (Bastani et al., 2018). Sat2Graph encodes the graph as a tensor that a segmentation network predicts (He et al., 2020), and SAM-Road adapts a promptable segmentation model to predict road graphs (Hetang et al., 2024).
+
+Evaluation follows both views. SpaceNet released labeled satellite imagery with road centerlines and a challenge series (Van Etten et al., 2018). Its graph metric, the Average Path Length Similarity (APLS), compares shortest paths between the predicted and the reference graph. Pixel IoU and the relaxed completeness and correctness of Wiedemann et al. (1998) measure the overlap of masks and centerlines. These methods train on human labels, which exist for few regions.
+
+### 2.2 Map Data as Weak Supervision
+
+Map data can replace manual labels at the cost of label noise. Mnih and Hinton (2012) trained road detectors for aerial images on map data with losses that tolerate omitted and misregistered labels. Mnih (2013) released the Massachusetts roads dataset, whose labels derive from map data. Kaiser et al. (2017) trained segmentation networks for buildings and roads on labels from online maps and reported that large volumes of such labels can replace a large part of the manual labels. Bonafilia et al. (2019) scaled OSM supervision to about 1.8 million tiles and filtered out sparsely mapped tiles. Their training tiles and their model remained private. The contributions of data scale, label noise, label date, and the tile filter to the reported advantage are therefore unknown.
+
+### 2.3 Pretrained Encoders, Topology Losses, and Self-Training
+
+Pretrained encoders now serve many dense prediction tasks. ConvNeXt modernized the convolutional encoder (Liu et al., 2022). DINOv2 learns general visual features by self-supervision (Oquab et al., 2024), and DINOv3 releases such models for natural and aerial images (Siméoni et al., 2025). SatlasPretrain pretrains encoders on a large remote sensing dataset with many label types (Bastani et al., 2023), and the Dense Prediction Transformer (DPT) decodes the features of vision transformers (Ranftl et al., 2021). For thin structures, clDice compares the soft skeletons of prediction and target to preserve connectivity (Shit et al., 2021). Self-training lets a teacher label unlabeled images for a student, which improved ImageNet classification (Xie et al., 2020). Promptable segmentation started with the first SAM (Kirillov et al., 2023), and SAM 3 segments every instance of a concept given as a noun phrase (Carion et al., 2025). These components were developed and evaluated with human labels. Their effect under OSM supervision, measured against human labels, remains untested.
+
+### 2.4 Lane-Level Maps from Aerial Imagery
+
+Lane-level maps add lane lines, crossings, stop lines, and arrows to the road graph. SkyScapes provides dense labels of lane markings and other urban classes in aerial images (Azimi et al., 2019). Liu et al. (2024) compared twelve segmentation models fine-tuned for lane marking extraction from aerial imagery. Büchner et al. (2023) predicted and aggregated lane graphs for urban automated driving. Simulators consume such networks. SUMO imports road networks from OSM with its converter netconvert (Lopez et al., 2018). The driving simulator Car Learning to Act (CARLA) loads road networks in the OpenDRIVE format (Dosovitskiy et al., 2017; Association for Standardization of Automation and Measuring Systems, n.d.). Marking labels usually require manual annotation. National open data such as the Dutch Basisregistratie Grootschalige Topografie (BGT) and the road markings of Rijkswaterstaat could replace part of this annotation. To our knowledge, no study has tested whether layered predictions trained on such labels yield better lane geometry than the OSM to SUMO path.
+
+## 3 Method
+
+We trained and evaluated every model with the `orx` command line tool of the repository. Track A uses satellite imagery with OSM training labels and human test labels. Track B uses Dutch aerial imagery with automatic labels from national open data. Section 3.6 lists the preregistration commits.
+
+### 3.1 Data
+
+Track A uses the six road areas of interest (AOIs) of SpaceNet. SpaceNet 3 provides Vegas, Paris, Shanghai, and Khartoum, and SpaceNet 5 provides Moscow and Mumbai (Van Etten et al., 2018; SpaceNet, n.d.). Each chip covers 1300 × 1300 px of WorldView-3 imagery at 0.3 m with human road centerlines. We warped every chip to the Universal Transverse Mercator zone of its AOI at 0.6 m and stretched each band linearly from its 2nd to its 98th percentile to 8 bit. OSM road ways came from two attic snapshots per AOI, one at the imagery date and one at 2026-12-05. As in Bonafilia et al. (2019), every OSM way became a line of 3 m, which is 5 px at 0.6 m. A chip entered OSM-supervised training only when the zoom 15 tile of its centroid held at least 25 OSM ways. Validation and test chips skip this filter and carry the human centerlines, rasterized as 3 m lines.
+
+The block split groups chips by zoom 15 tile and assigns whole tiles to train, validation, and test at 70%, 10%, and 20% per AOI. Of its 3,597 training chips, 2,795 pass the tile filter and hold at least 25% valid imagery. E-A1 instead uses four leave-one-city-out (LOCO) configurations. Each holds out one SpaceNet 3 city and trains on the other five AOIs. The DeepGlobe arm trains on the human masks of the 6,226 labeled DeepGlobe tiles (Demir et al., 2018), resampled from 0.5 m to 0.6 m. The challenge never released its validation and test masks, so we split the labeled tiles into train, validation, and test at 80%, 10%, and 10%. The 49 Massachusetts test images (Mnih, 2013) were resampled from 1.0 m to 0.6 m.
+
+The OSM labels differ from the human labels. Against current OSM, the omission of human road length ranges from 13.4% in Vegas to 74.0% in Shanghai at a tolerance of 3 m. The commission of OSM length ranges from 20.1% in Vegas to 66.3% in Moscow. Date-matched OSM has a higher omission than current OSM in all six AOIs. `docs/data_card.md` gives the full noise analysis.
+
+Track B uses three Dutch regions of 30 × 30 blocks. A block measures 153.6 m, which is 1,920 px at 8 cm. Rotterdam (urban) and Hattemerbroek (rural, with a motorway) provide the training and validation blocks, and Zoetermeer (suburban) provides the test blocks. Validation takes 10% of the groups of 3 × 3 blocks of each training region. The imagery is the 2026 orthophoto of Beeldmateriaal Nederland at 8 cm. We kept a block when at least 1% of its pixels are carriageway. The labels hold five layers: L0 drivable surface, L1 lane lines, L2 crossings, L3 stop and give-way lines, and L4 arrows. L0 comes from the carriageway polygons of the BGT. L1, L3, and L4 come from the road markings of the Geografische Areaalregistratie of Rijkswaterstaat (GDR), restricted to the visible paint inside each marking corridor. L2 comes from the GDR crossing areas. GDR covers the roads of Rijkswaterstaat only. The marking layers are therefore unknown on municipal paved ground, and the real labels supervise markings almost only on motorways and their ramps.
+
+Synthetic scenes of 512 px at 8 cm render the same five layers with exact labels. The generator draws road surfaces with textures, lane lines, special markings, wear, occluders, and a sensor model. Marking dimensions follow the Dutch guideline CROW publication 207 (CROW, 2024) and the GDR types. Scenes are composited onto 1,980 road-free windows of training blocks. Five sets of 10,000 scenes share their seeds: the full generator and four variants that each switch off textures, occluders, wear, or the sensor model. Figure 2 shows scenes of the full generator.
+
+Two test sets serve Track B. T2 holds the automatic labels of the 800 Zoetermeer test blocks. The gold test set T1 holds 60 tiles of 512 px from the Zoetermeer test blocks and 20 tiles of SWISSIMAGE 10 cm around Winterthur, resampled to 8 cm. Of the 60 Dutch tiles, 20 are centered on OSM nodes of marked crossings, 20 on OSM nodes of traffic signals, stop signs, or give-way signs, and 20 on random points with at least 10% drivable surface. The Swiss tiles follow the same rules in the proportions 7, 7, and 6.
+
+### 3.2 Models
+
+B0 reimplements the DLinkNet-34 of Bonafilia et al. (2019). It combines an ImageNet ResNet-34 encoder (He et al., 2016), a center block of cascaded dilated 3 × 3 convolutions with rates 1, 2, 4, and 8 whose outputs are summed, and a LinkNet decoder (Chaurasia & Culurciello, 2017; Zhou et al., 2018). As in the original, GroupNorm (Wu & He, 2018) replaces every BatchNorm, here with 32 groups.
+
+E-A2 compared four encoder candidates for M1 with one seed each: ConvNeXt-T (Liu et al., 2022), SatlasPretrain Swin-V2-B with aerial weights (Bastani et al., 2023), DINOv2 ViT-B (Oquab et al., 2024), and DINOv3 ViT-L/16 pretrained on satellite imagery (Siméoni et al., 2025). ConvNeXt-T and SatlasPretrain feed a U-Net decoder, and DINOv2 and DINOv3 feed a DPT head. The ablation then adds one component to B0 at a time. The remote sensing (RS) candidate with the higher validation APLS replaces the network of B0 in B0+RS (H2a). M2 adds the clDice loss (Shit et al., 2021) to the binary cross-entropy (BCE) and Dice losses of B0 (H2b). M3 replaces the fixed 3 m lines with class-aware widths from the OSM tags and an ignore band around each line, and M4 trains on the OSM snapshot at the imagery date (both H2c). M5 runs one round of self-training. A teacher run with the same seed predicts every training chip. Its confident components farther than 3 m from OSM roads, with skeletons of at least 30 m, join the OSM target as roads. Pixels of intermediate confidence are ignored, and a student trains from scratch with the M6 augmentation (H2d). M6 applies a current training recipe with AdamW (Loshchilov & Hutter, 2019), a cosine schedule, an exponential moving average of the weights, stronger augmentation, and test-time augmentation (H2e). M7 converts each prediction into a graph and prunes spurs, closes gaps, and simplifies lines, with three thresholds tuned on validation. The full model F combines every component among M1 to M4 and M6 that raises the seed 0 validation APLS of B0. None did, so F equals B0. B0+M5 became the final model, because its mean validation APLS over three seeds exceeds that of B0.
+
+Track B trains a U-Net (Ronneberger et al., 2015) with an ImageNet ResNet-34 encoder. The layered head predicts one sigmoid channel per layer and learns from BCE and Dice per layer, with clDice on the lane lines. Unknown pixels enter no loss. The flat head predicts one softmax over background and the five layers. Its target takes the first positive layer in the order arrow, stop line, lane line, crossing, and surface. A flat pixel carries no label when its class depends on an unknown layer, so the flat head learns the carriageway from about 18% of the pixels that the layered head learns from. A post-hoc control trains the flat head with the marginal loss for partial labels of Shi et al. (2021), which learns from the same labels as the layered head.
+
+Four data regimes train these heads. R trains on real blocks only, and S on synthetic scenes only. Synthetic pretraining and real fine-tuning (SR) trains for 10,000 steps on synthetic scenes and then for 10,000 steps on real blocks. M trains on mixed batches of four real crops and four synthetic scenes. E-B4 trains R layered at a model ground sample distance (GSD) of 15 cm and 30 cm and scores both arms on the 8 cm labels.
+
+E-B5 runs SAM 3 (Carion et al., 2025) without training. Each layer receives one noun-phrase prompt: "road", "lane line", "crosswalk", "stop line", and "arrow marking". A layer prediction is the union of the instances with a score above 0.5. A sixth prompt, "road marking", is scored against the union of the marking layers.
+
+E-B6 measures lane counts and lane widths at stations every 5 m along the OSM ways inside the T1 tiles, away from junctions. A lane model measures each station on the cross-section of its way. The drivable surface gives the carriageway, the lane lines give the lane boundaries, and the gaps between the boundaries give the lanes. The reference applies the lane model to the drivable surface and the annotated lane lines of T1. The layer pipeline applies it to the predicted layers of R layered, and the gold layer pipeline to the label rasters of T1. The OSM pipeline reads the lanes of the SUMO edges that netconvert (Lopez et al., 2018) builds from the OSM ways with its default options. The export converts the layer pipeline on one group of 3 × 3 Dutch test blocks into a SUMO network and an OpenDRIVE file. Each OSM segment of the group takes the median lane count and lane width of its stations, and netconvert builds both files from these segments.
+
+### 3.3 Training
+
+Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, and E-A5 ran three seeds per configuration, and E-A2 and E-A4 ran one seed. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate.
+
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 57.1 of the agreed 250 GPU-hours: 7.5 for E-A1, 24.77 for E-A2 to E-A5, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
+
+### 3.4 Measurements
+
+Track A scores each test chip with the pixel IoU against the human centerlines rasterized as 3 m lines. Relaxed completeness, correctness, and quality (Wiedemann et al., 1998) and the relaxed F1 compare the predicted and the human centerlines with a tolerance of 2 m. The clDice score compares skeletons (Shit et al., 2021). APLS compares shortest paths in the predicted and the human road graphs (Van Etten et al., 2018). We computed it with the CosmiQ implementation at a pinned commit. Pooled metrics count the pixels of all test chips together.
+
+E-A6 deletes 20% of the current OSM ways of each AOI and road class in the test region with three seeds. The M7 graph of each run is then conflated against the remaining OSM. Candidates are the graph parts farther than 5 m from every remaining way, in connected pieces of at least 10 m. Deleted roads are the human centerline parts within 5 m of a deleted way and farther than 5 m from every remaining way. Absent roads are the human centerline parts farther than 5 m from every way of the snapshot. Recall is the share of deleted or absent road length within 5 m of a candidate. Precision is the share of candidate length within 5 m of a human centerline.
+
+Track B scores each tile with the pixel IoU of each layer. The tile mIoU averages the layers that the label or the prediction holds. A spurious marking layer holds predicted positives and no labeled positives on a tile, and it enters the tile mIoU as an IoU of 0. Line F1 at 1 px and at 3 px compares the predicted and the labeled lane lines with these tolerances. E-B6 scores lane count accuracy and lane width error at each station.
+
+### 3.5 Annotation
+
+T1 requires manual labels. The first annotator labels all 80 tiles in Label Studio, and a second annotator labels 16 of them. Both follow `docs/annotation_guide.md` and the protocol in the preregistration. The Dutch tiles start from pre-annotations of the automatic labels, and no model output enters the labels. Agreement per layer is the pixel IoU and Cohen's κ over the pixels that both annotators label. The annotation of T1 was pending on 2026-12-12, so every T1 table is empty.
+
+### 3.6 Analysis
+
+We averaged each chip or tile metric over the seeds of a configuration. Paired comparisons used the Wilcoxon signed-rank test (Wilcoxon, 1945) across chips or tiles, with Holm correction (Holm, 1979) within each preregistered family. The matched-pairs rank-biserial correlation r (Kerby, 2014) serves as effect size. The 95% CIs of mean differences are BCa bootstrap intervals (Efron, 1987) with 10,000 resamples of spatial groups. The groups are zoom 15 tiles in Track A, groups of 3 × 3 blocks in T2, and single tiles in T1. H2d and H3a are non-inferiority tests with a margin of 0.02 in correctness and in tile mIoU. H3c requires a drop of at least 0.10 in line F1 at 3 px. Exploratory tests report unadjusted p-values.
+
+The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
+
+## 4 Results
+
+In the following, we report the results per experiment. Appendices A and B hold the remaining tables.
+
+### 4.1 Reproduction of the OSM Advantage (E-A1)
+
+H1 was not supported (Table 2). The OSM arm reached a higher tile IoU than the DeepGlobe arm on Vegas, with a mean difference of 0.043 (95% CI [0.040, 0.046], r = 0.85). The DeepGlobe arm reached a higher tile IoU on Paris by 0.060 (r = -0.65), on Shanghai by 0.091 (r = -0.67), on Khartoum by 0.072 (r = -0.65), and on Massachusetts by 0.166 (r = -1.00). The Holm-adjusted p was below .001 on all five targets. On Massachusetts, the DeepGlobe arm reached the higher tile IoU on 48 of the 49 tiles.
+
+Table 1. Pooled test IoU of the OSM and the DeepGlobe arms and the values of Bonafilia et al. (2019). Our values are the mean ± SD over the runs of an arm.
 
 <!-- table: e_a1: pooled IoU -->
 | Target | OSM paper | OSM ours | OSM runs | DeepGlobe paper | DeepGlobe ours | DeepGlobe runs | Same order as paper |
@@ -27,9 +119,7 @@ All 15 runs trained for 20,000 steps, and all 54 evaluations completed. Every te
 | DeepGlobe | 0.565 | 0.190 ± 0.068 | 12 |  | 0.601 ± 0.001 | 3 |  |
 <!-- /table -->
 
-Our OSM arm stays below the paper by 0.058 (Paris) to 0.176 (Vegas) on the SpaceNet cities, by 0.105 on Massachusetts, and by 0.375 on the DeepGlobe test split. Our DeepGlobe arm exceeds the paper by 0.034 (Vegas) to 0.139 (Paris) on the SpaceNet cities and by 0.100 on Massachusetts. On its own test split, the DeepGlobe arm reaches 0.601, which is the in-domain reference. The OSM arm reaches 0.190 there. The OSM model of the paper reached 0.565 on the DeepGlobe validation set. Our DeepGlobe test split comes from the original training tiles (deviation 7).
-
-### Paired tests of H1
+Table 2. Paired tests of H1 on tile IoU. The mean difference is OSM minus DeepGlobe, with a BCa bootstrap CI over blocks.
 
 <!-- table: e_a1: paired tests -->
 | Comparison | Target | Pairs | Blocks | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Supported |
@@ -41,9 +131,335 @@ Our OSM arm stays below the paper by 0.058 (Paris) to 0.176 (Vegas) on the Space
 | OSM vs DeepGlobe | Massachusetts | 49 | 49 | -0.166 [-0.194, -0.144] | -0.144 | 1 | < .001 | -1.00 | no |
 <!-- /table -->
 
-H1 holds on Vegas with a mean tile IoU difference of 0.043 (95% CI [0.040, 0.046], r = 0.85). The DeepGlobe arm leads on Paris by 0.060 (r = -0.65), on Shanghai by 0.091 (r = -0.67), on Khartoum by 0.072 (r = -0.65), and on Massachusetts by 0.166 (r = -1.00). On Massachusetts, the DeepGlobe arm reaches the higher tile IoU on 48 of the 49 tiles. The CIs come from BCa bootstraps that resample whole blocks. Each resample takes the mean over its tiles.
+In pooled IoU, our OSM arm stayed below the paper on all six targets, and our DeepGlobe arm exceeded the paper on all five targets with a paper value (Table 1). The OSM arm stayed below the paper by 0.058 (Paris) to 0.176 (Vegas) on the SpaceNet cities, by 0.105 on Massachusetts, and by 0.375 on the DeepGlobe test split. The DeepGlobe arm exceeded the paper by 0.034 (Vegas) to 0.139 (Paris) on the SpaceNet cities and by 0.100 on Massachusetts. The ordering of the two arms matched Bonafilia et al. (2019) on Vegas only. On its own test split, the DeepGlobe arm reached 0.601, and the OSM arm reached 0.190.
 
-### Secondary metrics
+The skeleton metrics favored the DeepGlobe arm on all five test targets in the exploratory analysis (Appendix A.1). The OSM advantage on Vegas appeared only in the pixel metrics. There, the OSM arm had the higher pixel precision (0.308 against 0.233), and the DeepGlobe arm had the higher pixel recall (0.640 against 0.567).
+
+### 4.2 Encoders and Ablation (E-A2, E-A3)
+
+Self-training was the only component that supported its hypothesis (Tables 4 and 5). B0+M5 raised completeness by 0.036 [0.031, 0.041], and its correctness rose by 0.044 [0.035, 0.053], which passes the non-inferiority check of H2d. B0+M5 also reached a higher test APLS than B0 with every seed, 0.330 to 0.339 against 0.296 to 0.308.
+
+However, H2a, H2b, H2c, and H2e were not supported. The Satlas encoder (B0+RS) lowered APLS by 0.034 [-0.043, -0.026], and we found no statistically significant difference in IoU between B0+RS and B0 (Holm p = .801, r = 0.01). The clDice loss (B0+M2) lowered APLS by 0.018 [-0.025, -0.011]. The noise-aware targets (B0+M3) and the date-matched labels (B0+M4) lowered IoU by 0.044 and 0.051 and relaxed F1 by 0.016 and 0.076. The training recipe (B0+M6) raised IoU by 0.005, relaxed F1 by 0.012, and clDice by 0.019. We found no statistically significant difference in APLS between B0+M6 and B0 (Holm p = .116, r = -0.08), so H2e failed on one of its four metrics.
+
+Table 3. Validation APLS of the M1 candidates with seed 0 (E-A2).
+
+<!-- table: e_a2: selection -->
+| Selection | Candidate | Runs | Validation value | Baseline | Baseline value | Chosen | Above baseline |
+|---|---|---|---|---|---|---|---|
+| M1 | B0+ConvNeXt-T | 1 | 0.311 | B0 | 0.314 | yes | no |
+| M1 | B0+Satlas | 1 | 0.275 | B0 | 0.314 |  | no |
+| M1 | B0+DINOv2 | 1 | 0.213 | B0 | 0.314 |  | no |
+| M1 | B0+DINOv3 | 1 | 0.201 | B0 | 0.314 |  | no |
+<!-- /table -->
+
+Table 4. Outcome of each hypothesis of E-A3.
+
+<!-- table: e_a3: hypotheses -->
+| Hypothesis | Comparisons | Comparisons holding | Status | Contradicted |
+|---|---|---|---|---|
+| H2a | 1 | 0 | not supported | B0+RS vs B0: apls |
+| H2b | 1 | 0 | not supported | B0+M2 vs B0: apls |
+| H2c (M3) | 1 | 0 | not supported | B0+M3 vs B0: iou; B0+M3 vs B0: relaxed_f1 |
+| H2c (M4) | 1 | 0 | not supported | B0+M4 vs B0: iou; B0+M4 vs B0: relaxed_f1 |
+| H2d | 1 | 1 | supported |  |
+| H2e | 1 | 0 | not supported |  |
+<!-- /table -->
+
+Table 5. Hypothesis tests of E-A3 on the test chips. Each mean difference is the arm minus B0.
+
+<!-- table: e_a3: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H2a | B0+RS vs B0 | IoU | superiority | 891 | 76 | 0.006 [0.002, 0.010] | -0.000 | 181572 | .801 | 0.01 | n.s. |
+| H2a | B0+RS vs B0 | APLS | superiority | 881 | 86 | -0.034 [-0.043, -0.026] | -0.025 | 87746 | < .001 | -0.49 | favors B0 |
+| H2b | B0+M2 vs B0 | APLS | superiority | 881 | 86 | -0.018 [-0.025, -0.011] | -0.009 | 128579 | < .001 | -0.28 | favors B0 |
+| H2c (M3) | B0+M3 vs B0 | IoU | superiority | 890 | 77 | -0.044 [-0.054, -0.034] | -0.030 | 68814 | < .001 | -0.62 | favors B0 |
+| H2c (M3) | B0+M3 vs B0 | Relaxed F1 | superiority | 887 | 80 | -0.016 [-0.026, -0.004] | -0.009 | 143008 | < .001 | -0.21 | favors B0 |
+| H2c (M4) | B0+M4 vs B0 | IoU | superiority | 889 | 78 | -0.051 [-0.059, -0.043] | -0.029 | 46030 | < .001 | -0.75 | favors B0 |
+| H2c (M4) | B0+M4 vs B0 | Relaxed F1 | superiority | 889 | 78 | -0.076 [-0.091, -0.062] | -0.041 | 74511 | < .001 | -0.59 | favors B0 |
+| H2d | B0+M5 vs B0 | Completeness | superiority | 881 | 86 | 0.036 [0.031, 0.041] | 0.025 | 52964 | < .001 | 0.71 | favors B0+M5 |
+| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 862 | 105 | 0.044 [0.035, 0.053] | 0.026 | 76361 |  | 0.57 | non-inferior |
+| H2e | B0+M6 vs B0 | IoU | superiority | 884 | 83 | 0.005 [0.002, 0.008] | 0.006 | 126411 | < .001 | 0.30 | favors B0+M6 |
+| H2e | B0+M6 vs B0 | Relaxed F1 | superiority | 884 | 83 | 0.012 [0.006, 0.019] | 0.009 | 130931 | < .001 | 0.27 | favors B0+M6 |
+| H2e | B0+M6 vs B0 | clDice | superiority | 884 | 83 | 0.019 [0.013, 0.025] | 0.015 | 107084 | < .001 | 0.40 | favors B0+M6 |
+| H2e | B0+M6 vs B0 | APLS | superiority | 881 | 86 | -0.004 [-0.009, 0.000] | 0.000 | 154679 | .116 | -0.08 | n.s. |
+<!-- /table -->
+
+No encoder of the pilot reached the validation APLS of the ResNet-34 in B0 (Table 3). ConvNeXt-T came closest at 0.311 and became M1. With seed 0, DINOv2 and DINOv3 lowered test APLS by 0.095 and 0.105. Over three seeds, B0+M1 lowered IoU by 0.010 and APLS by 0.035 in the exploratory tests. B0 with BatchNorm in place of GroupNorm lowered test IoU by 0.006 [-0.011, -0.002] and APLS by 0.009 [-0.016, -0.003] with seed 0.
+
+Graph post-processing (M7) raised test APLS by 0.017 [0.015, 0.019] for B0 and by 0.012 [0.011, 0.014] for B0+M5 in the exploratory tests. Both configurations chose the smallest spur length, the largest gap, and the largest angle of the preregistered grid. Figure 1 compares B0 and B0+M5 on eight test chips.
+
+![Figure 1](../results/e_a3/figures/qualitative_grid.jpg)
+
+Figure 1. Eight test chips spread over the APLS differences between B0+M5 and B0. Human labels are yellow, and predictions above 0.5 are blue on a grayscale copy of the image. SpaceNet imagery, CC BY-SA 4.0.
+
+### 4.3 Label Quantity and Tile Filter (E-A4)
+
+Fewer training labels lowered every test metric. With 10% and 30% of the training blocks, APLS fell by 0.085 and 0.053. The tile filter threshold of 25 ways in B0 gave the highest test APLS among the thresholds of 0, 10, 25, and 50 ways. However, B0 reached a test APLS between 0.296 and 0.308 over its three seeds, a range of 0.012. The APLS differences of the other thresholds lay between 0.009 and 0.021, so one seed per arm does not separate them from the variation between seeds. The APLS differences of the block subsets are more than four times this range (Appendix A.4).
+
+### 4.4 Fine-Tuning with Human Labels (E-A5)
+
+Fine-tuning on few human labels raised every test metric of B0+M5 (Table 6). With the human labels of 1% of the training chips (48 chips), IoU rose by 0.073 [0.065, 0.081] and APLS by 0.053 [0.040, 0.067]. With 5% and 10%, IoU rose by 0.085 and 0.092, and APLS rose by 0.056 and 0.060. All six Holm-adjusted p were below .001, with r between 0.45 and 0.93. The 1% subset gave 79% of the IoU gain and 88% of the APLS gain of the 10% subset.
+
+Table 6. Tests of the fine-tuned models against B0+M5 on the test chips.
+
+<!-- table: e_a5: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | 1% human labels vs B0+M5 | IoU | superiority | 886 | 81 | 0.073 [0.065, 0.081] | 0.072 | 28016 | < .001 | 0.85 | favors 1% human labels |
+|  | 1% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.053 [0.040, 0.067] | 0.036 | 97329 | < .001 | 0.45 | favors 1% human labels |
+|  | 5% human labels vs B0+M5 | IoU | superiority | 890 | 77 | 0.085 [0.075, 0.094] | 0.078 | 21705 | < .001 | 0.88 | favors 5% human labels |
+|  | 5% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.056 [0.042, 0.071] | 0.028 | 97587 | < .001 | 0.45 | favors 5% human labels |
+|  | 10% human labels vs B0+M5 | IoU | superiority | 889 | 78 | 0.092 [0.082, 0.102] | 0.080 | 13764 | < .001 | 0.93 | favors 10% human labels |
+|  | 10% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.060 [0.047, 0.075] | 0.031 | 90511 | < .001 | 0.49 | favors 10% human labels |
+<!-- /table -->
+
+Fine-tuning narrowed the predicted roads on the test chips from 12.1 px to between 6.9 and 7.1 px. Per AOI, APLS rose most in Shanghai, from 0.171 to at least 0.328, and in Moscow, from 0.233 to at least 0.311. It fell in Vegas and Khartoum with every fraction.
+
+### 4.5 Road Graphs and Missing-Road Recovery (E-A6)
+
+With M7, each of the six test runs of B0 and B0+M5 yielded 18,369 to 21,560 edges and 1,096 to 1,165 km of road. On the test chips, B0 reached a mean APLS of 0.302 ± 0.006 over three seeds and 0.319 ± 0.005 with M7. B0+M5 reached 0.334 ± 0.005 and 0.346 ± 0.003 with M7.
+
+Both models recovered most deleted roads and few absent roads (Table 7). B0 recovered 0.718 [0.676, 0.757] of the deleted road length, and B0+M5 recovered 0.742 [0.704, 0.777]. For absent roads, the recall fell to 0.185 [0.165, 0.206] and 0.210 [0.190, 0.232]. Absent roads made up 585.4 km, or 33.9% of the 1,728.7 km of human centerlines in the test region. Deleted roads made up 201.2 km. Precision was 0.772 [0.744, 0.793] for B0 and 0.778 [0.749, 0.799] for B0+M5. Hence 22% to 23% of the candidate length lay farther than 5 m from every human centerline.
+
+Table 7. Precision and recall of the candidates of both models. Each ratio pools nine runs, three training seeds times three deletion seeds.
+
+<!-- table: e_a6: recovery -->
+| Outcome | Model | Pooled | 95% CI | Runs, mean ± SD |
+|---|---|---|---|---|
+| Precision | B0 | 0.772 | [0.744, 0.793] | 0.773 ± 0.016 |
+| Precision | B0+M5 | 0.778 | [0.749, 0.799] | 0.778 ± 0.010 |
+| Precision | B0+M5 minus B0 | +0.006 | [-0.001, 0.013] | +0.005 ± 0.008 |
+| Recall of deleted roads | B0 | 0.718 | [0.676, 0.757] | 0.719 ± 0.010 |
+| Recall of deleted roads | B0+M5 | 0.742 | [0.704, 0.777] | 0.742 ± 0.009 |
+| Recall of deleted roads | B0+M5 minus B0 | +0.023 | [0.017, 0.032] | +0.023 ± 0.010 |
+| Recall of absent roads | B0 | 0.185 | [0.165, 0.206] | 0.185 ± 0.009 |
+| Recall of absent roads | B0+M5 | 0.210 | [0.190, 0.232] | 0.210 ± 0.006 |
+| Recall of absent roads | B0+M5 minus B0 | +0.025 | [0.021, 0.031] | +0.025 ± 0.014 |
+| Candidate pieces per km² | B0 | 49.8 | [44.9, 54.7] | 49.8 ± 2.4 |
+| Candidate pieces per km² | B0+M5 | 48.5 | [44.0, 53.1] | 48.5 ± 0.8 |
+| Candidate pieces per km² | B0+M5 minus B0 | -1.3 | [-2.1, -0.5] | -1.3 ± 1.8 |
+| Candidate km per km² | B0 | 2.86 | [2.59, 3.14] | 2.86 ± 0.14 |
+| Candidate km per km² | B0+M5 | 3.02 | [2.74, 3.31] | 3.02 ± 0.04 |
+| Candidate km per km² | B0+M5 minus B0 | +0.16 | [0.12, 0.21] | +0.16 ± 0.14 |
+<!-- /table -->
+
+B0+M5 recovered more roads than B0 at a similar precision. Its recall of deleted roads was higher by 0.023 [0.017, 0.032], and its recall of absent roads by 0.025 [0.021, 0.031]. Its precision differed by 0.006 [-0.001, 0.013]. These comparisons are exploratory. The review load was 49.8 candidate pieces and 2.86 km of candidate road per km² of imagery for B0, and 48.5 pieces and 3.02 km for B0+M5.
+
+Recall depended on the city and the road class. The recall of deleted roads was highest in Vegas (0.944 for B0 and 0.942 for B0+M5) and lowest in Mumbai (0.434 and 0.468). Motorways reached the highest recall (0.860 and 0.880). Service roads form the largest class with 1,515 deleted ways per seed and reached 0.601 and 0.624. Nobody reviewed the candidates. The share of the unmatched candidate length that shows real roads without a human label is therefore unknown.
+
+### 4.6 Layered Heads, Data Regimes, and Resolution (E-B1, E-B2, E-B4)
+
+H3a and H3b were supported, and H3c was not supported (Tables 8 and 9). The layered head raised tile mIoU over the flat head by 0.271 [0.251, 0.290] in R and by 0.281 [0.264, 0.298] in SR. Both lower bounds exceed the non-inferiority bound of -0.02. Surface IoU rose by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers showed no consistent difference. In R, line IoU changed by 0.001 [-0.001, 0.005], and arrow IoU changed by -0.005 [-0.011, -0.001].
+
+Table 8. Outcome of each hypothesis of E-B1, E-B2, and E-B4.
+
+<!-- table: e_b: hypotheses -->
+| Hypothesis | Comparisons | Comparisons holding | Status | Contradicted |
+|---|---|---|---|---|
+| H3a | 2 | 2 | supported |  |
+| H3b | 1 | 1 | supported |  |
+| H3c | 1 | 0 | not supported |  |
+<!-- /table -->
+
+Table 9. Hypothesis tests on the test blocks of T2.
+
+<!-- table: e_b: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H3a | R layered vs R flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.271 [0.251, 0.290] | 0.267 | 2242 |  | 0.99 | non-inferior |
+| H3a | SR layered vs SR flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.281 [0.264, 0.298] | 0.275 | 1162 |  | 0.99 | non-inferior |
+| H3b | SR layered vs R layered | mIoU | superiority | 800 | 0 | 0.020 [0.011, 0.031] | 0.003 | 139571 | .002 | 0.13 | favors SR layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | superiority | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 | < .001 | 0.84 | favors R layered |
+| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | margin (0.1) | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 |  | 0.84 | not shown |
+<!-- /table -->
+
+The post-hoc control separated two causes of the H3a effect: the output structure of the heads and their use of partial labels (Table 10). The partial-label loss raised the tile mIoU of the flat head by 0.179 [0.164, 0.194] in R and by 0.204 [0.187, 0.221] in SR, which is 66% and 73% of the H3a effect. The surface IoU of the flat partial head differed from that of the layered head by 0.003 [-0.003, 0.009] in R and by 0.003 [-0.005, 0.009] in SR, inside the H3a margin of 0.02. The layered head still exceeded the flat partial head in tile mIoU by 0.091 [0.082, 0.100] in R (p < .001, r = 0.82) and by 0.077 [0.067, 0.086] in SR (p < .001, r = 0.73).
+
+Spurious marking layers carried this gap. The flat partial head predicted at least one spurious marking layer in 521.0 test blocks per run in R and in 414.7 in SR, against 230.7 and 159.0 for the layered head. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the control results, we found no statistically significant difference between the layered head and the flat partial head in R (0.002 [-0.004, 0.007], p = .157, r = 0.06) or in SR (0.000 [-0.007, 0.007], p = .941, r = 0.00). Both CIs lie inside the H3a margin of 0.02.
+
+Table 10. Exploratory tests of the post-hoc control with unadjusted p-values.
+
+<!-- table: e_b1p: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | R layered vs R flat partial | mIoU | superiority | 800 | 0 | 0.091 [0.082, 0.100] | 0.084 | 28769 | < .001 | 0.82 | favors R layered |
+|  | R layered vs R flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.002 [-0.004, 0.007] | 0.003 | 150559 | .157 | 0.06 | n.s. |
+|  | SR layered vs SR flat partial | mIoU | superiority | 800 | 0 | 0.077 [0.067, 0.086] | 0.065 | 43742 | < .001 | 0.73 | favors SR layered |
+|  | SR layered vs SR flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.000 [-0.007, 0.007] | 0.001 | 159314 | .941 | -0.00 | n.s. |
+|  | R flat partial vs R flat | mIoU | superiority | 800 | 0 | 0.179 [0.164, 0.194] | 0.176 | 8499 | < .001 | 0.95 | favors R flat partial |
+|  | R flat partial vs R flat | mIoU over labeled layers | superiority | 800 | 0 | 0.271 [0.249, 0.292] | 0.281 | 1931 | < .001 | 0.99 | favors R flat partial |
+|  | SR flat partial vs SR flat | mIoU | superiority | 800 | 0 | 0.204 [0.187, 0.221] | 0.195 | 6277 | < .001 | 0.96 | favors SR flat partial |
+|  | SR flat partial vs SR flat | mIoU over labeled layers | superiority | 800 | 0 | 0.243 [0.220, 0.266] | 0.246 | 6571 | < .001 | 0.96 | favors SR flat partial |
+<!-- /table -->
+
+SR layered raised tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13), and no layer metric rose. Surface IoU changed by -0.005 [-0.010, 0.000], and line F1 at 3 px changed by -0.010 [-0.018, -0.004]. The gain in tile mIoU came from fewer spurious markings. Labeled markings occur in 51 of the 800 test blocks. SR layered predicted at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On the tile mIoU over the layers with labeled positives, SR layered differed from R layered by -0.006 [-0.012, -0.002] (unadjusted p = .006, r = -0.11). The tile mIoU of single seeds ranged from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. The width of each range exceeds both differences.
+
+At a GSD of 30 cm, line F1 at 3 px fell by 0.030 [0.015, 0.056] (Holm p < .001, r = 0.84). The lower bound lies below the preregistered drop of 0.10, so H3c was not supported. The test paired 84 tiles, because the other 716 tiles have no line F1 in any run of one arm. The pooled line F1 at 3 px fell from 0.953 to 0.926, and the pooled line IoU fell from 0.820 to 0.454. At 1 px, line F1 fell by 0.048 [0.029, 0.077] in the exploratory test. The 15 cm arm reached the highest pooled line F1 at 3 px (0.964 ± 0.010).
+
+Synthetic scenes alone did not transfer to the Dutch imagery. S layered reached a tile mIoU of 0.071 and a pooled line IoU of 0.233 ± 0.042, and it predicted spurious markings in 791.0 of the 800 test blocks. Mixed batches (M) changed tile mIoU by -0.093 [-0.111, -0.073] against R layered, and SR layered exceeded M layered by 0.113 [0.096, 0.129].
+
+### 4.7 Synthetic Realism (E-B3)
+
+Every E-B3 model stayed below a tile mIoU of 0.08 on the real test blocks. The four variants reached tile mIoUs between 0.048 and 0.076, and S layered reached 0.079 with seed 0. The three seeds of S layered ranged from 0.058 to 0.079. The variant without the sensor model fell below this range, 0.031 [0.025, 0.040] below seed 0 of S layered. The variants without textures, occluders, and wear lay within the range.
+
+![Figure 2](../results/data_nl/figures/synth_gallery.jpg)
+
+Figure 2. Synthetic scenes of the full generator with their five layers. Backgrounds are windows of the 8 cm orthophoto (Beeldmateriaal Nederland, CC BY 4.0).
+
+### 4.8 SAM 3 Zero-Shot Baseline (E-B5)
+
+SAM 3 segmented every layer with labeled pixels worse than R layered (Table 11). At the score threshold 0.5, R layered exceeded SAM 3 in surface IoU by 0.019 [0.008, 0.031], in line IoU by 0.233 [0.158, 0.306], in stop IoU by 0.242 [0.128, 0.430], in arrow IoU by 0.276 [0.177, 0.366], and in line F1 at 3 px by 0.064 [0.033, 0.107]. The prompt "stop line" found no labeled stop or give-way line, so the stop IoU of SAM 3 is 0. Crossing IoU is 0 for every arm on T2. The pooled mIoU of SAM 3 was 0.219, and that of R layered was 0.379.
+
+However, the mean tile mIoU favored SAM 3 by 0.026 [0.011, 0.041] (r = 0.17). The difference came from the blocks without markings. On a block whose label holds no marking, the tile mIoU of a model without spurious markings equals its surface IoU, and each spurious marking layer adds an IoU of 0. SAM 3 predicted spurious markings on 119 test blocks, and R layered on 230.7. The secondary score threshold of 0.3 lowered the mean tile mIoU of SAM 3 to 0.320 and raised the blocks with spurious markings to 347. The prompt "road marking" reached a pooled IoU of 0.354 against the union of the marking layers at 0.5 and of 0.268 at 0.3.
+
+Table 11. Exploratory tests of SAM 3 against R layered on the test blocks of T2, score threshold 0.5.
+
+<!-- table: e_b5: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | SAM 3 vs R layered | mIoU | superiority | 800 | 0 | 0.026 [0.011, 0.041] | 0.018 | 132556 | < .001 | 0.17 | favors SAM 3 |
+|  | SAM 3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.019 [-0.031, -0.008] | -0.025 | 128520 | < .001 | -0.20 | favors R layered |
+|  | SAM 3 vs R layered | Line IoU | superiority | 90 | 710 | -0.233 [-0.306, -0.158] | -0.239 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Crossing IoU | superiority | 12 | 788 | 0.000 | 0.000 |  |  |  | n.s. |
+|  | SAM 3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Arrow IoU | superiority | 23 | 777 | -0.276 [-0.366, -0.177] | -0.176 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 vs R layered | Line F1 (3 px) | superiority | 89 | 711 | -0.064 [-0.107, -0.033] | 0.000 | 111 | < .001 | -0.83 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | mIoU | superiority | 800 | 0 | -0.046 [-0.062, -0.030] | -0.036 | 115127 | < .001 | -0.28 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.033 [-0.047, -0.020] | -0.027 | 116341 | < .001 | -0.27 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Line IoU | superiority | 136 | 664 | -0.155 [-0.219, -0.093] | 0.000 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Crossing IoU | superiority | 34 | 766 | 0.000 | 0.000 |  |  |  | n.s. |
+|  | SAM 3 at 0.3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Arrow IoU | superiority | 30 | 770 | -0.162 [-0.228, -0.086] | -0.122 | 0 | < .001 | -1.00 | favors R layered |
+|  | SAM 3 at 0.3 vs R layered | Line F1 (3 px) | superiority | 133 | 667 | -0.033 [-0.067, -0.015] | 0.000 | 123 | < .001 | -0.81 | favors R layered |
+<!-- /table -->
+
+### 4.9 Lane-Level Geometry and Simulation Export (E-B6)
+
+The H3d tests wait for the annotation of T1 (Table 12). The export of the Dutch block group `zoetermeer/5/3` converted without error. Seed 0 of R layered predicted its 9 blocks, and the lane model measured the stations of its OSM segments. netconvert wrote the SUMO network and the OpenDRIVE file. `netconvert --opendrive-files` read the OpenDRIVE file without error, and every exported edge kept its lane count.
+
+Table 12. Tests of H3d on the Dutch tiles of T1.
+
+<!-- table: e_b6: lane tests -->
+<!-- /table -->
+
+Additionally, the OpenDRIVE file loaded in version 1.0 of the driving simulator CARLA (Dosovitskiy et al., 2017; Table 13). We added this check after the preregistration, so it enters no hypothesis test. The CARLA client library read all 213 roads with their lane counts, and the largest lane width difference was 0.000 m. In standalone mode, a CARLA server generated the world from the file in 17.2 s, and again all 213 roads kept their lane count. A car started 0.5 m above a driving lane of the longest road. After 100 ticks of 0.05 s, its height above the lane was -0.032 m, so the car rested on the generated road.
+
+Table 13. Check of the OpenDRIVE export in CARLA 1.0.
+
+<!-- table: e_b6: carla -->
+| Check | CARLA | Roads | Roads with their lane count | Largest width difference (m) | Vehicle height above lane (m) | Status |
+|---|---|---|---|---|---|---|
+| Client library, no server | 1.0 | 213 | 213 | 0.000 |  | passed |
+| Standalone mode | 1.0 | 213 | 213 | 0.000 | -0.03 | passed |
+<!-- /table -->
+
+### 4.10 Gold Test Set T1
+
+T1 repeats every comparison of T2 and of E-B5 as an exploratory test, with every tile as its own bootstrap group. The models predict each tile in one pass of 512 px. The annotation of T1 was pending on 2026-12-12, so its tables in Appendix B are empty.
+
+## 5 Discussion
+
+### 5.1 Why Did the OSM Arm Fall Short of the Original Results?
+
+Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Kaiser et al. (2017) reported that large volumes of map labels can replace a large part of the manual labels. Our OSM configurations may hold too few labels for this effect.
+
+A second explanation is the road width. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px on the SpaceNet cities after training on 5 px lines, and the DeepGlobe arm predicted 13.4 to 18.5 px. The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. A third explanation is the test labels. We rasterized the SpaceNet centerlines as 3 m lines, and the line width of Singh et al. (2018), which Bonafilia et al. (2019) followed, is unverified. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
+
+### 5.2 Which Post-2019 Components Help under OSM Supervision?
+
+Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060. Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
+
+Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder of the pilot reached the validation APLS of B0, and the Satlas encoder lowered APLS (H2a). A potential explanation is that label noise limits what a stronger encoder can learn. Another explanation is our budget of 20,000 steps of batch 8, which may be too short for ViT encoders with DPT heads. The clDice loss also lowered APLS (H2b). Shit et al. (2021) designed this loss to preserve connectivity. One potential explanation is that clDice enforces the connectivity of the OSM label skeletons, which also contain the omissions and offsets of OSM. The most important implication for practitioners is therefore to improve the labels: one round of self-training and a small set of human labels from the target region.
+
+### 5.3 Do Deletion Experiments Measure What OSM Lacks?
+
+Deletion experiments overstate the recall of roads that OSM lacks. The recall of deleted roads exceeded the recall of absent roads by a factor of 3.9 for B0 and 3.5 for B0+M5. The label noise analysis found that 20.4% of the human road length on the training chips lies farther than 10 m from current OSM, and 50.8% in Shanghai. A model trained on OSM learns which roads OSM maps, and deleted OSM roads resemble these roads. The low recall of absent roads is consistent with this view. Absent roads also include OSM roads offset by more than 5 m from their human centerline, which a model aligned with the imagery can recover. Evaluations of missing-road detection should therefore report the recall of roads absent from OSM, measured against human labels, next to the recall of deleted roads.
+
+### 5.4 What Does the Layered Head Contribute?
+
+The layered head gained mostly from its use of partial labels. The flat target assigns one class per pixel. A carriageway pixel with unknown markings therefore carries no flat label, and the flat head learned the carriageway from about 18% of the pixels available to the layered head. With the marginal loss of Shi et al. (2021), the surface IoU of the flat head came within 0.003 of the layered head. The remaining gap came from spurious markings, and the tile mIoU over labeled layers showed no statistically significant difference. Once both heads used partial labels, their difference on the labeled layers of T2 stayed inside the margin of 0.02.
+
+Further, tile mIoU on T2 rewards models that predict few markings, because labeled markings occur in 51 of the 800 test blocks. This property explains why SAM 3 led R layered in tile mIoU while it segmented every labeled layer worse. It also explains why synthetic pretraining raised the tile mIoU (H3b) while it lowered the tile mIoU over labeled layers by 0.006. We therefore recommend reporting the IoU of each layer and the tile mIoU over labeled layers next to the tile mIoU. Only T1, with markings on municipal roads, can show whether the spurious markings are false.
+
+### 5.5 Can Synthetic Scenes Replace Real Labels?
+
+Synthetic scenes alone transferred poorly to real imagery. S layered reached a tile mIoU of 0.071 and predicted spurious markings in 791.0 of the 800 test blocks. Without the sensor model, the tile mIoU fell by another 0.031, which indicates that image degradation matters most among the four generator components. The generator draws junctions as two straight roads, vehicles as flat shapes, and tree crowns as single blobs, and these simplifications could explain part of the gap. Synthetic scenes helped only as pretraining before real fine-tuning, and only through fewer spurious markings.
+
+## 6 Limitations
+
+Our training data are small compared with those of Bonafilia et al. (2019). E-A1 therefore tests the OSM advantage at the scale of SpaceNet, with 350 to 438 km² per OSM configuration. Additionally, the DeepGlobe test split comes from the labeled DeepGlobe training tiles, because the challenge never released its test masks.
+
+The test labels of T2 are automatic and partial. Labeled lane lines occur in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. The validation split holds crossings and stop lines in 1 block each, so checkpoint selection depended on single validation blocks. Over the last eight validations of R layered seed 0, the validation mIoU ranged from 0.381 to 0.606, and the crossing IoU ranged from 0.033 to 0.957. T1 was not annotated as of 2026-12-12. H3d and every test on gold labels therefore remain open.
+
+Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. We ran no a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds followed from the compute budget.
+
+Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes false positives and real roads without human labels. The CARLA check covered loading the export, the lane counts and widths, and a car resting on the road. Driving behavior on the exported network remains untested.
+
+## 7 Conclusion
+
+We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 96 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported. The RS encoder, the topology loss, the noise-aware and date-matched labels, the training recipe, and the resolution effect (H3c) were not supported. The recall of deleted OSM roads exceeded the recall of roads absent from OSM by a factor of 3.5 to 3.9. The layered head gained mostly from partial labels. The next step is the annotation of T1, which tests the marking layers on municipal roads and the lane geometry of H3d.
+
+## Open Science
+
+The code, the configurations, the preregistration, the per-run results, the analysis scripts, and this report are available at https://github.com/M-Colley/open-road-extraction under the Apache-2.0 license. `orx report --matrix <name>` regenerates every table from `results/`, and `orx ablate --matrix <name>` reruns an experiment from the cached data. Section 3.6 lists the preregistration commits. `docs/data_card.md` and `docs/model_card.md` give the license of every dataset and every set of weights. SpaceNet labels and the label rasters derived from them are CC BY-SA 4.0. OSM data and databases derived from them are ODbL. The Dutch aerial imagery is CC BY 4.0, and BGT and GDR are CC0 1.0. DeepGlobe and Massachusetts data are limited to research use and are not redistributed. No weights trained on DeepGlobe are released.
+
+## Acknowledgments
+
+Map data © OpenStreetMap contributors, available under the Open Database License. Aerial imagery of the Netherlands: Beeldmateriaal Nederland, CC BY 4.0. SWISSIMAGE: © swisstopo. SpaceNet imagery and labels are available under CC BY-SA 4.0. E-B5 uses the SAM Materials of Meta under the SAM License, and section 1.b.ii of that license asks for this acknowledgement.
+
+## References
+
+- Association for Standardization of Automation and Measuring Systems. (n.d.). ASAM OpenDRIVE. https://www.asam.net/standards/detail/opendrive/
+- Azimi, S. M., Henry, C., Sommer, L., Schumann, A., & Vig, E. (2019). SkyScapes: Fine-grained semantic understanding of aerial scenes. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 7392–7402). https://doi.org/10.1109/ICCV.2019.00749
+- Barrington-Leigh, C., & Millard-Ball, A. (2017). The world's user-generated road map is more than 80% complete. PLOS ONE, 12(8), e0180698. https://doi.org/10.1371/journal.pone.0180698
+- Bastani, F., He, S., Abbar, S., Alizadeh, M., Balakrishnan, H., Chawla, S., Madden, S., & DeWitt, D. (2018). RoadTracer: Automatic extraction of road networks from aerial images. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 4720–4728). https://doi.org/10.1109/CVPR.2018.00496
+- Bastani, F., Wolters, P., Gupta, R., Ferdinando, J., & Kembhavi, A. (2023). SatlasPretrain: A large-scale dataset for remote sensing image understanding. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 16726–16736). https://doi.org/10.1109/ICCV51070.2023.01538
+- Batra, A., Singh, S., Pang, G., Basu, S., Jawahar, C. V., & Paluri, M. (2019). Improved road connectivity by joint learning of orientation and segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 10377–10385). https://doi.org/10.1109/CVPR.2019.01063
+- Bonafilia, D., Yang, D., Gill, J., & Basu, S. (2019). Building high resolution maps for humanitarian aid and development with weakly- and semi-supervised learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://openaccess.thecvf.com/content_CVPRW_2019/papers/cv4gc/Bonafilia_Building_High_Resolution_Maps_for_Humanitarian_Aid_and_Development_with_CVPRW_2019_paper.pdf
+- Büchner, M., Zürn, J., Todoran, I.-G., Valada, A., & Burgard, W. (2023). Learning and aggregating lane graphs for urban automated driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 13415–13424). https://doi.org/10.1109/CVPR52729.2023.01289
+- Carion, N., Gustafson, L., Hu, Y.-T., Debnath, S., Hu, R., Suris, D., et al. (2025). SAM 3: Segment anything with concepts. arXiv:2511.16719. https://arxiv.org/abs/2511.16719
+- Chaurasia, A., & Culurciello, E. (2017). LinkNet: Exploiting encoder representations for efficient semantic segmentation. In IEEE Visual Communications and Image Processing (pp. 1–4). https://doi.org/10.1109/VCIP.2017.8305148
+- CROW. (2024). CROW publication 207.
+- Demir, I., Koperski, K., Lindenbaum, D., Pang, G., Huang, J., Basu, S., et al. (2018). DeepGlobe 2018: A challenge to parse the Earth through satellite images. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://doi.org/10.1109/CVPRW.2018.00031
+- Dosovitskiy, A., Ros, G., Codevilla, F., Lopez, A., & Koltun, V. (2017). CARLA: An open urban driving simulator. In Proceedings of the 1st Annual Conference on Robot Learning, PMLR 78 (pp. 1–16). https://proceedings.mlr.press/v78/dosovitskiy17a.html
+- Efron, B. (1987). Better bootstrap confidence intervals. Journal of the American Statistical Association, 82(397), 171–185. https://doi.org/10.1080/01621459.1987.10478410
+- Haklay, M., & Weber, P. (2008). OpenStreetMap: User-generated street maps. IEEE Pervasive Computing, 7(4), 12–18. https://doi.org/10.1109/MPRV.2008.80
+- He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (pp. 770–778). https://doi.org/10.1109/CVPR.2016.90
+- He, S., Bastani, F., Jagwani, S., Alizadeh, M., Balakrishnan, H., Chawla, S., et al. (2020). Sat2Graph: Road graph extraction through graph-tensor encoding. In Computer Vision, ECCV 2020 (pp. 51–67). Springer. https://doi.org/10.1007/978-3-030-58586-0_4
+- Hetang, C., Xue, H., Le, C., Yue, T., Wang, W., & He, Y. (2024). Segment anything model for road network graph extraction. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (pp. 2556–2566). https://doi.org/10.1109/CVPRW63382.2024.00262
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, 6(2), 65–70. https://doi.org/10.2307/4615733
+- Kaiser, P., Wegner, J. D., Lucchi, A., Jaggi, M., Hofmann, T., & Schindler, K. (2017). Learning aerial image segmentation from online maps. IEEE Transactions on Geoscience and Remote Sensing, 55(11), 6054–6068. https://doi.org/10.1109/TGRS.2017.2719738
+- Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. Comprehensive Psychology, 3, 11.IT.3.1. https://doi.org/10.2466/11.IT.3.1
+- Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C., Gustafson, L., et al. (2023). Segment anything. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 3992–4003). https://doi.org/10.1109/ICCV51070.2023.00371
+- Liu, W., Qiao, S., Gao, K., He, H., Chapman, M. A., Xu, L., & Li, J. (2024). Advancements in road lane mapping: Comparative fine-tuning analysis of deep learning-based semantic segmentation methods using aerial imagery. arXiv:2410.05717. https://arxiv.org/abs/2410.05717
+- Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T., & Xie, S. (2022). A ConvNet for the 2020s. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 11966–11976). https://doi.org/10.1109/CVPR52688.2022.01167
+- Lopez, P. A., Behrisch, M., Bieker-Walz, L., Erdmann, J., Flötteröd, Y.-P., Hilbrich, R., et al. (2018). Microscopic traffic simulation using SUMO. In 21st International Conference on Intelligent Transportation Systems (pp. 2575–2582). https://doi.org/10.1109/ITSC.2018.8569938
+- Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. In International Conference on Learning Representations. https://arxiv.org/abs/1711.05101
+- Mnih, V. (2013). Machine learning for aerial image labeling [Doctoral dissertation, University of Toronto]. https://www.cs.toronto.edu/~vmnih/docs/Mnih_Volodymyr_PhD_Thesis.pdf
+- Mnih, V., & Hinton, G. E. (2012). Learning to label aerial images from noisy data. In Proceedings of the 29th International Conference on Machine Learning. https://icml.cc/imls/conferences/2012/papers/318.pdf
+- Oquab, M., Darcet, T., Moutakanni, T., Vo, H., Szafraniec, M., Khalidov, V., et al. (2024). DINOv2: Learning robust visual features without supervision. Transactions on Machine Learning Research. https://openreview.net/forum?id=a68SUt6zFt
+- Ranftl, R., Bochkovskiy, A., & Koltun, V. (2021). Vision transformers for dense prediction. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 12159–12168). https://doi.org/10.1109/ICCV48922.2021.01196
+- Ronneberger, O., Fischer, P., & Brox, T. (2015). U-Net: Convolutional networks for biomedical image segmentation. In Medical Image Computing and Computer-Assisted Intervention (pp. 234–241). Springer. https://doi.org/10.1007/978-3-319-24574-4_28
+- Shi, G., Xiao, L., Chen, Y., & Zhou, S. K. (2021). Marginal loss and exclusion loss for partially supervised multi-organ segmentation. Medical Image Analysis, 70, 101979. https://doi.org/10.1016/j.media.2021.101979
+- Shit, S., Paetzold, J. C., Sekuboyina, A., Ezhov, I., Unger, A., Zhylka, A., et al. (2021). clDice: A novel topology-preserving loss function for tubular structure segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 16555–16564). https://doi.org/10.1109/CVPR46437.2021.01629
+- Siméoni, O., Vo, H. V., Seitzer, M., Baldassarre, F., Oquab, M., Jose, C., et al. (2025). DINOv3. arXiv:2508.10104. https://arxiv.org/abs/2508.10104
+- Singh, S., Batra, A., Pang, G., Torresani, L., Basu, S., Paluri, M., & Jawahar, C. V. (2018). Self-supervised feature learning for semantic segmentation of overhead imagery. In British Machine Vision Conference. http://bmvc2018.org/contents/papers/0345.pdf
+- SpaceNet. (n.d.). SpaceNet 5 challenge [Web page]. https://spacenet.ai/sn5-challenge/
+- Van Etten, A., Lindenbaum, D., & Bacastow, T. M. (2018). SpaceNet: A remote sensing dataset and challenge series. arXiv:1807.01232. https://arxiv.org/abs/1807.01232
+- Wiedemann, C., Heipke, C., Mayer, H., & Jamet, O. (1998). Empirical evaluation of automatically extracted road axes. In K. J. Bowyer & P. J. Phillips (Eds.), Empirical Evaluation Methods in Computer Vision (pp. 172–187). IEEE Computer Society Press.
+- Wilcoxon, F. (1945). Individual comparisons by ranking methods. Biometrics Bulletin, 1(6), 80–83. https://doi.org/10.2307/3001968
+- Wu, Y., & He, K. (2018). Group normalization. In Computer Vision, ECCV 2018 (pp. 3–19). Springer. https://doi.org/10.1007/978-3-030-01261-8_1
+- Xie, Q., Luong, M.-T., Hovy, E., & Le, Q. V. (2020). Self-training with Noisy Student improves ImageNet classification. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 10684–10695). https://doi.org/10.1109/CVPR42600.2020.01070
+- Zhou, L., Zhang, C., & Wu, M. (2018). D-LinkNet: LinkNet with pretrained encoder and dilated convolution for high resolution satellite imagery road extraction. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://doi.org/10.1109/CVPRW.2018.00034
+
+## Appendix A: Track A
+
+### A.1 E-A1 Secondary Metrics
+
+Pixel precision, pixel recall, and the two widths entered the report after the results were known, so they are exploratory. A width is the number of road pixels per skeleton pixel at 0.6 m. The DeepGlobe arm has the higher completeness, quality, and clDice on all five test targets. On Vegas, it also has the higher correctness (0.650 against 0.612).
+
+Table A1. Secondary metrics of the OSM and the DeepGlobe arms per test target.
 
 <!-- table: e_a1: secondary metrics -->
 | Group | Target | Mean tile IoU | Pixel precision | Pixel recall | Completeness | Correctness | Quality | clDice | Predicted width (px) | Label width (px) |
@@ -62,72 +478,9 @@ H1 holds on Vegas with a mean tile IoU difference of 0.043 (95% CI [0.040, 0.046
 | DeepGlobe | DeepGlobe | 0.584 ± 0.004 | 0.754 ± 0.004 | 0.747 ± 0.005 | 0.766 ± 0.012 | 0.801 ± 0.001 | 0.642 ± 0.008 | 0.816 ± 0.003 | 10.771 ± 0.165 | 10.265 ± 0.000 |
 <!-- /table -->
 
-### Exploratory analysis
+### A.2 E-A2: Encoder Pilot and BatchNorm Check
 
-Pixel precision, pixel recall, and the two widths entered the report after the results were known. They are exploratory. A width is the number of road pixels per skeleton pixel at 0.6 m.
-
-The skeleton metrics favor the DeepGlobe arm on all five test targets. The DeepGlobe arm has the higher completeness, quality, and clDice on Vegas, Paris, Shanghai, Khartoum, and Massachusetts. On Vegas, it also has the higher correctness (0.650 against 0.612). The OSM advantage on Vegas appears only in the pixel metrics. There, the OSM arm has the higher pixel precision (0.308 against 0.233), and the DeepGlobe arm has the higher pixel recall (0.640 against 0.567).
-
-Both arms predict wider roads than the test labels. The SpaceNet labels measure 5.1 to 5.6 px. The OSM arm predicts 8.8 to 13.9 px on the SpaceNet cities, although it trained on 5 px lines. The DeepGlobe arm predicts 13.4 to 18.5 px. The DeepGlobe arm predicts the wider roads on every target. Both arms predict their widest roads on Vegas, and there the pixel metrics favor the narrower OSM predictions.
-
-Each OSM configuration trains on 350 to 438 km² of valid imagery. The DeepGlobe arm trains on 1,305 km², three to four times as much. In the paper, the OSM model trained on about 1.8 million tiles of 2048 px. This is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles.
-
-### Deviations
-
-The deviations from Bonafilia et al. (2019) follow `docs/preregistration.md`.
-
-1. Data scale: each LOCO configuration trains on 2,799 to 3,488 chips of at most 760 px. Meta trained on about 1.8 million tiles of 2048 px.
-2. Crop size: 512 px. Meta used 1024 px crops.
-3. Imagery source: SpaceNet WorldView-3 chips with a per-chip 2nd to 98th percentile stretch to 8 bit, resampled to 0.6 m. Meta used zoom 15 tiles rendered at 2048 px, about 0.6 m at the equator.
-4. Label dates: the OSM labels come from 2026-12-05. The imagery dates from 2015-04-13 (Khartoum) to 2018-02-13 (Moscow).
-5. Training geography: five SpaceNet AOIs. Meta trained on OSM worldwide.
-6. Test labels: SpaceNet centerlines rasterized as 3 m lines. The paper followed Singh et al. (2018), whose line width is unverified (Phase 1 open issue 2 in `docs/progress.md`).
-7. DeepGlobe: the DeepGlobe arm trains on 80% of the labeled tiles, and the DeepGlobe test split comes from the original training set.
-8. Compute: both arms train for 20,000 steps of batch 8.
-9. Massachusetts: the OSM arm averages the 12 runs of four LOCO configurations. The paper evaluated one OSM model. The Massachusetts labels are 5 to 7 m wide, and the OSM training labels are 3 m wide (`docs/data_card.md`).
-
-The batch deviated from the preregistered protocol in three points.
-
-1. The DeepGlobe run of seed 0 was stopped at step 1,599, because slow data loading left the GPU idle. It was repeated from step 0 with the same seed after the fix. The preregistration allows a repeat only after a software failure.
-2. The Massachusetts evaluation of the Paris-held-out run of seed 1 failed with a GPU out-of-memory error. It ran again in a new process with the same checkpoint.
-3. The four SpaceNet runs of seed 0 ran at commit 9a8fd7c, and the other 11 runs ran at commit cdba1f8. Both commits read identical arrays from 839 of 839 sampled rasters.
-
-## Phase 3: modernization and ablation
-
-The designs, hypotheses, and analysis plans of E-A2 to E-A5 are in `docs/preregistration.md`, committed before the first Phase 3 run. Every run trains on the spatial block split of the six SpaceNet AOIs. The test chips carry the SpaceNet human labels. The chip metrics are IoU, relaxed F1, clDice, and the Average Path Length Similarity (APLS). Chip metrics are averaged over the seeds of a configuration. Each CI is a BCa bootstrap over zoom 15 blocks with 10,000 resamples. Figures show SpaceNet imagery under the Creative Commons Attribution-ShareAlike 4.0 International license.
-
-### Summary
-
-Self-training (M5) is the only component that improves on B0, and B0+M5 is the final model. H2d is supported. B0+M5 raises completeness by 0.036 [0.031, 0.041], and its correctness rises by 0.044 [0.035, 0.053], which passes the non-inferiority check. B0+M5 also reaches a higher test APLS than B0 with every seed: 0.330 to 0.339 against 0.296 to 0.308.
-
-H2a, H2b, H2c, and H2e are not supported. The remote sensing (RS) encoder Satlas (B0+RS) lowers APLS by 0.034 [-0.043, -0.026], and its IoU does not differ from B0 by the Wilcoxon test. The topology loss (B0+M2) lowers APLS by 0.018 [-0.025, -0.011]. The noise-aware targets (B0+M3) and the date-matched labels (B0+M4) lower IoU by 0.044 and 0.051 and relaxed F1 by 0.016 and 0.076. The training recipe (B0+M6) raises IoU by 0.005, relaxed F1 by 0.012, and clDice by 0.019. Its APLS does not differ from B0 (Holm p = .116, r = -0.08), so H2e fails on one of its four metrics.
-
-No encoder of the E-A2 pilot reached the validation APLS of the ResNet-34 in B0 (0.314). ConvNeXt-T came closest at 0.311 and became M1. With seed 0, DINOv2 and DINOv3 lowered test APLS by 0.095 and 0.105. Over three seeds, B0+M1 lowers IoU by 0.010 and APLS by 0.035 in the exploratory tests. With seed 0 alone, its APLS difference was -0.001 [-0.009, 0.008]. B0 with BatchNorm in place of GroupNorm lowered test IoU by 0.006 [-0.011, -0.002] and APLS by 0.009 [-0.016, -0.003] with seed 0.
-
-Graph post-processing (M7) raises test APLS by 0.017 [0.015, 0.019] for B0 and by 0.012 [0.011, 0.014] for B0+M5 in the exploratory tests. Both configurations chose the smallest spur length, the largest gap, and the largest angle of the preregistered grid.
-
-Fewer training labels lower every test metric in E-A4. With 10% and 30% of the training blocks, APLS falls by 0.085 and 0.053. The tile filter threshold of 25 ways in B0 gives the highest test APLS among the thresholds of 0, 10, 25, and 50 ways. B0 reaches a test APLS between 0.296 and 0.308 over its three seeds, a range of 0.012. The APLS differences of the other thresholds lie between 0.009 and 0.021, so one seed per arm does not separate them from the variation between seeds. The APLS differences of the block subsets are more than four times this range.
-
-Fine-tuning on few human labels raises every test metric of B0+M5 in E-A5. With the human labels of 1% of the training chips (48 chips), IoU rises by 0.073 [0.065, 0.081] and APLS by 0.053 [0.040, 0.067]. With 5% and 10%, IoU rises by 0.085 and 0.092, and APLS rises by 0.056 and 0.060. All six Holm-adjusted p are below .001, with r between 0.45 and 0.93. The 1% subset gives 79% of the IoU gain and 88% of the APLS gain of the 10% subset. Fine-tuning narrows the predicted roads on the test chips from 12.1 px to between 6.9 and 7.1 px. Per AOI, APLS rises most in Shanghai, from 0.171 to at least 0.328, and in Moscow, from 0.233 to at least 0.311. It falls in Vegas and Khartoum with every fraction.
-
-Phase 3 used 24.77 of its 110 GPU-hours, and M7 used 0.87 CPU hours (see Compute).
-
-### E-A2: encoder pilot and BatchNorm check
-
-E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candidate. Its results are descriptive.
-
-#### Selection of M1
-
-<!-- table: e_a2: selection -->
-| Selection | Candidate | Runs | Validation value | Baseline | Baseline value | Chosen | Above baseline |
-|---|---|---|---|---|---|---|---|
-| M1 | B0+ConvNeXt-T | 1 | 0.311 | B0 | 0.314 | yes | no |
-| M1 | B0+Satlas | 1 | 0.275 | B0 | 0.314 |  | no |
-| M1 | B0+DINOv2 | 1 | 0.213 | B0 | 0.314 |  | no |
-| M1 | B0+DINOv3 | 1 | 0.201 | B0 | 0.314 |  | no |
-<!-- /table -->
-
-#### Test chip metrics
+Table A2. Test chip metrics of the E-A2 arms.
 
 <!-- table: e_a2: chip metrics -->
 | Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
@@ -140,7 +493,7 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 | B0+DINOv3 | 1 | 0.218 [0.201, 0.235] | 0.387 [0.355, 0.421] | 0.393 [0.364, 0.422] | 0.196 [0.173, 0.223] |
 <!-- /table -->
 
-#### Differences from B0 on the test chips
+Table A3. Mean differences of the E-A2 arms from B0 on the test chips, with BCa bootstrap CIs over blocks.
 
 <!-- table: e_a2: differences -->
 | Comparison | Metric | Pairs | Mean difference [95% CI] |
@@ -167,7 +520,7 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 | B0+DINOv3 vs B0 | APLS | 881 | -0.105 [-0.123, -0.088] |
 <!-- /table -->
 
-#### Pooled metrics
+Table A4. Pooled test metrics of the E-A2 arms.
 
 <!-- table: e_a2: pooled metrics -->
 | Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
@@ -186,7 +539,7 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 | B0+DINOv3 | test | 1 | 0.256 | 0.362 | 0.680 | 0.472 | 0.304 | 0.496 | 0.196 | 11.756 |
 <!-- /table -->
 
-#### Test chip metrics per AOI
+Table A5. Test chip metrics of the E-A2 arms per AOI.
 
 <!-- table: e_a2: per AOI -->
 | Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
@@ -229,11 +582,9 @@ E-A2 trains one seed of B0, of B0 with BatchNorm, and of B0 with each M1 candida
 | B0+DINOv3 | Vegas | 187 | 0.396 | 0.745 | 0.462 |
 <!-- /table -->
 
-### E-A3: ablation
+### A.3 E-A3: Ablation
 
-M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, so the full model F is B0 and F+M5 is B0+M5. Satlas is the RS encoder with the higher validation APLS, and B0+RS uses it. Every arm runs three seeds.
-
-#### Selection of the final model
+Table A6. Selection of the final model by the mean validation APLS over three seeds.
 
 <!-- table: e_a3: selection -->
 | Selection | Candidate | Runs | Validation value | Baseline | Baseline value | Chosen | Above baseline |
@@ -241,7 +592,7 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 | final | B0+M5 | 3 | 0.351 | B0 | 0.317 | yes | yes |
 <!-- /table -->
 
-#### Test chip metrics
+Table A7. Test chip metrics of the E-A3 arms.
 
 <!-- table: e_a3: chip metrics -->
 | Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
@@ -256,38 +607,7 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 | B0+M6 | 3 | 0.245 [0.225, 0.266] | 0.447 [0.413, 0.484] | 0.440 [0.407, 0.474] | 0.297 [0.262, 0.338] |
 <!-- /table -->
 
-#### Hypothesis tests
-
-<!-- table: e_a3: tests -->
-| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| H2a | B0+RS vs B0 | IoU | superiority | 891 | 76 | 0.006 [0.002, 0.010] | -0.000 | 181572 | .801 | 0.01 | n.s. |
-| H2a | B0+RS vs B0 | APLS | superiority | 881 | 86 | -0.034 [-0.043, -0.026] | -0.025 | 87746 | < .001 | -0.49 | favors B0 |
-| H2b | B0+M2 vs B0 | APLS | superiority | 881 | 86 | -0.018 [-0.025, -0.011] | -0.009 | 128579 | < .001 | -0.28 | favors B0 |
-| H2c (M3) | B0+M3 vs B0 | IoU | superiority | 890 | 77 | -0.044 [-0.054, -0.034] | -0.030 | 68814 | < .001 | -0.62 | favors B0 |
-| H2c (M3) | B0+M3 vs B0 | Relaxed F1 | superiority | 887 | 80 | -0.016 [-0.026, -0.004] | -0.009 | 143008 | < .001 | -0.21 | favors B0 |
-| H2c (M4) | B0+M4 vs B0 | IoU | superiority | 889 | 78 | -0.051 [-0.059, -0.043] | -0.029 | 46030 | < .001 | -0.75 | favors B0 |
-| H2c (M4) | B0+M4 vs B0 | Relaxed F1 | superiority | 889 | 78 | -0.076 [-0.091, -0.062] | -0.041 | 74511 | < .001 | -0.59 | favors B0 |
-| H2d | B0+M5 vs B0 | Completeness | superiority | 881 | 86 | 0.036 [0.031, 0.041] | 0.025 | 52964 | < .001 | 0.71 | favors B0+M5 |
-| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 862 | 105 | 0.044 [0.035, 0.053] | 0.026 | 76361 |  | 0.57 | non-inferior |
-| H2e | B0+M6 vs B0 | IoU | superiority | 884 | 83 | 0.005 [0.002, 0.008] | 0.006 | 126411 | < .001 | 0.30 | favors B0+M6 |
-| H2e | B0+M6 vs B0 | Relaxed F1 | superiority | 884 | 83 | 0.012 [0.006, 0.019] | 0.009 | 130931 | < .001 | 0.27 | favors B0+M6 |
-| H2e | B0+M6 vs B0 | clDice | superiority | 884 | 83 | 0.019 [0.013, 0.025] | 0.015 | 107084 | < .001 | 0.40 | favors B0+M6 |
-| H2e | B0+M6 vs B0 | APLS | superiority | 881 | 86 | -0.004 [-0.009, 0.000] | 0.000 | 154679 | .116 | -0.08 | n.s. |
-<!-- /table -->
-
-<!-- table: e_a3: hypotheses -->
-| Hypothesis | Comparisons | Comparisons holding | Status | Contradicted |
-|---|---|---|---|---|
-| H2a | 1 | 0 | not supported | B0+RS vs B0: apls |
-| H2b | 1 | 0 | not supported | B0+M2 vs B0: apls |
-| H2c (M3) | 1 | 0 | not supported | B0+M3 vs B0: iou; B0+M3 vs B0: relaxed_f1 |
-| H2c (M4) | 1 | 0 | not supported | B0+M4 vs B0: iou; B0+M4 vs B0: relaxed_f1 |
-| H2d | 1 | 1 | supported |  |
-| H2e | 1 | 0 | not supported |  |
-<!-- /table -->
-
-#### Exploratory tests
+Table A8. Exploratory tests of E-A3 with unadjusted p-values.
 
 <!-- table: e_a3: exploratory tests -->
 | Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
@@ -298,7 +618,7 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 |  | B0+M5 (m7) vs B0+M5 | APLS | superiority | 881 | 86 | 0.012 [0.011, 0.014] | 0.008 | 56203 | < .001 | 0.67 | favors B0+M5 (m7) |
 <!-- /table -->
 
-#### Pooled metrics
+Table A9. Pooled test metrics of the E-A3 arms.
 
 <!-- table: e_a3: pooled metrics -->
 | Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
@@ -321,7 +641,7 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 | B0+M6 | test | 3 | 0.291 ± 0.001 | 0.441 ± 0.003 | 0.741 ± 0.005 | 0.553 ± 0.001 | 0.380 ± 0.001 | 0.559 ± 0.001 | 0.297 ± 0.005 | 10.407 ± 0.172 |
 <!-- /table -->
 
-#### Results per AOI
+Table A10. Test chip metrics of the E-A3 arms per AOI.
 
 <!-- table: e_a3: per AOI -->
 | Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
@@ -376,11 +696,13 @@ M1 is ConvNeXt-T. No component reached a higher seed 0 validation APLS than B0, 
 | B0+M6 | Vegas | 187 | 0.466 | 0.833 | 0.731 |
 <!-- /table -->
 
-### E-A4: label quantity and tile filter
+![Figure A1](../results/e_a3/figures/failure_cases.jpg)
 
-E-A4 trains one seed of B0 on block subsets of the training set and with other tile filter thresholds. Its results are descriptive.
+Figure A1. The eight test chips with the lowest APLS of B0+M5, with ties broken by the longer human road length. Human labels are yellow, and predictions above 0.5 are blue on a grayscale copy of the image. SpaceNet imagery, CC BY-SA 4.0.
 
-#### Test chip metrics
+### A.4 E-A4: Label Quantity and Tile Filter
+
+Table A11. Test chip metrics of the E-A4 arms.
 
 <!-- table: e_a4: chip metrics -->
 | Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
@@ -393,7 +715,7 @@ E-A4 trains one seed of B0 on block subsets of the training set and with other t
 | 50 ways | 1 | 0.223 [0.203, 0.246] | 0.402 [0.366, 0.440] | 0.381 [0.349, 0.417] | 0.280 [0.244, 0.322] |
 <!-- /table -->
 
-#### Differences from B0 on the test chips
+Table A12. Mean differences of the E-A4 arms from B0 on the test chips.
 
 <!-- table: e_a4: differences -->
 | Comparison | Metric | Pairs | Mean difference [95% CI] |
@@ -415,7 +737,7 @@ E-A4 trains one seed of B0 on block subsets of the training set and with other t
 | 50 ways vs B0 | APLS | 881 | -0.021 [-0.030, -0.013] |
 <!-- /table -->
 
-#### Pooled metrics
+Table A13. Pooled test metrics of the E-A4 arms.
 
 <!-- table: e_a4: pooled metrics -->
 | Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
@@ -434,11 +756,9 @@ E-A4 trains one seed of B0 on block subsets of the training set and with other t
 | 50 ways | test | 1 | 0.269 | 0.406 | 0.679 | 0.508 | 0.338 | 0.496 | 0.280 | 9.019 |
 <!-- /table -->
 
-### E-A5: fine-tuning with human labels
+### A.5 E-A5: Fine-Tuning with Human Labels
 
-E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 5%, and 10% of the training chips with human labels. Each run starts from the best checkpoint of B0+M5 with the same seed and trains 2,000 steps at 0.1 times the learning rate of B0+M5. Six Wilcoxon tests compare each fraction with B0+M5 on chip IoU and chip APLS, with Holm correction over the six.
-
-#### Test chip metrics
+Table A14. Test chip metrics of the fine-tuned models.
 
 <!-- table: e_a5: chip metrics -->
 | Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
@@ -449,20 +769,7 @@ E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 
 | 10% human labels | 3 | 0.339 [0.321, 0.358] | 0.613 [0.585, 0.642] | 0.560 [0.533, 0.587] | 0.393 [0.364, 0.427] |
 <!-- /table -->
 
-#### Tests against B0+M5
-
-<!-- table: e_a5: tests -->
-| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-|  | 1% human labels vs B0+M5 | IoU | superiority | 886 | 81 | 0.073 [0.065, 0.081] | 0.072 | 28016 | < .001 | 0.85 | favors 1% human labels |
-|  | 1% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.053 [0.040, 0.067] | 0.036 | 97329 | < .001 | 0.45 | favors 1% human labels |
-|  | 5% human labels vs B0+M5 | IoU | superiority | 890 | 77 | 0.085 [0.075, 0.094] | 0.078 | 21705 | < .001 | 0.88 | favors 5% human labels |
-|  | 5% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.056 [0.042, 0.071] | 0.028 | 97587 | < .001 | 0.45 | favors 5% human labels |
-|  | 10% human labels vs B0+M5 | IoU | superiority | 889 | 78 | 0.092 [0.082, 0.102] | 0.080 | 13764 | < .001 | 0.93 | favors 10% human labels |
-|  | 10% human labels vs B0+M5 | APLS | superiority | 881 | 86 | 0.060 [0.047, 0.075] | 0.031 | 90511 | < .001 | 0.49 | favors 10% human labels |
-<!-- /table -->
-
-#### Pooled metrics
+Table A15. Pooled test metrics of the fine-tuned models.
 
 <!-- table: e_a5: pooled metrics -->
 | Arm | Target | Runs | IoU | Completeness | Correctness | Relaxed F1 | Quality | clDice | Mean APLS | Width (px) |
@@ -477,7 +784,7 @@ E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 
 | 10% human labels | test | 3 | 0.370 ± 0.004 | 0.623 ± 0.009 | 0.759 ± 0.010 | 0.685 ± 0.005 | 0.517 ± 0.006 | 0.630 ± 0.004 | 0.393 ± 0.006 | 6.955 ± 0.098 |
 <!-- /table -->
 
-#### Results per AOI
+Table A16. Test chip metrics of the fine-tuned models per AOI.
 
 <!-- table: e_a5: per AOI -->
 | Arm | AOI | Chips | IoU | Relaxed F1 | APLS |
@@ -508,44 +815,9 @@ E-A5 fine-tunes each seed of the final model, B0+M5, on the human labels of 1%, 
 | 10% human labels | Vegas | 187 | 0.500 | 0.841 | 0.721 |
 <!-- /table -->
 
-### Compute
+### A.6 E-A6: Missing-Road Recovery
 
-<!-- table: phase3: compute -->
-| Experiment | Stages | GPU-hours | CPU hours |
-|---|---|---|---|
-| Benchmark and E-A2 pilots | 1 | 0.58 | 0.00 |
-| E-A2 | 5 | 9.63 | 0.00 |
-| E-A3 stage 1 | 2 | 1.72 | 0.00 |
-| E-A4 | 2 | 1.86 | 0.00 |
-| E-A3 stage 2 | 2 | 9.28 | 0.00 |
-| E-A3 M7 | 1 | 0.00 | 0.87 |
-| E-A5 | 2 | 1.70 | 0.00 |
-| Total | 15 | 24.77 | 0.87 |
-<!-- /table -->
-
-## Phase 4: graphs and missing roads
-
-Phase 4 converts the predictions of B0 and the final model B0+M5 into road graphs. It then tests the use case that Meta deployed, the recovery of roads that OSM lacks (E-A6). F equals B0 after Phase 3. Phase 4 ran on the saved test predictions on the CPU and used no GPU-hours. The design of E-A6 was preregistered in commit 82d10fd before its first run.
-
-### Road graphs and APLS
-
-`orx vectorize` turns the predictions of a run into one road graph per chip and writes the graphs to a GeoPackage. The GeoPackage holds an edge layer and a node layer per AOI in the projected coordinate reference system of the AOI. With M7, each of the six test runs of B0 and B0+M5 yields 18,369 to 21,560 edges and 1,096 to 1,165 km of road. The edge lengths per chip equal those of the M7 evaluation in Phase 3, so the GeoPackage files hold the graphs behind the M7 APLS. On the test chips, B0 reaches a mean APLS of 0.302 ± 0.006 over three seeds and 0.319 ± 0.005 with M7. B0+M5 reaches 0.334 ± 0.005 and 0.346 ± 0.003 with M7.
-
-### E-A6: missing-road recovery
-
-E-A6 deletes 20% of the current OSM ways of each AOI and road class in the test region with three seeds. Each deletion removes 3,163 of the 15,822 ways in the test region. The M7 graph of each run is then conflated against the remaining OSM. The candidates are the graph parts farther than 5 m from every remaining way, in connected pieces of at least 10 m. A line part within 5 m of another geometry matches it. Precision is the share of candidate length that matches a human centerline. The deleted roads are the human centerline parts within 5 m of a deleted way and farther than 5 m from every remaining way. The absent roads are the human centerline parts farther than 5 m from every way of the snapshot. Each ratio pools nine runs, which are three training seeds times three deletion seeds.
-
-Both models recover most deleted roads and few absent roads. B0 recovers 0.718 [0.676, 0.757] of the deleted road length, and B0+M5 recovers 0.742 [0.704, 0.777]. For absent roads, the recall falls to 0.185 [0.165, 0.206] and 0.210 [0.190, 0.232]. Absent roads make up 585.4 km, or 33.9% of the 1,728.7 km of human centerlines. Deleted roads make up 201.2 km. Precision is 0.772 [0.744, 0.793] for B0 and 0.778 [0.749, 0.799] for B0+M5. Hence 22% to 23% of the candidate length lies farther than 5 m from every human centerline.
-
-B0+M5 recovers more roads than B0 at a similar precision. Its recall of deleted roads is higher by 0.023 [0.017, 0.032], and its recall of absent roads is higher by 0.025 [0.021, 0.031]. Its precision differs by 0.006 [-0.001, 0.013]. B0+M5 proposes 0.16 [0.12, 0.21] km more candidate road per km², and its number of pieces changes by -1.3 [-2.1, -0.5] per km². These comparisons are exploratory. The review load is 49.8 candidate pieces and 2.86 km of candidate road per km² of imagery for B0, and 48.5 pieces and 3.02 km for B0+M5.
-
-The recall of deleted roads depends on the city and the road class. It is highest in Vegas (0.944 for B0 and 0.942 for B0+M5) and lowest in Mumbai (0.434 and 0.468). Precision ranges from 0.700 in Paris to 0.884 in Shanghai. Motorways reach the highest recall (0.860 and 0.880). Primary, secondary, tertiary, and residential roads reach 0.758 to 0.843. Service roads form the largest class with 1,515 deleted ways per seed and reach 0.601 and 0.624. Link roads and living streets reach at most 0.713.
-
-The deletion therefore measures the recovery of roads that OSM maps. Roads that OSM lacks are recovered at about a quarter of that rate. The Phase 1 noise analysis found that 20.4% of the human length on the training chips lies farther than 10 m from current OSM, and 50.8% in Shanghai. The low recall of absent roads is consistent with a model that learns which roads OSM maps. A deletion experiment on OSM thus overstates the recall on roads that are missing from OSM. Absent roads also include OSM roads that lie more than 5 m from their human centerline, which a model aligned with the imagery can recover.
-
-Nobody reviewed the candidates. The share of the unmatched candidate length that shows real roads without a human label is therefore unknown. The candidate files and the GeoPackage files stay out of the repository. The candidates combine predictions on SpaceNet imagery under the Creative Commons Attribution-ShareAlike 4.0 license with a conflation against OSM under the ODbL, and the two licenses differ. `orx ablate --matrix e_a6 --stage missing` recreates both from the saved predictions in about 2 min on the CPU. `results/e_a6/deleted_ways.csv` lists the deleted OSM ways of every seed.
-
-#### Missing roads in the test region
+Table A17. Missing roads in the test region per AOI.
 
 <!-- table: e_a6: missing roads -->
 | AOI | Test chips | Valid km² | Centerline km | Ways in the test region | Deleted ways | Deleted road km | Absent road km |
@@ -559,29 +831,7 @@ Nobody reviewed the candidates. The share of the unmatched candidate length that
 | Total | 967 | 120.1 | 1,728.7 | 15,822 | 3,163 | 201.2 | 585.4 |
 <!-- /table -->
 
-#### Recovery
-
-<!-- table: e_a6: recovery -->
-| Outcome | Model | Pooled | 95% CI | Runs, mean ± SD |
-|---|---|---|---|---|
-| Precision | B0 | 0.772 | [0.744, 0.793] | 0.773 ± 0.016 |
-| Precision | B0+M5 | 0.778 | [0.749, 0.799] | 0.778 ± 0.010 |
-| Precision | B0+M5 minus B0 | +0.006 | [-0.001, 0.013] | +0.005 ± 0.008 |
-| Recall of deleted roads | B0 | 0.718 | [0.676, 0.757] | 0.719 ± 0.010 |
-| Recall of deleted roads | B0+M5 | 0.742 | [0.704, 0.777] | 0.742 ± 0.009 |
-| Recall of deleted roads | B0+M5 minus B0 | +0.023 | [0.017, 0.032] | +0.023 ± 0.010 |
-| Recall of absent roads | B0 | 0.185 | [0.165, 0.206] | 0.185 ± 0.009 |
-| Recall of absent roads | B0+M5 | 0.210 | [0.190, 0.232] | 0.210 ± 0.006 |
-| Recall of absent roads | B0+M5 minus B0 | +0.025 | [0.021, 0.031] | +0.025 ± 0.014 |
-| Candidate pieces per km² | B0 | 49.8 | [44.9, 54.7] | 49.8 ± 2.4 |
-| Candidate pieces per km² | B0+M5 | 48.5 | [44.0, 53.1] | 48.5 ± 0.8 |
-| Candidate pieces per km² | B0+M5 minus B0 | -1.3 | [-2.1, -0.5] | -1.3 ± 1.8 |
-| Candidate km per km² | B0 | 2.86 | [2.59, 3.14] | 2.86 ± 0.14 |
-| Candidate km per km² | B0+M5 | 3.02 | [2.74, 3.31] | 3.02 ± 0.04 |
-| Candidate km per km² | B0+M5 minus B0 | +0.16 | [0.12, 0.21] | +0.16 ± 0.14 |
-<!-- /table -->
-
-#### Recall of deleted roads per road class
+Table A18. Recall of deleted roads per road class.
 
 <!-- table: e_a6: road classes -->
 | Road class | Ways in the test region | Deleted ways | Deleted road km | Recall B0 | Recall B0+M5 |
@@ -602,7 +852,7 @@ Nobody reviewed the candidates. The share of the unmatched candidate length that
 | trunk_link | 15 | 2 | 0.0 | 0.000 | 0.000 |
 <!-- /table -->
 
-#### Results per AOI
+Table A19. Precision and recall of deleted roads per AOI.
 
 <!-- table: e_a6: per AOI -->
 | AOI | Precision B0 | Precision B0+M5 | Recall of deleted B0 | Recall of deleted B0+M5 |
@@ -615,39 +865,11 @@ Nobody reviewed the candidates. The share of the unmatched candidate length that
 | Vegas | 0.776 | 0.761 | 0.944 | 0.942 |
 <!-- /table -->
 
-## Phase 5: Track B layered road features
+## Appendix B: Track B
 
-The designs, hypotheses, and analysis plans of E-B1 to E-B4 are in `docs/preregistration.md`, committed in 0d7753f before the first Phase 5 training run. Every arm trains a U-Net with the ImageNet ResNet-34 encoder on the Dutch blocks. The arms of E-B1, E-B2, and E-B4 run three seeds, and the variants of E-B3 run seed 0. The test set T2 holds the automatic labels of the 800 Zoetermeer blocks. The gold set T1 is ready for annotation by the user, and its protocol is fixed in `docs/preregistration.md`. Tile metrics are averaged over the seeds of an arm. Each CI is a BCa bootstrap over groups of 3 x 3 blocks with 10,000 resamples.
+### B.1 E-B1, E-B2, and E-B4
 
-### Summary
-
-H3a and H3b are supported, and H3c is not supported. The surface layer carries the H3a effect, and fewer spurious markings carry the H3b effect. A post-hoc control attributes 66% of the H3a effect in R and 73% in SR to the use of partial labels. Fewer spurious markings of the layered head carry the rest. On the tile mIoU over the layers with labeled positives, SR layered falls 0.006 below R layered in a post-hoc test.
-
-The layered head raises tile mIoU over the flat head by 0.271 [0.251, 0.290] with real training (R) and by 0.281 [0.264, 0.298] with synthetic pretraining and real fine-tuning (SR). Both lower bounds lie far above the non-inferiority bound of -0.02. Surface IoU rises by 0.275 [0.253, 0.297] in R and by 0.247 [0.227, 0.268] in SR. The marking layers show no consistent difference. In R, line IoU changes by 0.001 [-0.001, 0.005], and arrow IoU changes by -0.005 [-0.011, -0.001].
-
-The flat head receives few surface labels. A flat pixel carries no label when its class depends on an unknown layer, and the marking layers are unknown on municipal paved ground. In the training blocks, the five flat classes other than background hold 86.9 M pixels, and the surface layer holds 483.8 M positive pixels (`results/data_nl/frequencies.csv`). The flat head thus learns the carriageway from about 18% of the pixels that the layered head learns from, mostly on Rijkswaterstaat roads. Its pooled test surface IoU is 0.279 ± 0.017, against 0.497 ± 0.020 for the layered head. The H3a test therefore combines two causes: the output structure of the heads and their use of partial labels.
-
-The post-hoc control separates the two causes. It trains the flat head with a partial-label loss, so the flat head learns from the same labels as the layered head. This loss raises the tile mIoU of the flat head by 0.179 [0.164, 0.194] in R and by 0.204 [0.187, 0.221] in SR, which is 66% and 73% of the H3a effect. The surface IoU of the flat partial head matches that of the layered head, with differences of 0.003 [-0.003, 0.009] in R and 0.003 [-0.005, 0.009] in SR. The layered head still exceeds the flat partial head in tile mIoU by 0.091 [0.082, 0.100] in R and by 0.077 [0.067, 0.086] in SR (both p < .001). Spurious marking layers carry this gap. The flat partial head predicts at least one spurious marking layer in 521.0 test blocks per run in R and in 414.7 in SR, against 230.7 and 159.0 for the layered head. A spurious crossing layer occurs in 438.3 and 373.0 blocks, against 66.3 and 57.0. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the control results, the layered head differs from the flat partial head by 0.002 [-0.004, 0.007] in R (p = .157) and by 0.000 [-0.007, 0.007] in SR (p = .941). Both CIs lie inside the H3a margin of 0.02. On the labeled layers of T2, the output structure thus brings no gain once both heads use partial labels. The partial-label loss does not supervise how the flat head splits the probability of a carriageway pixel with unknown markings among the five classes other than background. This freedom is one possible cause of the spurious crossings. T2 holds labeled crossings in 1 block, so only T1 can show whether these crossing predictions are false.
-
-SR layered raises tile mIoU over R layered by 0.020 [0.011, 0.031] (Holm p = .002, r = 0.13). No layer metric rises. Surface IoU changes by -0.005 [-0.010, 0.000], and line F1 at 3 px changes by -0.010 [-0.018, -0.004]. The gain in tile mIoU comes from fewer spurious markings. A marking layer with predicted positives and no labeled positives has an IoU of 0, which enters the tile mIoU. Labeled markings occur in 51 of the 800 test blocks. SR layered predicts at least one spurious marking layer in 159.0 test blocks per run, and R layered in 230.7. On T2, the tile mIoU thus rewards the absence of false marking predictions in blocks without markings. The tile mIoU over the layers with labeled positives leaves out spurious layers. On this metric, added after the results of the H3a control, SR layered differs from R layered by -0.006 [-0.012, -0.002] (unadjusted p = .006, r = -0.11). Synthetic pretraining thus raises the tile mIoU on T2 through fewer spurious markings alone. The pooled mIoU is 0.385 ± 0.026 for SR layered and 0.379 ± 0.009 for R layered. The tile mIoU of single seeds ranges from 0.329 to 0.458 for SR layered and from 0.332 to 0.401 for R layered. Over labeled layers, the seed values range from 0.376 to 0.493 and from 0.428 to 0.484. The width of each range exceeds both differences. The bootstrap CI resamples blocks and keeps the seeds fixed.
-
-At a ground sample distance (GSD) of 30 cm, line F1 at 3 px falls by 0.030 [0.015, 0.056] (Holm p < .001, r = 0.84). The lower bound lies below the preregistered drop of 0.10, so H3c is not supported. The test pairs 84 tiles. The other 716 tiles have no line F1 in any run of one arm. The pooled line F1 at 3 px falls from 0.953 to 0.926, and the pooled line IoU falls from 0.820 to 0.454. The 30 cm model therefore places line pixels less precisely, and the tolerance of 3 px (24 cm) absorbs most of this error. At 1 px, line F1 falls by 0.048 [0.029, 0.077] in the exploratory test. The 15 cm arm reaches the highest pooled line F1 at 3 px (0.964 ± 0.010). The 30 cm arm reaches the highest tile mIoU (0.460) and predicts spurious markings in the fewest blocks (41.7). Its crop of 512 px covers a whole block of 153.6 m.
-
-Synthetic scenes alone do not transfer to the Dutch imagery. S layered reaches a tile mIoU of 0.071 and a pooled line IoU of 0.233 ± 0.042. It predicts spurious markings in 791.0 of the 800 test blocks. Mixed batches (M) change tile mIoU by -0.093 [-0.111, -0.073] against R layered. The pooled surface IoU of M layered is 0.381 ± 0.088, against 0.497 ± 0.020 for R layered. SR layered exceeds M layered by 0.113 [0.096, 0.129].
-
-E-B3 trains one seed per variant of the generator. The four variants reach tile mIoUs between 0.048 and 0.076, and S layered reaches 0.079 with seed 0. The three seeds of S layered range from 0.058 to 0.079. The variant without the sensor model falls below this range, 0.031 [0.025, 0.040] below seed 0 of S layered. The variants without textures, occluders, and wear lie within the range. Every E-B3 model stays below a tile mIoU of 0.08 on the real test blocks.
-
-SAM 3 without training (E-B5) segments every layer with labeled pixels worse than R layered. Line IoU falls by 0.233 [0.158, 0.306], and arrow IoU falls by 0.276 [0.177, 0.366]. The prompt "stop line" finds no labeled stop line. The mean tile mIoU of SAM 3 still exceeds that of R layered by 0.026 [0.011, 0.041], because SAM 3 predicts spurious markings on 119 test blocks and R layered on 230.7.
-
-T2 tests the marking layers on few blocks. Lines are labeled in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. Crossing IoU is 0 for every arm on T2. The val split holds crossings in 1 block and stop lines in 1 block. The checkpoint selection therefore depends on single val blocks. Over the last eight validations of R layered seed 0, the val mIoU ranges from 0.381 to 0.606, and the crossing IoU ranges from 0.033 to 0.957. A gold set with markings on municipal roads (T1) is needed for a test of the marking layers.
-
-E-B1 to E-B4 used 20.30 of the 60 GPU-hours of Phase 5, including the pilots. The control used 3.09 GPU-hours. The sandbox checks of T1 and E-B6 and the E-B6 export used 0.33 GPU-hours. E-B5 used 0.84 GPU-hours, including 0.33 hours for its smoke check and the download of the checkpoint. A failed run of the E-B6 simulator check with rendering used 0.27 GPU-hours. Phase 5 used 24.83 GPU-hours in total (see Compute). Every arm kept three seeds.
-
-### E-B1, E-B2, and E-B4: heads, regimes, and resolution
-
-R trains on real blocks, S on synthetic scenes, SR on synthetic scenes and then on real blocks, and M on mixed batches. The 15 cm and 30 cm arms train R with the layered head at a coarser model GSD and are scored on the 8 cm labels. `docs/preregistration.md` defines the arms in the section on regimes and arms.
-
-#### Test tile metrics
+Table B1. Test tile metrics of the E-B1, E-B2, and E-B4 arms on T2.
 
 <!-- table: e_b: chip metrics -->
 | Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
@@ -662,27 +884,7 @@ R trains on real blocks, S on synthetic scenes, SR on synthetic scenes and then 
 | R layered 30 cm | 3 | 0.460 [0.442, 0.478] | 0.491 [0.470, 0.514] | 0.452 [0.286, 0.603] | 0.000 | 0.000 | 0.121 [0.068, 0.178] |
 <!-- /table -->
 
-#### Hypothesis tests
-
-<!-- table: e_b: tests -->
-| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| H3a | R layered vs R flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.271 [0.251, 0.290] | 0.267 | 2242 |  | 0.99 | non-inferior |
-| H3a | SR layered vs SR flat | mIoU | noninferiority (0.02) | 800 | 0 | 0.281 [0.264, 0.298] | 0.275 | 1162 |  | 0.99 | non-inferior |
-| H3b | SR layered vs R layered | mIoU | superiority | 800 | 0 | 0.020 [0.011, 0.031] | 0.003 | 139571 | .002 | 0.13 | favors SR layered |
-| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | superiority | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 | < .001 | 0.84 | favors R layered |
-| H3c | R layered vs R layered 30 cm | Line F1 (3 px) | margin (0.1) | 84 | 716 | 0.030 [0.015, 0.056] | 0.004 | 99 |  | 0.84 | not shown |
-<!-- /table -->
-
-<!-- table: e_b: hypotheses -->
-| Hypothesis | Comparisons | Comparisons holding | Status | Contradicted |
-|---|---|---|---|---|
-| H3a | 2 | 2 | supported |  |
-| H3b | 1 | 1 | supported |  |
-| H3c | 1 | 0 | not supported |  |
-<!-- /table -->
-
-#### Exploratory tests
+Table B2. Exploratory tests on T2 with unadjusted p-values.
 
 <!-- table: e_b: exploratory tests -->
 | Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
@@ -698,7 +900,7 @@ R trains on real blocks, S on synthetic scenes, SR on synthetic scenes and then 
 |  | R layered vs R layered 30 cm | Line F1 (1 px) | superiority | 84 | 716 | 0.048 [0.029, 0.077] | 0.025 | 40 | < .001 | 0.94 | favors R layered |
 <!-- /table -->
 
-#### Layer differences
+Table B3. Mean layer differences on T2, with BCa bootstrap CIs over groups of 3 × 3 blocks.
 
 <!-- table: e_b: differences -->
 | Comparison | Metric | Pairs | Mean difference [95% CI] |
@@ -732,9 +934,7 @@ R trains on real blocks, S on synthetic scenes, SR on synthetic scenes and then 
 | SR layered vs R layered | Arrow instance F1 | 88 | -0.004 [-0.024, 0.005] |
 <!-- /table -->
 
-#### Spurious markings
-
-Each count gives the test blocks per run, averaged over the seeds, where a marking layer holds predicted positives and no labeled positives. The count was added after the results.
+Table B4. Spurious markings. Each count gives the test blocks per run, averaged over the seeds, where a marking layer holds predicted positives and no labeled positives. The count was added after the results.
 
 <!-- table: e_b: spurious markings -->
 | Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
@@ -749,7 +949,7 @@ Each count gives the test blocks per run, averaged over the seeds, where a marki
 | R layered 30 cm | 3 | 800 | 27.3 | 7.7 | 4.7 | 11.3 | 41.7 |
 <!-- /table -->
 
-#### Pooled metrics
+Table B5. Pooled test metrics on T2.
 
 <!-- table: e_b: pooled metrics -->
 | Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
@@ -772,11 +972,9 @@ Each count gives the test blocks per run, averaged over the seeds, where a marki
 | R layered 30 cm | test | 3 | 0.285 ± 0.016 | 0.527 ± 0.043 | 0.454 ± 0.013 | 0.000 ± 0.000 | 0.083 ± 0.042 | 0.359 ± 0.061 | 0.880 ± 0.022 | 0.926 ± 0.016 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.187 ± 0.068 | 0.460 ± 0.045 |
 <!-- /table -->
 
-### E-B3: synthetic realism
+### B.2 E-B3: Synthetic Realism
 
-E-B3 compares S layered seed 0 with four variants of the generator. Each variant switches one component off and trains seed 0.
-
-#### Test tile metrics
+Table B6. Test tile metrics of the E-B3 variants on T2.
 
 <!-- table: e_b3: chip metrics -->
 | Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
@@ -788,7 +986,7 @@ E-B3 compares S layered seed 0 with four variants of the generator. Each variant
 | S without wear | 1 | 0.060 [0.052, 0.071] | 0.236 [0.216, 0.261] | 0.052 [0.027, 0.089] | 0.000 | 0.000 [0.000, 0.001] | 0.007 [0.003, 0.015] |
 <!-- /table -->
 
-#### Differences
+Table B7. Mean differences of the E-B3 variants from seed 0 of S layered.
 
 <!-- table: e_b3: differences -->
 | Comparison | Metric | Pairs | Mean difference [95% CI] |
@@ -803,7 +1001,7 @@ E-B3 compares S layered seed 0 with four variants of the generator. Each variant
 | S full vs S without wear | Line F1 (3 px) | 770 | -0.002 [-0.005, -0.001] |
 <!-- /table -->
 
-#### Pooled metrics
+Table B8. Pooled test metrics of the E-B3 variants.
 
 <!-- table: e_b3: pooled metrics -->
 | Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
@@ -820,11 +1018,9 @@ E-B3 compares S layered seed 0 with four variants of the generator. Each variant
 | S without wear | test | 1 | 0.094 | 0.222 | 0.232 | 0.000 | 0.001 | 0.013 | 0.410 | 0.423 | 0.000 | 0.001 | 0.007 | 0.060 |
 <!-- /table -->
 
-### Post-hoc control of H3a: flat heads with the partial-label loss
+### B.3 Post-Hoc Control of H3a
 
-The control trains the flat head with the partial-label loss of Shi et al. (2021, Medical Image Analysis 70), so it learns from the same labels as the layered head. The preregistration (subsection "Post-hoc control of H3a") fixed the arms and the comparisons after the E-B1 results and before the first run of the control. Every comparison is exploratory and reports an unadjusted p-value. The tile mIoU over labeled layers averages the layers with labeled positives. It was added after the control results. A spurious marking layer enters the tile mIoU as an IoU of 0 and stays out of this metric.
-
-#### Test tile metrics
+Table B9. Test tile metrics of the flat heads with the partial-label loss.
 
 <!-- table: e_b1p: chip metrics -->
 | Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
@@ -837,22 +1033,7 @@ The control trains the flat head with the partial-label loss of Shi et al. (2021
 | SR flat partial | 3 | 0.309 [0.295, 0.325] | 0.448 [0.428, 0.469] | 0.253 [0.150, 0.381] | 0.000 | 0.031 [0.011, 0.073] | 0.085 [0.038, 0.156] |
 <!-- /table -->
 
-#### Exploratory tests
-
-<!-- table: e_b1p: exploratory tests -->
-| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-|  | R layered vs R flat partial | mIoU | superiority | 800 | 0 | 0.091 [0.082, 0.100] | 0.084 | 28769 | < .001 | 0.82 | favors R layered |
-|  | R layered vs R flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.002 [-0.004, 0.007] | 0.003 | 150559 | .157 | 0.06 | n.s. |
-|  | SR layered vs SR flat partial | mIoU | superiority | 800 | 0 | 0.077 [0.067, 0.086] | 0.065 | 43742 | < .001 | 0.73 | favors SR layered |
-|  | SR layered vs SR flat partial | mIoU over labeled layers | superiority | 800 | 0 | 0.000 [-0.007, 0.007] | 0.001 | 159314 | .941 | -0.00 | n.s. |
-|  | R flat partial vs R flat | mIoU | superiority | 800 | 0 | 0.179 [0.164, 0.194] | 0.176 | 8499 | < .001 | 0.95 | favors R flat partial |
-|  | R flat partial vs R flat | mIoU over labeled layers | superiority | 800 | 0 | 0.271 [0.249, 0.292] | 0.281 | 1931 | < .001 | 0.99 | favors R flat partial |
-|  | SR flat partial vs SR flat | mIoU | superiority | 800 | 0 | 0.204 [0.187, 0.221] | 0.195 | 6277 | < .001 | 0.96 | favors SR flat partial |
-|  | SR flat partial vs SR flat | mIoU over labeled layers | superiority | 800 | 0 | 0.243 [0.220, 0.266] | 0.246 | 6571 | < .001 | 0.96 | favors SR flat partial |
-<!-- /table -->
-
-#### Differences
+Table B10. Mean layer differences of the control.
 
 <!-- table: e_b1p: differences -->
 | Comparison | Metric | Pairs | Mean difference [95% CI] |
@@ -877,7 +1058,7 @@ The control trains the flat head with the partial-label loss of Shi et al. (2021
 | SR layered vs SR flat partial | Arrow instance F1 | 81 | -0.017 [-0.036, -0.006] |
 <!-- /table -->
 
-#### Spurious markings
+Table B11. Spurious markings of the control, counted as in Table B4.
 
 <!-- table: e_b1p: spurious markings -->
 | Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
@@ -890,7 +1071,7 @@ The control trains the flat head with the partial-label loss of Shi et al. (2021
 | SR flat partial | 3 | 800 | 60.0 | 373.0 | 86.3 | 84.0 | 414.7 |
 <!-- /table -->
 
-#### Pooled metrics
+Table B12. Pooled test metrics of the control.
 
 <!-- table: e_b1p: pooled metrics -->
 | Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
@@ -909,71 +1090,9 @@ The control trains the flat head with the partial-label loss of Shi et al. (2021
 | SR flat partial | test | 3 | 0.383 ± 0.020 | 0.484 ± 0.018 | 0.837 ± 0.023 | 0.000 ± 0.000 | 0.140 ± 0.010 | 0.454 ± 0.075 | 0.940 ± 0.011 | 0.957 ± 0.010 | 0.000 ± 0.000 | 0.299 ± 0.070 | 0.406 ± 0.054 | 0.309 ± 0.060 |
 <!-- /table -->
 
-### Gold test set T1
+### B.4 E-B5: SAM 3 Zero-Shot Baseline
 
-T1 repeats every comparison of T2 as an exploratory test (`configs/matrix/t1_nl.yaml` and `configs/matrix/t1_ch.yaml`). Every test reports an unadjusted p-value, and every tile forms its own bootstrap group. The models predict each tile in one pass of 512 px. The comparisons of the post-hoc control and the tile mIoU over labeled layers follow the preregistered comparisons. The annotation by the user is pending, so the tables are empty.
-
-#### Dutch tiles: tile metrics
-
-<!-- table: t1_nl: chip metrics -->
-<!-- /table -->
-
-#### Dutch tiles: exploratory tests
-
-<!-- table: t1_nl: exploratory tests -->
-<!-- /table -->
-
-#### Dutch tiles: layer differences
-
-<!-- table: t1_nl: differences -->
-<!-- /table -->
-
-#### Dutch tiles: spurious markings
-
-<!-- table: t1_nl: spurious markings -->
-<!-- /table -->
-
-#### Dutch tiles: pooled metrics
-
-<!-- table: t1_nl: pooled metrics -->
-<!-- /table -->
-
-#### Swiss tiles: tile metrics
-
-<!-- table: t1_ch: chip metrics -->
-<!-- /table -->
-
-#### Swiss tiles: exploratory tests
-
-<!-- table: t1_ch: exploratory tests -->
-<!-- /table -->
-
-#### Swiss tiles: layer differences
-
-<!-- table: t1_ch: differences -->
-<!-- /table -->
-
-#### Swiss tiles: spurious markings
-
-<!-- table: t1_ch: spurious markings -->
-<!-- /table -->
-
-#### Swiss tiles: pooled metrics
-
-<!-- table: t1_ch: pooled metrics -->
-<!-- /table -->
-
-### E-B5: SAM 3 zero-shot baseline
-
-E-B5 follows its preregistration (`docs/preregistration.md`, subsection "E-B5: SAM 3 zero-shot baseline"). SAM 3 ran without training on the 800 test blocks of T2. R layered enters every comparison with the mean over its three seeds. Inference and metrics for both score thresholds took 1,721 s, and the run took 0.51 GPU-hours with the model load. E-B5 uses the SAM Materials of Meta under the SAM License, and section 1.b.ii of that license asks for this acknowledgement.
-
-SAM 3 segments every layer with labeled pixels worse than R layered. At the score threshold 0.5, R layered exceeds SAM 3 in surface IoU by 0.019 [0.008, 0.031], in line IoU by 0.233 [0.158, 0.306], in stop IoU by 0.242 [0.128, 0.430], in arrow IoU by 0.276 [0.177, 0.366], and in line F1 at 3 px by 0.064 [0.033, 0.107]. The prompt "stop line" found no labeled stop or give-way line, so the stop IoU of SAM 3 is 0. Crossing IoU is 0 for every arm on T2. The pooled mIoU of SAM 3 is 0.219, and that of R layered is 0.379.
-
-The mean tile mIoU favors SAM 3 by 0.026 [0.011, 0.041] (r = 0.17). The difference comes from the blocks without markings. A layer IoU is undefined when neither the label nor the prediction holds the layer, and tile mIoU averages the defined layers only. On a block whose label holds no marking, the tile mIoU of a model without spurious markings equals its surface IoU, and each spurious marking layer adds an IoU of 0. SAM 3 predicts spurious markings on 119 test blocks, and R layered on 230.7. Tile mIoU therefore rewards a model that predicts few markings.
-
-The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and raises the blocks with spurious markings to 347. The prompt "road marking" reaches a pooled IoU of 0.354 against the union of the marking layers at 0.5 and of 0.268 at 0.3. The comparisons on T1 wait for the annotation of T1.
-
-#### Test tile metrics
+Table B13. Test tile metrics of SAM 3 and R layered on T2.
 
 <!-- table: e_b5: chip metrics -->
 | Arm | Runs | mIoU | Surface IoU | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 |
@@ -983,28 +1102,7 @@ The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and r
 | SAM 3 at 0.3 | 1 | 0.320 [0.306, 0.334] | 0.422 [0.408, 0.437] | 0.149 [0.083, 0.237] | 0.000 | 0.000 | 0.211 [0.104, 0.304] |
 <!-- /table -->
 
-#### Exploratory tests
-
-<!-- table: e_b5: exploratory tests -->
-| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-|  | SAM 3 vs R layered | mIoU | superiority | 800 | 0 | 0.026 [0.011, 0.041] | 0.018 | 132556 | < .001 | 0.17 | favors SAM 3 |
-|  | SAM 3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.019 [-0.031, -0.008] | -0.025 | 128520 | < .001 | -0.20 | favors R layered |
-|  | SAM 3 vs R layered | Line IoU | superiority | 90 | 710 | -0.233 [-0.306, -0.158] | -0.239 | 0 | < .001 | -1.00 | favors R layered |
-|  | SAM 3 vs R layered | Crossing IoU | superiority | 12 | 788 | 0.000 | 0.000 |  |  |  | n.s. |
-|  | SAM 3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
-|  | SAM 3 vs R layered | Arrow IoU | superiority | 23 | 777 | -0.276 [-0.366, -0.177] | -0.176 | 0 | < .001 | -1.00 | favors R layered |
-|  | SAM 3 vs R layered | Line F1 (3 px) | superiority | 89 | 711 | -0.064 [-0.107, -0.033] | 0.000 | 111 | < .001 | -0.83 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | mIoU | superiority | 800 | 0 | -0.046 [-0.062, -0.030] | -0.036 | 115127 | < .001 | -0.28 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | Surface IoU | superiority | 800 | 0 | -0.033 [-0.047, -0.020] | -0.027 | 116341 | < .001 | -0.27 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | Line IoU | superiority | 136 | 664 | -0.155 [-0.219, -0.093] | 0.000 | 0 | < .001 | -1.00 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | Crossing IoU | superiority | 34 | 766 | 0.000 | 0.000 |  |  |  | n.s. |
-|  | SAM 3 at 0.3 vs R layered | Stop IoU | superiority | 9 | 791 | -0.242 [-0.430, -0.128] | -0.206 | 0 | .016 | -1.00 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | Arrow IoU | superiority | 30 | 770 | -0.162 [-0.228, -0.086] | -0.122 | 0 | < .001 | -1.00 | favors R layered |
-|  | SAM 3 at 0.3 vs R layered | Line F1 (3 px) | superiority | 133 | 667 | -0.033 [-0.067, -0.015] | 0.000 | 123 | < .001 | -0.81 | favors R layered |
-<!-- /table -->
-
-#### Marking prompt
+Table B14. The prompt "road marking" against the union of the marking layers.
 
 <!-- table: e_b5: marking prompt -->
 | Arm | Score threshold | Target | Tiles with markings | Pooled IoU | Mean tile IoU | Inference and metrics (s) |
@@ -1013,7 +1111,7 @@ The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and r
 | SAM 3 at 0.3 | 0.3 | test | 417 | 0.268 | 0.048 | 1721 |
 <!-- /table -->
 
-#### Spurious markings
+Table B15. Spurious markings of SAM 3 and R layered, counted as in Table B4.
 
 <!-- table: e_b5: spurious markings -->
 | Arm | Runs | Tiles | Line | Crossing | Stop | Arrow | Any marking layer |
@@ -1023,7 +1121,7 @@ The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and r
 | SAM 3 at 0.3 | 1 | 800 | 241.0 | 165.0 | 2.0 | 12.0 | 347.0 |
 <!-- /table -->
 
-#### Pooled metrics
+Table B16. Pooled test metrics of SAM 3 and R layered on T2.
 
 <!-- table: e_b5: pooled metrics -->
 | Arm | Target | Runs | mIoU | Surface IoU | Line IoU | Crossing IoU | Stop IoU | Arrow IoU | Line F1 (1 px) | Line F1 (3 px) | Crossing instance F1 | Stop instance F1 | Arrow instance F1 | Mean tile mIoU |
@@ -1033,77 +1131,21 @@ The secondary threshold of 0.3 lowers the mean tile mIoU of SAM 3 to 0.320 and r
 | SAM 3 at 0.3 | test | 1 | 0.205 | 0.442 | 0.252 | 0.000 | 0.000 | 0.333 | 0.687 | 0.754 | 0.000 | 0.000 | 0.291 | 0.320 |
 <!-- /table -->
 
-#### Gold test set T1
+### B.5 E-B6: Lane-Level Geometry
 
-The matrices `configs/matrix/e_b5_t1_nl.yaml` and `configs/matrix/e_b5_t1_ch.yaml` repeat the comparisons of E-B5 on the Dutch and the Swiss tiles of T1. Every tile forms its own bootstrap group.
+The lane metrics and the instances wait for the annotation of T1.
 
-#### Dutch tiles of T1: tile metrics
-
-<!-- table: e_b5_t1_nl: chip metrics -->
-<!-- /table -->
-
-#### Dutch tiles of T1: exploratory tests
-
-<!-- table: e_b5_t1_nl: exploratory tests -->
-<!-- /table -->
-
-#### Dutch tiles of T1: spurious markings
-
-<!-- table: e_b5_t1_nl: spurious markings -->
-<!-- /table -->
-
-#### Dutch tiles of T1: pooled metrics
-
-<!-- table: e_b5_t1_nl: pooled metrics -->
-<!-- /table -->
-
-#### Swiss tiles of T1: tile metrics
-
-<!-- table: e_b5_t1_ch: chip metrics -->
-<!-- /table -->
-
-#### Swiss tiles of T1: exploratory tests
-
-<!-- table: e_b5_t1_ch: exploratory tests -->
-<!-- /table -->
-
-#### Swiss tiles of T1: spurious markings
-
-<!-- table: e_b5_t1_ch: spurious markings -->
-<!-- /table -->
-
-#### Swiss tiles of T1: pooled metrics
-
-<!-- table: e_b5_t1_ch: pooled metrics -->
-<!-- /table -->
-
-#### T1: marking prompt
-
-<!-- table: e_b5_t1_nl: marking prompt -->
-<!-- /table -->
-
-### E-B6: lane-level geometry
-
-E-B6 measures lane counts and lane widths at stations every 5 m on the OSM ways inside the T1 tiles (`configs/matrix/e_b6.yaml`, `orx.lanes`). The OSM pipeline runs netconvert, the network converter of Simulation of Urban Mobility (SUMO), on the OSM ways with its default options (`netconvert --osm-files`). The layer pipeline runs the lane model on the predicted layers of R layered, seeds 0, 1, and 2. The gold layer pipeline runs the lane model on the label rasters of T1. The reference applies the lane model to the annotated surface and lane lines. H3d is tested on the Dutch tiles over the stations with at least two reference lanes. The annotation by the user is pending, so the tables of the tests, the lane metrics, and the instances are empty.
-
-#### Tests
-
-<!-- table: e_b6: lane tests -->
-<!-- /table -->
-
-#### Lane metrics
+Table B17. Lane count accuracy and lane width error of the three pipelines on T1.
 
 <!-- table: e_b6: lane metrics -->
 <!-- /table -->
 
-#### Crossings and stop lines
+Table B18. Crossings and stop lines of the layer and the gold pipelines on T1.
 
 <!-- table: e_b6: instances -->
 <!-- /table -->
 
-#### OpenDRIVE export
-
-The export covers the Dutch block group `zoetermeer/5/3`. Seed 0 of R layered predicted its 9 blocks, and the lane model measured the stations of its OSM segments. netconvert wrote the SUMO network and the OpenDRIVE file. `netconvert --opendrive-files` read the OpenDRIVE file without error, and every exported edge kept its lane count.
+Table B19. Conversion of the Dutch block group `zoetermeer/5/3` to SUMO and OpenDRIVE.
 
 <!-- table: e_b6: export -->
 | Block group | Blocks | Segments | Measured segments | Stations with lanes | Edges | Lanes | Reimported edges | Reimported lanes | Edges with their lane count | Check |
@@ -1111,18 +1153,161 @@ The export covers the Dutch block group `zoetermeer/5/3`. Seed 0 of R layered pr
 | zoetermeer/5/3 | 9 | 132 | 82 | 653 of 873 | 213 | 253 | 213 | 253 | 213 of 213 | passed |
 <!-- /table -->
 
-#### Check in a driving simulator
+### B.6 Gold Test Set T1
 
-The user asked for a check in the driving simulator Car Learning to Act (CARLA) after the preregistration, so it enters no hypothesis test. The client library of CARLA 1.0 reads the OpenDRIVE file without a server. For each road that carries a SUMO edge, the check counts the driving lanes of every lane section and measures their width at the middle of the section. A road keeps its lane count when every section holds as many driving lanes as its edge. In standalone mode, a CARLA server generates a world from the file, and the check repeats the comparison on the map of the server. A car then starts 0.5 m above the middle of a driving lane of the longest road. After 100 synchronous ticks of 0.05 s, the check reads the height of the car above the lane. The car counts as on the road when this height is below 1 m. Without a server, all 213 roads kept their lane count, and the largest width difference was 0.000 m. In standalone mode, CARLA 1.0 generated the world from the file in 17.2 s. Again all 213 roads kept their lane count, and the largest width difference was 0.000 m. After 100 ticks the height of the car above the lane was -0.032 m, so the car rested on the generated road. The server ran without rendering (`-nullrhi`), because the check uses no camera.
+The tables of this subsection stay empty until the annotation of T1. `orx ablate --matrix t1_nl --stage eval` evaluates the Track B runs on T1, and `orx report --matrix t1_nl` and `orx report --matrix t1_ch` fill Tables B20 to B29. `orx ablate --matrix e_b5_t1_nl --stage all` repeats E-B5 on T1, and `orx report --matrix e_b5_t1_nl` and `orx report --matrix e_b5_t1_ch` fill Tables B30 to B38.
 
-<!-- table: e_b6: carla -->
-| Check | CARLA | Roads | Roads with their lane count | Largest width difference (m) | Vehicle height above lane (m) | Status |
-|---|---|---|---|---|---|---|
-| Client library, no server | 1.0 | 213 | 213 | 0.000 |  | passed |
-| Standalone mode | 1.0 | 213 | 213 | 0.000 | -0.03 | passed |
+Table B20. Tile metrics on the Dutch tiles of T1.
+
+<!-- table: t1_nl: chip metrics -->
 <!-- /table -->
 
-### Compute
+Table B21. Exploratory tests on the Dutch tiles of T1.
+
+<!-- table: t1_nl: exploratory tests -->
+<!-- /table -->
+
+Table B22. Layer differences on the Dutch tiles of T1.
+
+<!-- table: t1_nl: differences -->
+<!-- /table -->
+
+Table B23. Spurious markings on the Dutch tiles of T1.
+
+<!-- table: t1_nl: spurious markings -->
+<!-- /table -->
+
+Table B24. Pooled metrics on the Dutch tiles of T1.
+
+<!-- table: t1_nl: pooled metrics -->
+<!-- /table -->
+
+Table B25. Tile metrics on the Swiss tiles of T1.
+
+<!-- table: t1_ch: chip metrics -->
+<!-- /table -->
+
+Table B26. Exploratory tests on the Swiss tiles of T1.
+
+<!-- table: t1_ch: exploratory tests -->
+<!-- /table -->
+
+Table B27. Layer differences on the Swiss tiles of T1.
+
+<!-- table: t1_ch: differences -->
+<!-- /table -->
+
+Table B28. Spurious markings on the Swiss tiles of T1.
+
+<!-- table: t1_ch: spurious markings -->
+<!-- /table -->
+
+Table B29. Pooled metrics on the Swiss tiles of T1.
+
+<!-- table: t1_ch: pooled metrics -->
+<!-- /table -->
+
+Table B30. Tile metrics of SAM 3 and R layered on the Dutch tiles of T1.
+
+<!-- table: e_b5_t1_nl: chip metrics -->
+<!-- /table -->
+
+Table B31. Exploratory tests of SAM 3 against R layered on the Dutch tiles of T1.
+
+<!-- table: e_b5_t1_nl: exploratory tests -->
+<!-- /table -->
+
+Table B32. Spurious markings of SAM 3 and R layered on the Dutch tiles of T1.
+
+<!-- table: e_b5_t1_nl: spurious markings -->
+<!-- /table -->
+
+Table B33. Pooled metrics of SAM 3 and R layered on the Dutch tiles of T1.
+
+<!-- table: e_b5_t1_nl: pooled metrics -->
+<!-- /table -->
+
+Table B34. Tile metrics of SAM 3 and R layered on the Swiss tiles of T1.
+
+<!-- table: e_b5_t1_ch: chip metrics -->
+<!-- /table -->
+
+Table B35. Exploratory tests of SAM 3 against R layered on the Swiss tiles of T1.
+
+<!-- table: e_b5_t1_ch: exploratory tests -->
+<!-- /table -->
+
+Table B36. Spurious markings of SAM 3 and R layered on the Swiss tiles of T1.
+
+<!-- table: e_b5_t1_ch: spurious markings -->
+<!-- /table -->
+
+Table B37. Pooled metrics of SAM 3 and R layered on the Swiss tiles of T1.
+
+<!-- table: e_b5_t1_ch: pooled metrics -->
+<!-- /table -->
+
+Table B38. The prompt "road marking" on T1.
+
+<!-- table: e_b5_t1_nl: marking prompt -->
+<!-- /table -->
+
+## Appendix C: Deviations
+
+`docs/progress.md` records every decision and deviation per phase with the exact commands. This appendix lists the deviations that affect the results.
+
+### C.1 Deviations of E-A1 from Bonafilia et al. (2019)
+
+The deviations follow `docs/preregistration.md`.
+
+1. Data scale: each LOCO configuration trains on 2,799 to 3,488 chips of at most 760 px. Meta trained on about 1.8 million tiles of 2048 px.
+2. Crop size: 512 px. Meta used 1024 px crops.
+3. Imagery source: SpaceNet WorldView-3 chips with a per-chip 2nd to 98th percentile stretch to 8 bit, resampled to 0.6 m. Meta used zoom 15 tiles rendered at 2048 px, about 0.6 m at the equator.
+4. Label dates: the OSM labels come from 2026-12-05. The imagery dates from 2015-04-13 (Khartoum) to 2018-02-13 (Moscow).
+5. Training geography: five SpaceNet AOIs. Meta trained on OSM worldwide.
+6. Test labels: SpaceNet centerlines rasterized as 3 m lines. The paper followed Singh et al. (2018), whose line width is unverified (Phase 1 open issue 2 in `docs/progress.md`).
+7. DeepGlobe: the DeepGlobe arm trains on 80% of the labeled tiles, and the DeepGlobe test split comes from the original training set.
+8. Compute: both arms train for 20,000 steps of batch 8.
+9. Massachusetts: the OSM arm averages the 12 runs of four LOCO configurations. The paper evaluated one OSM model. The Massachusetts labels are 5 to 7 m wide, and the OSM training labels are 3 m wide (`docs/data_card.md`).
+
+### C.2 Deviations of E-A1 from the Preregistered Protocol
+
+1. The DeepGlobe run of seed 0 was stopped at step 1,599, because slow data loading left the GPU idle. It was repeated from step 0 with the same seed after the fix. The preregistration allows a repeat only after a software failure.
+2. The Massachusetts evaluation of the Paris-held-out run of seed 1 failed with a GPU out-of-memory error. It ran again in a new process with the same checkpoint.
+3. The four SpaceNet runs of seed 0 ran at commit 9a8fd7c, and the other 11 runs ran at commit cdba1f8. Both commits read identical arrays from 839 of 839 sampled rasters.
+
+### C.3 Decisions of E-A3
+
+1. F equals B0, because no component among M1 to M4 and M6 reached a higher seed 0 validation APLS than B0. No leave-one-out arm of F exists, so the hypotheses are tested on the add-one-in comparisons with three seeds.
+2. ConvNeXt-T, the selected M1, is not an RS encoder. The Satlas encoder reached the higher validation APLS of the two RS candidates, so H2a tests B0+RS against B0. B0+M1 against B0 is an exploratory test outside the Holm family of 12 tests.
+
+### C.4 Deviations of Track B
+
+1. The preregistration places the cost check after seed 0 of every `e_b` experiment. The batch ran unattended, so the check used the measured times after the batch. Seed 0 of every `e_b` experiment ended 5.43 h after the batch start, and the whole of Phase 5 used 20.30 GPU-hours. The cap of 60 GPU-hours was never reached, so every arm kept three seeds.
+2. The count of spurious markings was added after the results.
+3. The control of H3a was added after the E-B1 results. Its subsection of the preregistration precedes its first run. The tile mIoU over labeled layers and its exploratory test of H3b were added after the control results.
+4. The check of the OpenDRIVE export in CARLA was added after the preregistration of E-B6 and enters no hypothesis test.
+
+## Appendix D: Compute
+
+E-A1 used 7.5 GPU-hours. E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU.
+
+Table D1. GPU-hours and CPU hours of E-A2 to E-A5 per experiment.
+
+<!-- table: phase3: compute -->
+| Experiment | Stages | GPU-hours | CPU hours |
+|---|---|---|---|
+| Benchmark and E-A2 pilots | 1 | 0.58 | 0.00 |
+| E-A2 | 5 | 9.63 | 0.00 |
+| E-A3 stage 1 | 2 | 1.72 | 0.00 |
+| E-A4 | 2 | 1.86 | 0.00 |
+| E-A3 stage 2 | 2 | 9.28 | 0.00 |
+| E-A3 M7 | 1 | 0.00 | 0.87 |
+| E-A5 | 2 | 1.70 | 0.00 |
+| Total | 15 | 24.77 | 0.87 |
+<!-- /table -->
+
+Table D2. GPU-hours and CPU hours of Track B per experiment.
 
 <!-- table: phase5: compute -->
 | Experiment | Stages | GPU-hours | CPU hours |
@@ -1139,9 +1324,3 @@ The user asked for a check in the driving simulator Car Learning to Act (CARLA) 
 | E-B6 (CARLA) | 4 | 0.27 | 0.30 |
 | Total | 21 | 24.83 | 0.30 |
 <!-- /table -->
-
-### Deviations
-
-1. The preregistration places the cost check after seed 0 of every `e_b` experiment. The batch ran unattended, so the check used the measured times after the batch. Seed 0 of every `e_b` experiment ended 5.43 h after the batch start, and the whole of Phase 5 used 20.30 GPU-hours. The cap of 60 GPU-hours was never reached, so every arm kept three seeds.
-2. The count of spurious markings was added after the results.
-3. The control of H3a was added after the E-B1 results. Its subsection of the preregistration precedes its first run. The tile mIoU over labeled layers and its exploratory test of H3b were added after the control results.
