@@ -184,7 +184,8 @@ def _clip(df: gpd.GeoDataFrame, box: shapely.Geometry) -> gpd.GeoDataFrame:
 
 
 def _types(df: gpd.GeoDataFrame) -> list[str]:
-    return df["type"].astype(str).tolist() if "type" in df else [""] * len(df)
+    """GDR marking types, with "" for a missing type. pandas 3 keeps NaN in `astype(str)`."""
+    return df["type"].fillna("").astype(str).tolist() if "type" in df else [""] * len(df)
 
 
 def _level(df: gpd.GeoDataFrame) -> np.ndarray:
