@@ -430,3 +430,27 @@ The Swiss tiles repeat both tests as exploratory tests with unadjusted p-values.
 The OpenDRIVE export covers the 3 x 3 block group of the Dutch test blocks with the most T1 tiles, the first group in sort order on ties. Seed 0 of R layered predicts the blocks of the group, each in one pass as in the T2 evaluation. The drivable OSM ways inside the group, split at junctions, form the segments. The lane model runs at the stations of each segment. A segment takes the median lane count, rounded half up, the median lane width, and the median carriageway width of its stations with lanes. A segment without such stations takes one lane per direction at the default lane width of netconvert. A way is one-way when its `oneway` tag is yes, true, 1, or -1, when it is a roundabout, or when it is a motorway or a motorway link. A two-way segment keeps at least one lane per direction, and an odd lane count gives the extra lane to the direction of the way. When a segment keeps more lanes than its stations show, its lane width is its carriageway width divided by its lane count. The nodes and segments go to netconvert as plain XML. netconvert writes the SUMO network and the OpenDRIVE file and builds the junction shapes and turn connections by its defaults. A GeoPackage holds the segments with their lanes. The export passes when `netconvert --opendrive-files` reads the OpenDRIVE file without error and every exported road keeps its lane count in the reimported network.
 
 The export departs from section 7.6 of the plan in four points. netconvert writes the OpenDRIVE file in place of scenariogeneration, because netconvert builds junction shapes and turn connections from georeferenced edges. The check reads the file with netconvert, because esmini and the CARLA server do not install as Python packages. The OSM ways give the segments and the junctions, because the Track A models trained on SpaceNet and are untested on Dutch imagery. The lane directions follow the OSM ways and right-hand traffic, and the export leaves the predicted arrows unused.
+
+## Additions after Phase 5 (2026-12-12)
+
+The two subsections below were added on 2026-12-12, after the results reported in `docs/report.md` on that date and before the analyses they describe ran.
+
+### Seed-level re-analysis
+
+The re-analysis is post hoc. It changes no preregistered decision, and the report gives its outcomes next to the preregistered ones. The preregistered tests average each chip over the runs of an arm and treat the chips as the unit of analysis. Their CIs therefore cover the variation between test chips and leave out the variation between training runs. The re-analysis treats the training runs as the unit.
+
+1. The comparisons are those of the sections `tests` and `exploratory` of the matrices e_a1, e_a3, e_a5, e_a7, e_b, and e_b1p. Each arm has three runs, except the OSM arm of E-A1 on Massachusetts, which pools the 12 runs of the four city models.
+2. Each comparison and metric keeps the chips of its preregistered test: the chips where the run-averaged values of both arms are defined. The value of a run is the mean of its chip values over these chips, where defined.
+3. Welch's t-test compares the run values of the two arms (`scipy.stats.ttest_ind` with `equal_var=False`, two-sided). The 95% CI of the difference of the arm means is the Welch interval. A comparison of two tags of the same runs (M7) uses the paired t-test over runs (`scipy.stats.ttest_rel`) and its interval.
+4. The Holm families, the non-inferiority and margin checks, and the decision rules of each matrix stay as preregistered. The run-level p-values and CIs replace the Wilcoxon p-values and the block bootstrap CIs.
+5. The tables give the SD of the run values of each arm.
+
+With three runs per arm, the Welch test has about 2 to 4 degrees of freedom. It detects only differences that are large relative to the spread between runs. A result that holds at the chip level and fails at the run level is reported as dependent on the training runs.
+
+### E-A7: human-label reference
+
+E-A7 is exploratory and has no hypothesis. It measures how far OSM supervision falls short of human supervision on the same imagery. The arm Human labels (`p3_b0_human`) trains B0 on the human labels (`human_fixed`) of the B0 training chips. These are the training chips that pass the tile filter of 25 ways and have human labels, 2,783 of the 2,795 chips of B0 (`tile_filter.human: true`). Every other setting follows B0: DLinkNet-34 with GroupNorm, 20,000 steps of batch 8, validation every 1,000 steps on the human labels, and the checkpoint with the best validation IoU. Seeds 0, 1, and 2 give three runs. The matrix file is `configs/matrix/e_a7.yaml`.
+
+The report gives the pooled metrics and the chip metrics of Human labels on the validation and test chips. Six Wilcoxon tests compare Human labels with B0, B0+M5, and 10% human labels on tile IoU and tile APLS, with Holm correction over the six. The analysis follows the section Analysis of Phase 3, and the seed-level re-analysis covers the six tests. The report also gives the share of the difference between B0 and Human labels that B0+M5 and 10% human labels close, from the mean chip IoU and APLS. These shares are descriptive.
+
+The three B0 runs took 20 to 57 min each, so E-A7 needs about 1 to 3 GPU-hours. Phases 2 to 5 used 57.1 of the 250 GPU-hours.
