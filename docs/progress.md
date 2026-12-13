@@ -513,3 +513,11 @@ On 2026-12-12 the user asked for three additions after a review of the implement
 1. H2d and H3b need more runs per arm before the run-level tests can decide them.
 2. mechcheck 0.3.0 STA001 recomputes a p-value labeled as Holm-adjusted from its test statistic and reports a mismatch. M-Colley/mechcheck#25 skips such p-values in both engines and adds six tests to each suite. It is open as of 2026-12-12.
 
+
+## E-A8: replication of H2d (2026-12-13)
+
+On 2026-12-13 the user approved new runs to decide H2d with the runs as the unit. All commands ran with `ORX_DATA_DIR=D:/orx/data` and `ORX_RUNS_DIR=D:/orx/runs`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| Preregistration | `docs/preregistration.md`, `configs/matrix/e_a8.yaml`, and `configs/matrix/e_a8_pooled.yaml`, committed and pushed before any E-A8 run started | E-A8 trains B0 and B0+M5 with seeds 3 to 8 and tests H2d with Welch's t-test over the six runs per arm (two-sided, α = 0.05). The a priori power is 0.87 at the lower CI bound of the E-A3 difference, 0.0154. The pooled analysis of seeds 0 to 8 is exploratory. |

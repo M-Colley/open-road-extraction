@@ -1,0 +1,8 @@
+# E-A8 pooled (docs/preregistration.md): seeds 0 to 8 of B0 and B0+M5, nine runs per arm. The
+# analysis is exploratory, because seeds 0 to 2 motivated E-A8.
+extends: e_a8
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+report:
+  tests: []
+  exploratory:
+    - {a: B0+M5, b: B0, metrics: [completeness], noninferior: {correctness: 0.02}}

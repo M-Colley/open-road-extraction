@@ -454,3 +454,26 @@ E-A7 is exploratory and has no hypothesis. It measures how far OSM supervision f
 The report gives the pooled metrics and the chip metrics of Human labels on the validation and test chips. Six Wilcoxon tests compare Human labels with B0, B0+M5, and 10% human labels on tile IoU and tile APLS, with Holm correction over the six. The analysis follows the section Analysis of Phase 3, and the seed-level re-analysis covers the six tests. The report also gives the share of the difference between B0 and Human labels that B0+M5 and 10% human labels close, from the mean chip IoU and APLS. These shares are descriptive.
 
 The three B0 runs took 20 to 57 min each, so E-A7 needs about 1 to 3 GPU-hours. Phases 2 to 5 used 57.1 of the 250 GPU-hours.
+
+## Addition after the run-level re-analysis (2026-12-13)
+
+The subsection below was added on 2026-12-13, after the run-level re-analysis reported in `docs/report.md` on 2026-12-12 and before any run of E-A8 started.
+
+### E-A8: replication of H2d
+
+E-A8 repeats the H2d comparison with new training runs and tests it with the runs as the unit. H2d held in the chip-level tests of E-A3. In the run-level re-analysis, B0+M5 exceeded B0 in tile completeness by 0.036 (95% CI [0.015, 0.056]) with a Holm-adjusted p of .089 over three runs per arm. F is B0 (E-A3), so the comparison B0+M5 vs B0 covers both comparisons of H2d.
+
+1. The arms are B0 (`p3_b0`) and B0+M5 (`p3_b0_m5`) with seeds 3, 4, 5, 6, 7, and 8, six runs per arm. Every setting follows E-A3. The teacher of B0+M5 with seed k is B0 with seed k. Runs go seed by seed, and B0 precedes B0+M5. The matrix file is `configs/matrix/e_a8.yaml`.
+2. The value of a run is the mean of its tile completeness or tile correctness over the test chips where the run-averaged values of both arms are defined (seed-level re-analysis, item 2).
+3. The confirmatory test is Welch's t-test over the six run values per arm for tile completeness (`scipy.stats.ttest_ind` with `equal_var=False`, two-sided, α = 0.05). E-A8 holds one test, so no correction applies.
+4. Correctness is a non-inferiority check. It passes when the lower bound of the 95% Welch CI of the difference of the arm means lies above -0.02.
+5. H2d replicates when completeness favors B0+M5 with p below 0.05 and correctness passes the non-inferiority check. H2d does not replicate otherwise. A significant completeness difference in favor of B0 contradicts H2d.
+6. The chip-level analysis of E-A3 (items 1 to 7 of its Analysis) runs on the six runs per arm as a secondary analysis. Its Wilcoxon test forms a family of one.
+7. An exploratory analysis pools seeds 0 to 8, nine runs per arm, with the same tests and unadjusted p-values (`configs/matrix/e_a8_pooled.yaml`). It is exploratory, because seeds 0 to 2 motivated E-A8.
+8. Every run trains to its end. A failed run resumes from its last checkpoint. The analysis runs once, after all twelve runs and their evaluations finish.
+
+The E-A3 decisions on H2d stay as reported. The report gives the E-A8 decision next to them.
+
+We chose six runs per arm with an a priori power analysis (`statsmodels.stats.power.TTestIndPower`, two-sided, α = 0.05). The pooled SD of the E-A3 run values of completeness was 0.0078, with 0.0050 for B0+M5 and 0.0098 for B0. At the lower CI bound of 0.0154 (d = 1.99), six runs per arm give a power of 0.87, and five runs give 0.79. At the observed difference of 0.0356 (d = 4.59), the power exceeds 0.99. With six runs per arm, the test detects a difference of 0.0139 (d = 1.80) with a power of 0.80. These figures treat the SDs of three runs as known, and a larger SD between runs lowers the power. The teacher links the B0 and B0+M5 runs of a seed. The Welch test treats the arms as independent, as in the seed-level re-analysis.
+
+The B0 and B0+M5 runs of E-A3 took 20 to 57 min each. With the pseudo labels and the evaluation, E-A8 needs about 5 to 6 GPU-hours. The project has used 59.3 of the 250 GPU-hours.

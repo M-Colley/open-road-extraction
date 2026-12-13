@@ -1,0 +1,20 @@
+# E-A8 (docs/preregistration.md): a replication of H2d with six new runs per arm, tested with the
+# runs as the unit. Runs go seed by seed, and B0 precedes B0+M5, because the teacher of B0+M5 is
+# B0 with the same seed.
+experiments: [p3_b0, p3_b0_m5]
+seeds: [3, 4, 5, 6, 7, 8]
+report:
+  kind: phase3 # orx.analysis
+  ckpt: best
+  targets: [val, test]
+  target: test
+  arms:
+    B0: p3_b0
+    B0+M5: p3_b0_m5
+  # The confirmatory test is the run-level Welch test (`seed_comparisons`). The chip-level
+  # Wilcoxon test is secondary. Each forms a family of one.
+  tests:
+    - {hypothesis: H2d, a: B0+M5, b: B0, metrics: [completeness], noninferior: {correctness: 0.02}}
+  seed: 0 # bootstrap seed
+  n_resamples: 10000
+  alpha: 0.05
