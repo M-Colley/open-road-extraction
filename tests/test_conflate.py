@@ -13,6 +13,7 @@ from orx.conflate import (
     per_aoi,
     recovery,
     roads,
+    split_outcomes,
     tables,
 )
 
@@ -101,6 +102,8 @@ def _task(ways=WAYS, highway=("residential", "residential", "service"), gt=None,
         "buffer_m": 5,
         "tolerance_m": 5,
         "min_length_m": 10,
+        "far_ways": np.array([w.wkb for w in ways], dtype=object),
+        "far_m": 5,
     }
     return task | kw
 
@@ -156,6 +159,47 @@ def test_chip_missing_absent_road():
     assert row["n_pieces"] == 1
 
 
+def test_chip_missing_far_equals_absent_when_far_m_is_buffer_m():
+    for task in (
+        _task(),
+        _task(ways=[WAYS[0]], highway=("residential",), gt=LineString([(0, 50), (100, 50)])),
+    ):
+        task["deleted"] = {0: np.zeros(len(task["highway"]), dtype=bool)}
+        row = chip_missing(task)["rows"][0]
+        assert row["absent_far_m"] == pytest.approx(row["absent_m"], abs=1e-3)
+        assert row["absent_far_match_m"] == pytest.approx(row["absent_match_m"], abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("edge_y", "match_m", "far_match_m"),
+    [(30, 100, 100), (7, 100, 0), (60, 0, 0)],
+)
+def test_chip_missing_absent_split_at_far_m(edge_y, match_m, far_match_m):
+    # One way at y=0. Centerline A at y=7 is absent and within 10 m of the way.
+    # Centerline B at y=30 is absent and beyond 10 m.
+    way = LineString([(0, 0), (100, 0)])
+    a = LineString([(0, 7), (100, 7)])
+    b = LineString([(0, 30), (100, 30)])
+    task = _task(
+        ways=[way],
+        highway=("residential",),
+        gt=MultiLineString([a, b]),
+        edges=[LineString([(0, edge_y), (100, edge_y)])],
+        deleted={0: np.array([False])},
+        far_m=10,
+    )
+    row = chip_missing(task)["rows"][0]
+    assert row["gt_m"] == pytest.approx(200, abs=1e-3)
+    assert row["absent_m"] == pytest.approx(200, abs=1e-3)
+    assert row["absent_far_m"] == pytest.approx(100, abs=1e-3)
+    assert row["absent_match_m"] == pytest.approx(match_m, abs=1e-3)
+    assert row["absent_far_match_m"] == pytest.approx(far_match_m, abs=1e-3)
+    assert row["deleted_m"] == pytest.approx(0, abs=1e-3)
+    # Without far ways nothing lies within far_m, so every absent road is far.
+    row = chip_missing(task | {"far_ways": np.array([], dtype=object)})["rows"][0]
+    assert row["absent_far_m"] == pytest.approx(200, abs=1e-3)
+
+
 def test_chip_missing_without_edges():
     out = chip_missing(_task(edges=[]))
     assert len(out["rows"]) == 2
@@ -176,6 +220,7 @@ def _rows():
                     cand = rng.uniform(100, 300)
                     dele = rng.uniform(50, 150)
                     absent = rng.uniform(20, 80)
+                    far = absent * rng.uniform(0.3, 0.7)
                     boost = 0.1 if arm == "B0+M5" else 0.0
                     recs.append(
                         {
@@ -194,15 +239,21 @@ def _rows():
                             "deleted_match_m": dele * (0.4 + boost) * rng.uniform(0.9, 1.0),
                             "absent_m": absent,
                             "absent_match_m": absent * (0.3 + boost) * rng.uniform(0.9, 1.0),
+                            "absent_far_m": far,
+                            "absent_far_match_m": far * (0.2 + boost) * rng.uniform(0.9, 1.0),
                         }
                     )
     return pd.DataFrame(recs)
 
 
-def _cfg():
+def _cfg(far_m=10.0):
+    missing = {"buffer_m": 5.0, "tolerance_m": 5.0, "min_length_m": 10.0}
+    if far_m is not None:
+        missing["far_m"] = far_m
     return OmegaConf.create(
         {
             "name": "e_a6",
+            "missing": missing,
             "report": {
                 "arms": {"B0": "p3_b0", "B0+M5": "p3_b0_m5"},
                 "reference": "B0",
@@ -230,6 +281,48 @@ def test_recovery_pooled_diff_and_ci():
         assert d["pooled"] == pytest.approx(ratio["B0+M5"] - ratio["B0"])
         assert d["ci_low"] <= d["pooled"] <= d["ci_high"]
         assert d["ci_low"] < d["ci_high"]
+
+
+def _near(rows):
+    return rows.assign(
+        absent_near_m=rows["absent_m"] - rows["absent_far_m"],
+        absent_near_match_m=rows["absent_match_m"] - rows["absent_far_match_m"],
+    )
+
+
+def test_split_outcomes_names_follow_thresholds():
+    names = list(split_outcomes(_cfg(10.0)))
+    assert names == [
+        "Recall of absent roads 5 to 10 m from OSM",
+        "Recall of absent roads beyond 10 m from OSM",
+    ]
+    assert list(split_outcomes(_cfg(7.5)))[1] == "Recall of absent roads beyond 7.5 m from OSM"
+    # Without far_m the far threshold equals buffer_m.
+    assert list(split_outcomes(_cfg(None))) == [
+        "Recall of absent roads 5 to 5 m from OSM",
+        "Recall of absent roads beyond 5 m from OSM",
+    ]
+    near, far = split_outcomes(_cfg()).values()
+    assert near[:2] == ("absent_near_match_m", "absent_near_m")
+    assert far[:2] == ("absent_far_match_m", "absent_far_m")
+
+
+def test_recovery_split_outcomes():
+    rows, m = _near(_rows()), _cfg()
+    outcomes = split_outcomes(m)
+    rec = recovery(rows, m, outcomes)
+    assert len(rec) == len(outcomes) * 3
+    assert set(rec["outcome"]) == set(outcomes)
+    for name, (num, den, scale, _) in outcomes.items():
+        sub = rec[rec["outcome"] == name].set_index("arm")
+        assert set(sub.index) == {"B0", "B0+M5", "B0+M5 minus B0"}
+        ratio = {}
+        for arm in ("B0", "B0+M5"):
+            g = rows[rows["arm"] == arm]
+            ratio[arm] = g[num].sum() / g[den].sum() * scale
+            assert sub.loc[arm, "pooled"] == pytest.approx(ratio[arm])
+        diff = sub.loc["B0+M5 minus B0", "pooled"]
+        assert diff == pytest.approx(ratio["B0+M5"] - ratio["B0"])
 
 
 def _strata_classes(rows):
@@ -279,3 +372,22 @@ def test_tables_four_keys():
         "e_a6: per AOI",
     }
     assert all(isinstance(v, str) and v for v in out.values())
+    assert "Absent road km beyond 10 m" in out["e_a6: missing roads"]
+
+
+def test_tables_split_adds_absent_by_distance():
+    rows, m = _rows(), _cfg()
+    arms = list(m.report.arms)
+    strata, classes = _strata_classes(rows)
+    rd = roads(rows, strata)
+    by_aoi = rd[rd["aoi"] != "total"]
+    total = rd.loc[rd["aoi"] == "total", "absent_far_km"].iloc[0]
+    assert total == pytest.approx(by_aoi["absent_far_km"].sum())
+    split = recovery(_near(rows), m, split_outcomes(m))
+    out = tables(
+        m, recovery(rows, m), rd, by_class(classes, strata, arms), per_aoi(rows, arms), split
+    )
+    assert "e_a6: absent roads by distance" in out
+    assert len(out) == 5
+    assert "Recall of absent roads beyond 10 m from OSM" in out["e_a6: absent roads by distance"]
+    assert "Absent road km beyond 10 m" in out["e_a6: missing roads"]

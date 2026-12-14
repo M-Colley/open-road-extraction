@@ -14,7 +14,8 @@
       ],
       "buffer_m": 5.0,
       "tolerance_m": 5.0,
-      "min_length_m": 10.0
+      "min_length_m": 10.0,
+      "far_m": 10.0
     },
     "deletions": "a84e7f6f463df316f4516a42d66da848eea8f644c13a7cbd0bdaa63ee64aea99",
     "graph": {

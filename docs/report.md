@@ -415,7 +415,7 @@ Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder 
 
 ### 5.3 Do Deletion Experiments Measure What OSM Lacks?
 
-Deletion experiments overstate the recall of roads that OSM lacks. The recall of deleted roads exceeded the recall of absent roads by a factor of 3.9 for B0 and 3.5 for B0+M5. The label noise analysis found that 20.4% of the human road length on the training chips lies farther than 10 m from current OSM, and 50.8% in Shanghai. A model trained on OSM learns which roads OSM maps, and deleted OSM roads resemble these roads. The low recall of absent roads is consistent with this view. Absent roads also include OSM roads offset by more than 5 m from their human centerline, which a model aligned with the imagery can recover. Evaluations of missing-road detection should therefore report the recall of roads absent from OSM, measured against human labels, next to the recall of deleted roads.
+Deletion experiments overstate the recall of roads that OSM lacks. The recall of deleted roads exceeded the recall of absent roads by a factor of 3.9 for B0 and 3.5 for B0+M5. The label noise analysis placed 20.4% of the human road length on the training chips farther than 10 m from current OSM, and 50.8% in Shanghai. A model trained on OSM learns which roads OSM maps, and deleted OSM roads resemble these roads. The low recall of absent roads is consistent with this view. Absent roads within 10 m of a way, which can include offset OSM roads, had a recall of 0.313 for B0, against 0.115 beyond 10 m (Appendix A.11). Evaluations of missing-road detection should therefore report the recall of roads absent from OSM, measured against human labels, next to the recall of deleted roads.
 
 ### 5.4 What Does the Layered Head Contribute?
 
@@ -868,15 +868,15 @@ Table A16. Test chip metrics of the fine-tuned models per AOI.
 Table A17. Missing roads in the test region per AOI.
 
 <!-- table: e_a6: missing roads -->
-| AOI | Test chips | Valid km² | Centerline km | Ways in the test region | Deleted ways | Deleted road km | Absent road km |
-|---|---|---|---|---|---|---|---|
-| Khartoum | 50 | 5.7 | 133.8 | 787 | 157 | 16.8 | 38.0 |
-| Moscow | 272 | 30.3 | 423.4 | 5,136 | 1,028 | 45.5 | 172.4 |
-| Mumbai | 197 | 29.7 | 251.3 | 3,407 | 680 | 27.1 | 77.0 |
-| Paris | 48 | 4.5 | 44.4 | 728 | 145 | 5.1 | 12.7 |
-| Shanghai | 213 | 27.1 | 444.0 | 1,256 | 252 | 34.0 | 264.8 |
-| Vegas | 187 | 22.7 | 431.9 | 4,508 | 901 | 72.8 | 20.5 |
-| Total | 967 | 120.1 | 1,728.7 | 15,822 | 3,163 | 201.2 | 585.4 |
+| AOI | Test chips | Valid km² | Centerline km | Ways in the test region | Deleted ways | Deleted road km | Absent road km | Absent road km beyond 10 m |
+|---|---|---|---|---|---|---|---|---|
+| Khartoum | 50 | 5.7 | 133.8 | 787 | 157 | 16.8 | 38.0 | 20.9 |
+| Moscow | 272 | 30.3 | 423.4 | 5,136 | 1,028 | 45.5 | 172.4 | 92.4 |
+| Mumbai | 197 | 29.7 | 251.3 | 3,407 | 680 | 27.1 | 77.0 | 25.3 |
+| Paris | 48 | 4.5 | 44.4 | 728 | 145 | 5.1 | 12.7 | 7.3 |
+| Shanghai | 213 | 27.1 | 444.0 | 1,256 | 252 | 34.0 | 264.8 | 222.2 |
+| Vegas | 187 | 22.7 | 431.9 | 4,508 | 901 | 72.8 | 20.5 | 8.9 |
+| Total | 967 | 120.1 | 1,728.7 | 15,822 | 3,163 | 201.2 | 585.4 | 377.1 |
 <!-- /table -->
 
 Table A18. Recall of deleted roads per road class.
@@ -1097,6 +1097,25 @@ Table A33. Exploratory run-level tests of M7 on the wider grid against the prere
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 |  | B0 (m7w) vs B0 (m7) | APLS | superiority | 3 paired | 0.004 vs 0.005 | 0.007 [0.002, 0.012] | 5.97 | 2.0 | .027 | exploratory | favors B0 (m7w) | favors B0 (m7w) |
 |  | B0+M5 (m7w) vs B0+M5 (m7) | APLS | superiority | 3 paired | 0.004 vs 0.003 | 0.003 [-0.001, 0.006] | 3.59 | 2.0 | .070 | exploratory | n.s. | favors B0+M5 (m7w) |
+<!-- /table -->
+
+### A.11 E-A6: Absent Roads by Distance
+
+Absent roads mix roads that OSM lacks with OSM roads drawn more than 5 m from their human centerline (Section 5.3). We therefore split the absent roads at 10 m from every way of the snapshot, the threshold of the label noise analysis. We added this split after E-A6, so it is exploratory.
+
+Of the 585.4 km of absent roads, 377.1 km lay farther than 10 m from every way (Table A17). Shanghai held 222.2 km of them. B0 recovered 0.313 [0.289, 0.341] of the absent roads within 10 m of a way and 0.115 [0.099, 0.131] of those beyond 10 m (Table A34). B0+M5 recovered 0.341 [0.315, 0.370] and 0.138 [0.122, 0.156]. B0+M5 exceeded B0 in both parts, by 0.028 [0.019, 0.037] within 10 m and by 0.024 [0.019, 0.030] beyond 10 m.
+
+Table A34. Recall of the absent roads within and beyond 10 m of every OSM way of the snapshot, pooled over the runs and deletion seeds, with BCa bootstrap CIs over blocks.
+
+<!-- table: e_a6: absent roads by distance -->
+| Outcome | Model | Pooled | 95% CI | Runs, mean ± SD |
+|---|---|---|---|---|
+| Recall of absent roads 5 to 10 m from OSM | B0 | 0.313 | [0.289, 0.341] | 0.313 ± 0.013 |
+| Recall of absent roads 5 to 10 m from OSM | B0+M5 | 0.341 | [0.315, 0.370] | 0.341 ± 0.004 |
+| Recall of absent roads 5 to 10 m from OSM | B0+M5 minus B0 | +0.028 | [0.019, 0.037] | +0.028 ± 0.013 |
+| Recall of absent roads beyond 10 m from OSM | B0 | 0.115 | [0.099, 0.131] | 0.115 ± 0.009 |
+| Recall of absent roads beyond 10 m from OSM | B0+M5 | 0.138 | [0.122, 0.156] | 0.138 ± 0.008 |
+| Recall of absent roads beyond 10 m from OSM | B0+M5 minus B0 | +0.024 | [0.019, 0.030] | +0.024 ± 0.014 |
 <!-- /table -->
 
 ## Appendix B: Track B
@@ -1524,7 +1543,7 @@ The deviations follow `docs/preregistration.md`.
 
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
+E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
 
 Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment.
 

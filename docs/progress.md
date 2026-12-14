@@ -340,7 +340,7 @@ The design of E-A6 is in `docs/preregistration.md`, committed before the first E
 ### Open issues
 
 1. Nobody reviewed the candidates. Between 22% and 23% of the candidate length lies farther than 5 m from every human centerline, and the share of real roads without a human label in it is unknown. A review in RapiD or JOSM would be manual annotation and needs the user's approval.
-2. Absent roads mix roads that OSM lacks with OSM roads offset by more than 5 m. Phase 1 places 20.4% of the human length on the training chips farther than 10 m from current OSM. A split of the absent roads at 10 m would separate the two, as an exploratory analysis outside the preregistration.
+2. Absent roads mix roads that OSM lacks with OSM roads offset by more than 5 m. Phase 1 places 20.4% of the human length on the training chips farther than 10 m from current OSM. A split of the absent roads at 10 m would separate the two, as an exploratory analysis outside the preregistration. On 2026-12-14, the split gave a recall of 0.313 within 10 m of a way and 0.115 beyond 10 m for B0 (Maintenance after E-A8).
 
 Phase 4 used no GPU-hours. The vectorize test, E-A6, and the reports took about 3.5 min on the CPU. The total stays below 32.4 of 250 GPU-hours.
 
@@ -560,6 +560,11 @@ The user asked to continue with work that needs no input. All commands ran with 
 | E-A3 M7 on a wider grid | `orx ablate --matrix e_a3_m7w --stage m7` on the CPU (`CUDA_VISIBLE_DEVICES=`) | 18:27:45 to 19:20:24, exit 0 after 3,159 s (0.88 CPU hours). The grid had s in {0, 2.5, 5} m, g in {25, 50, 100} m, and a in {45, 60, 90} degrees on the cached validation probabilities of seeds 0 to 2. B0 chose s = 0 m, g = 50 m, and a = 90 degrees with a mean validation APLS of 0.3466 (preregistered grid: 0.3377). B0+M5 chose s = 0 m, g = 50 m, and a = 60 degrees with 0.3653 (0.3631). For B0, validation APLS rose from 0.3455 at 60 degrees to 0.3466 at 90 degrees, the edge of the new grid. |
 | Report | `orx report --matrix e_a3_m7w` on the CPU | 16 s, exit 0. On test APLS, the wider grid exceeds the preregistered grid by 0.007 [0.004, 0.010] for B0 (p < .001, r = 0.37) and by 0.003 [0.001, 0.005] for B0+M5 (p < .001, r = 0.26). At the run level, B0 gains 0.007 [0.002, 0.012] (t(2.0) = 5.97, p = .027), and B0+M5 gains 0.003 [-0.001, 0.006] (t(2.0) = 3.59, p = .070). The copy step rewrote six `missing_test_best.json` files with CRLF line endings, and Git shows no change in their content. |
 | Report text | `docs/report.md` | Appendix A.10 holds the grid, the chosen points, and Tables A32 and A33. Section 4.2 states the gains of the wider grid. Table D1 has a row for its CPU hours. The main text has 11,997 words. mechcheck reports 0 errors, 0 warnings, and 27 notes. |
+| CI of 4c671bd | GitHub Actions run 49372824128 | Passed. The push carried 5f6c17b and 4c671bd. |
+| Absent roads at 10 m | `src/orx/conflate.py`, `configs/matrix/e_a6.yaml` (`missing.far_m: 10.0`) | The worker marks the absent roads farther than `far_m` from every way, from a second query of the ways within `far_m` of the chip. `orx report --matrix e_a6` pools the recall within and beyond `far_m` and adds the absent km beyond `far_m` to the table of missing roads. A Sonnet subagent updated `tests/test_conflate.py`. The hand-built tasks and rows carry the new keys, and four new tests cover the split, its outcome names, its pooled recall, and its tables. The 18 tests pass. |
+| E-A6 rerun | `orx ablate --matrix e_a6 --stage missing` on the CPU | 19:31:32 to 19:35:50, exit 0 after 259 s. The new key recomputed all six runs from the cached graphs. Precision and both recalls of every run equal the committed values, and the chip tables keep every committed column unchanged. |
+| Report | `orx report --matrix e_a6` on the CPU | 11 s, exit 0. Of the 585.4 km of absent roads, 377.1 km lie farther than 10 m from every way, 222.2 km of them in Shanghai. B0 recovers 0.313 [0.289, 0.341] of the absent roads within 10 m of a way and 0.115 [0.099, 0.131] of those beyond 10 m. B0+M5 recovers 0.341 [0.315, 0.370] and 0.138 [0.122, 0.156]. The recovery table of the preregistered outcomes is unchanged. |
+| Report text | `docs/report.md` | Appendix A.11 holds the split and Table A34. Table A17 has a column for the absent km beyond 10 m. Section 5.3 states the two recalls in place of the claim that offset OSM roads are recoverable. The main text has 11,998 words. mechcheck reports 0 errors, 0 warnings, and 27 notes. |
 
 ### Decisions
 
@@ -568,6 +573,7 @@ The user asked to continue with work that needs no input. All commands ran with 
 3. The project has used 71.7 of the 250 GPU-hours.
 4. M7 was searched again on a wider grid, as Phase 3 open issue 3 proposed. The analysis is exploratory. E-A6 and the vectorized graphs keep the thresholds of the preregistered grid.
 5. B0 chose the largest angle of the wider grid. Its validation APLS rose by 0.0011 from 60 to 90 degrees, so we searched no third grid.
+6. The absent roads of E-A6 were split at 10 m from every way, as Phase 4 open issue 2 proposed. The split is exploratory, and 10 m is the threshold of the label noise analysis of Phase 1.
 
 ### Open issues
 

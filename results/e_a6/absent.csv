@@ -1,0 +1,7 @@
+outcome,arm,pooled,ci_low,ci_high,runs_mean,runs_sd
+Recall of absent roads 5 to 10 m from OSM,B0,0.312769,0.289126,0.340584,0.312769,0.0126992
+Recall of absent roads 5 to 10 m from OSM,B0+M5,0.340503,0.314633,0.370041,0.340503,0.00407682
+Recall of absent roads 5 to 10 m from OSM,B0+M5 minus B0,0.0277341,0.0187805,0.0369919,0.0277341,0.0128643
+Recall of absent roads beyond 10 m from OSM,B0,0.114536,0.0993312,0.131022,0.114536,0.00909886
+Recall of absent roads beyond 10 m from OSM,B0+M5,0.138268,0.121534,0.155737,0.138268,0.00830734
+Recall of absent roads beyond 10 m from OSM,B0+M5 minus B0,0.0237325,0.0189327,0.0298364,0.0237325,0.0144174

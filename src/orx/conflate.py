@@ -5,8 +5,10 @@ test region. The M7 road graph of a run (`orx vectorize`) is conflated against t
 OSM: the candidates are the graph parts farther than `buffer_m` from every remaining way, minus
 connected pieces shorter than `min_length_m`. The human centerlines give the missing roads, the
 parts farther than `buffer_m` from every remaining way. Deleted roads lie within `buffer_m` of a
-deleted way, and absent roads lie farther than `buffer_m` from every way. A line part within
-`tolerance_m` of a geometry matches it. All lengths are in metres in the CRS of the AOI.
+deleted way, and absent roads lie farther than `buffer_m` from every way. The absent roads
+farther than `far_m` from every way form a subset (exploratory), which separates roads that OSM
+lacks from OSM roads offset from their centerline. A line part within `tolerance_m` of a
+geometry matches it. All lengths are in metres in the CRS of the AOI.
 
 `orx ablate --matrix e_a6 --stage missing` writes per run `missing_<target>_<ckpt>_chips.csv`
 (lengths per chip and deletion seed), `missing_<target>_<ckpt>_classes.csv` (deleted roads per
@@ -82,9 +84,11 @@ def chip_missing(task: dict) -> dict:
 
     `task` holds `id`, `edges` (WKB graph edges), `gt` (WKB human centerlines), `ways` (WKB OSM
     ways near the chip), `highway` (their classes), `deleted` (seed to a boolean mask over
-    `ways`), `valid_km2`, `buffer_m`, `tolerance_m`, and `min_length_m`.
+    `ways`), `far_ways` (WKB OSM ways within `far_m` of the chip), `valid_km2`, `buffer_m`,
+    `tolerance_m`, `min_length_m`, and `far_m`.
     """
     buf, tol, min_len = task["buffer_m"], task["tolerance_m"], task["min_length_m"]
+    far_zone = shapely.buffer(_union(shapely.from_wkb(task["far_ways"])), task["far_m"])
     pred = _union(shapely.from_wkb(task["edges"])) if len(task["edges"]) else shapely.Point()
     gt = shapely.from_wkb(task["gt"])
     ways = np.asarray(shapely.from_wkb(task["ways"]), dtype=object)
@@ -105,6 +109,7 @@ def chip_missing(task: dict) -> dict:
         missing = shapely.difference(gt, keep_zone)
         m_del = shapely.intersection(missing, del_zone)
         m_abs = shapely.difference(missing, del_zone)
+        m_far = shapely.difference(m_abs, far_zone)
         rows.append(
             {
                 "id": task["id"],
@@ -119,6 +124,8 @@ def chip_missing(task: dict) -> dict:
                 "deleted_match_m": shapely.intersection(m_del, cand_zone).length,
                 "absent_m": m_abs.length,
                 "absent_match_m": shapely.intersection(m_abs, cand_zone).length,
+                "absent_far_m": m_far.length,
+                "absent_far_match_m": shapely.intersection(m_far, cand_zone).length,
             }
         )
         for hw in sorted(set(highway[deleted])):
@@ -211,12 +218,14 @@ def chip_tasks(ctx: Context, edges: pd.DataFrame, mc: DictConfig) -> list[dict]:
     gt = centerlines().set_index("id")["wkb"]
     by_chip = edges.groupby("chip")["wkb"].apply(list)
     base = {k: float(mc[k]) for k in ("buffer_m", "tolerance_m", "min_length_m")}
+    base["far_m"] = float(mc.get("far_m") or base["buffer_m"])
     tasks = []
     for aoi, foot in ctx.chips.groupby("aoi", sort=True):
         ways = ctx.ways[aoi]
         tree = shapely.STRtree(ways.geometry.to_numpy())
         for row in foot.itertuples():
             near = np.sort(tree.query(shapely.buffer(row.geometry, base["buffer_m"] + 1.0)))
+            far = np.sort(tree.query(shapely.buffer(row.geometry, base["far_m"] + 1.0)))
             tasks.append(
                 base
                 | {
@@ -227,6 +236,7 @@ def chip_tasks(ctx: Context, edges: pd.DataFrame, mc: DictConfig) -> list[dict]:
                     "ways": ways.geometry.iloc[near].to_wkb().to_numpy(),
                     "highway": ways["highway"].iloc[near].to_numpy(),
                     "deleted": {s: d[near] for s, d in ctx.deleted[aoi].items()},
+                    "far_ways": ways.geometry.iloc[far].to_wkb().to_numpy(),
                 }
             )
     return tasks
@@ -325,6 +335,26 @@ OUTCOMES = {
 }
 
 
+def split_outcomes(m: DictConfig) -> dict:
+    """Outcomes of the absent roads split at `far_m` (exploratory), in the format of `OUTCOMES`."""
+    buf = float(m.missing.buffer_m)
+    far = float(m.missing.get("far_m") or buf)
+    return {
+        f"Recall of absent roads {buf:g} to {far:g} m from OSM": (
+            "absent_near_match_m",
+            "absent_near_m",
+            1.0,
+            3,
+        ),
+        f"Recall of absent roads beyond {far:g} m from OSM": (
+            "absent_far_match_m",
+            "absent_far_m",
+            1.0,
+            3,
+        ),
+    }
+
+
 def load_runs(m: DictConfig, kind: str = "chips") -> pd.DataFrame:
     """`missing_*_<kind>.csv` of every arm and seed in `results/runs`, with `arm`, `seed`, `aoi`,
     and `block`."""
@@ -351,12 +381,13 @@ def _fmt(v: float, digits: int, sign: bool = False) -> str:
     return f"{v:+.{digits}f}" if sign else f"{v:.{digits}f}"
 
 
-def recovery(rows: pd.DataFrame, m: DictConfig) -> pd.DataFrame:
-    """Pooled outcomes of every arm and of each other arm minus the reference, with CIs."""
+def recovery(rows: pd.DataFrame, m: DictConfig, outcomes: dict | None = None) -> pd.DataFrame:
+    """Pooled outcomes (default `OUTCOMES`) of every arm and of each other arm minus the
+    reference, with CIs."""
     r = m.report
     ref, arms = r.reference, list(r.arms)
     out = []
-    for name, (num, den, scale, _) in OUTCOMES.items():
+    for name, (num, den, scale, _) in (outcomes or OUTCOMES).items():
         per_run = rows.groupby(["arm", "seed", "deletion_seed"])[[num, den]].sum()
         run_ratio = per_run[num] / per_run[den] * scale
         sums = {a: g.groupby("block")[[num, den]].sum() for a, g in rows.groupby("arm")}
@@ -404,7 +435,8 @@ def roads(rows: pd.DataFrame, strata: pd.DataFrame) -> pd.DataFrame:
     """
     one = rows[(rows["arm"] == rows["arm"].iloc[0]) & (rows["seed"] == rows["seed"].iloc[0])]
     chips = one[one["deletion_seed"] == one["deletion_seed"].iloc[0]]
-    per_seed = one.groupby(["aoi", "deletion_seed"])[["deleted_m", "absent_m"]].sum()
+    cols = ["deleted_m", "absent_m", "absent_far_m"]
+    per_seed = one.groupby(["aoi", "deletion_seed"])[cols].sum()
     km = per_seed.groupby("aoi").mean() / 1000
     ways = strata.groupby("aoi")[["ways", "deleted"]].sum()
     out = pd.DataFrame(
@@ -416,6 +448,7 @@ def roads(rows: pd.DataFrame, strata: pd.DataFrame) -> pd.DataFrame:
             "deleted_ways": ways["deleted"],
             "deleted_km": km["deleted_m"],
             "absent_km": km["absent_m"],
+            "absent_far_km": km["absent_far_m"],
         }
     )
     out.loc["total"] = out.sum()
@@ -452,29 +485,12 @@ def _fmt3(v: float) -> str:
     return _fmt(v, 3)
 
 
-def tables(m: DictConfig, rec, rd, cls, aoi) -> dict[str, str]:
-    """The marked E-A6 tables of `docs/report.md`."""
+def _recovery_table(rec: pd.DataFrame, outcomes: dict) -> str:
     from orx.data.card import md
 
-    arms = list(m.report.arms)
-    digits = [OUTCOMES[o][3] for o in rec["outcome"]]
+    digits = [outcomes[o][3] for o in rec["outcome"]]
     diff = [" minus " in a for a in rec["arm"]]
-    bodies = {}
-    bodies[f"{m.name}: missing roads"] = md(
-        pd.DataFrame(
-            {
-                "AOI": rd["aoi"].str.capitalize(),
-                "Test chips": rd["chips"].map("{:,.0f}".format),
-                "Valid km²": rd["valid_km2"].map("{:.1f}".format),
-                "Centerline km": rd["gt_km"].map("{:,.1f}".format),
-                "Ways in the test region": rd["ways"].map("{:,.0f}".format),
-                "Deleted ways": rd["deleted_ways"].map("{:,.0f}".format),
-                "Deleted road km": rd["deleted_km"].map("{:,.1f}".format),
-                "Absent road km": rd["absent_km"].map("{:,.1f}".format),
-            }
-        )
-    )
-    bodies[f"{m.name}: recovery"] = md(
+    return md(
         pd.DataFrame(
             {
                 "Outcome": rec["outcome"],
@@ -495,6 +511,34 @@ def tables(m: DictConfig, rec, rd, cls, aoi) -> dict[str, str]:
             }
         )
     )
+
+
+def tables(m: DictConfig, rec, rd, cls, aoi, split=None) -> dict[str, str]:
+    """The marked E-A6 tables of `docs/report.md`. `split` holds the recovery of the absent
+    roads split at `far_m`."""
+    from orx.data.card import md
+
+    arms = list(m.report.arms)
+    far = float(m.missing.get("far_m") or m.missing.buffer_m)
+    bodies = {}
+    bodies[f"{m.name}: missing roads"] = md(
+        pd.DataFrame(
+            {
+                "AOI": rd["aoi"].str.capitalize(),
+                "Test chips": rd["chips"].map("{:,.0f}".format),
+                "Valid km²": rd["valid_km2"].map("{:.1f}".format),
+                "Centerline km": rd["gt_km"].map("{:,.1f}".format),
+                "Ways in the test region": rd["ways"].map("{:,.0f}".format),
+                "Deleted ways": rd["deleted_ways"].map("{:,.0f}".format),
+                "Deleted road km": rd["deleted_km"].map("{:,.1f}".format),
+                "Absent road km": rd["absent_km"].map("{:,.1f}".format),
+                f"Absent road km beyond {far:g} m": rd["absent_far_km"].map("{:,.1f}".format),
+            }
+        )
+    )
+    bodies[f"{m.name}: recovery"] = _recovery_table(rec, OUTCOMES)
+    if split is not None:
+        bodies[f"{m.name}: absent roads by distance"] = _recovery_table(split, split_outcomes(m))
     bodies[f"{m.name}: road classes"] = md(
         pd.DataFrame(
             {
@@ -528,11 +572,18 @@ def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     rows, classes = load_runs(m, "chips"), load_runs(m, "classes")
     arms = list(m.report.arms)
     rec = recovery(rows, m)
+    near = rows.assign(
+        absent_near_m=rows["absent_m"] - rows["absent_far_m"],
+        absent_near_match_m=rows["absent_match_m"] - rows["absent_far_match_m"],
+    )
+    split = recovery(near, m, split_outcomes(m))
     rd, cls, aoi = roads(rows, strata), by_class(classes, strata, arms), per_aoi(rows, arms)
-    for name, df in {"recovery": rec, "roads": rd, "classes": cls, "aoi": aoi}.items():
+    frames = {"recovery": rec, "absent": split, "roads": rd, "classes": cls, "aoi": aoi}
+    for name, df in frames.items():
         df.to_csv(out / f"{name}.csv", index=False, lineterminator="\n", float_format="%.6g")
     doc = doc or repo_root() / "docs" / "report.md"
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")
-        doc.write_text(fill(text, tables(m, rec, rd, cls, aoi)), encoding="utf-8", newline="\n")
+        bodies = tables(m, rec, rd, cls, aoi, split)
+        doc.write_text(fill(text, bodies), encoding="utf-8", newline="\n")
     return rec, aoi

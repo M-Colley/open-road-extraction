@@ -11,6 +11,9 @@ missing:
   buffer_m: 5.0 # conflation: candidates lie farther than this from every remaining way
   tolerance_m: 5.0 # a line part within this distance of a geometry matches it
   min_length_m: 10.0 # connected candidate pieces shorter than this are dropped
+  # Exploratory (post hoc, docs/progress.md, Phase 4 open issue 2): the absent roads farther than
+  # this from every way, which separates roads that OSM lacks from offset OSM roads.
+  far_m: 10.0
 report:
   kind: missing # orx.conflate
   arms:
