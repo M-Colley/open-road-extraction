@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and ran 99 training runs on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and this support did not hold across runs. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
+Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and trained 111 models on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and six new models per arm replicated this support. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
 
 ## 1 Introduction
 
@@ -20,7 +20,7 @@ We built an open reimplementation and ran two tracks of experiments. Track A rep
 - RQ2: Which components from 2021 to 2026 improve road extraction under OSM supervision, measured against human labels?
 - RQ3: Does imagery to layered road features (drivable surface, lane lines, crosswalks, stop lines, arrows) yield more accurate lane-level geometry than the OSM to SUMO path?
 
-The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and this support did not hold with the training runs as the unit of analysis. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
+The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and a preregistered replication with six new runs per arm confirmed this support. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
 
 ## 2 Related Work
 
@@ -76,9 +76,9 @@ E-B6 measures lane counts and lane widths at stations every 5 m along the OSM wa
 
 ### 3.3 Training
 
-Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, and E-A2 and E-A4 ran one seed. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
+Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, E-A2 and E-A4 ran one seed, and E-A8 ran B0 and B0+M5 with six new seeds. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
 
-Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 59.3 of the agreed 250 GPU-hours: 7.5 for E-A1, 26.97 for E-A2 to E-A5 and E-A7, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 71.4 of the agreed 250 GPU-hours: 7.5 for E-A1, 39.05 for E-A2 to E-A5, E-A7, and E-A8, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
 
 ### 3.4 Measurements
 
@@ -96,9 +96,9 @@ T1 requires manual labels. The first annotator labels all 80 tiles in Label Stud
 
 We averaged each chip or tile metric over the seeds of a configuration. Paired comparisons used the Wilcoxon signed-rank test (Wilcoxon, 1945) across chips or tiles, with Holm correction (Holm, 1979) within each preregistered family. The matched-pairs rank-biserial correlation r (Kerby, 2014) serves as effect size. The 95% CIs of mean differences are BCa bootstrap intervals (Efron, 1987) with 10,000 resamples of spatial groups. The groups are zoom 15 tiles in Track A, groups of 3 × 3 blocks in T2, and single tiles in T1. H2d and H3a are non-inferiority tests with a margin of 0.02 in correctness and in tile mIoU. H3c requires a drop of at least 0.10 in line F1 at 3 px. Exploratory tests report unadjusted p-values.
 
-A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom.
+A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom. E-A8 repeated the run-level test of H2d with six new runs per arm and no correction.
 
-The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. The run-level re-analysis and E-A7 were registered in 59fc50a after the other results and before either ran. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
+The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. The run-level re-analysis and E-A7 were registered in 59fc50a after the other results and before either ran. E-A8 was registered in 1726441 before its first run. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
 
 ## 4 Results
 
@@ -395,6 +395,10 @@ Table 15. Outcome of each hypothesis of E-B1, E-B2, and E-B4 with the training r
 | H3c | 1 | 0 | not supported | not supported |  |
 <!-- /table -->
 
+### 4.12 Replication of Self-Training (E-A8)
+
+Six new runs per arm supported H2d at the run level (Table A25). B0+M5 exceeded B0 in tile completeness by 0.039 [0.026, 0.052] (t(9.7) = 6.61, p < .001, d = 3.82). This p also passes 0.05/12, the strictest Holm threshold of E-A3. Correctness rose by 0.040 [0.015, 0.066] and passed the non-inferiority check. The SDs of the runs were 0.009 for B0+M5 and 0.011 for B0 (E-A3: 0.005 and 0.010). At the chip level, the completeness gain of the new runs was 0.039 [0.034, 0.043] (r = 0.79, p < .001; Table A26). Pooled over nine runs per arm, the gain was 0.038 [0.029, 0.047] (exploratory, Table A27).
+
 ## 5 Discussion
 
 ### 5.1 Why Did the OSM Arm Fall Short of the Original Results?
@@ -405,7 +409,7 @@ A second explanation is the road width. Both arms predicted wider roads than the
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
-Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Its completeness gain missed the Holm-adjusted threshold at the run level, so it needs more runs to confirm. Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060 at both levels of analysis. With 10% of the human labels, fine-tuning closed 64% of the IoU difference and 46% of the APLS difference between B0 and the model trained on all human labels (E-A7). Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
+Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Its completeness gain held across six new runs per arm (E-A8). Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060 at both levels of analysis. With 10% of the human labels, fine-tuning closed 64% of the IoU difference and 46% of the APLS difference between B0 and the model trained on all human labels (E-A7). Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
 
 Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder of the pilot reached the validation APLS of B0, and the Satlas encoder lowered APLS (H2a). A potential explanation is that label noise limits what a stronger encoder can learn. Another explanation is our budget of 20,000 steps of batch 8, which may be too short for ViT encoders with DPT heads. The clDice loss also lowered APLS at the chip level (H2b). Shit et al. (2021) designed this loss to preserve connectivity. One potential explanation is that clDice enforces the connectivity of the OSM label skeletons, which also contain the omissions and offsets of OSM. The most important implication for practitioners is therefore to improve the labels: one round of self-training and a small set of human labels from the target region.
 
@@ -425,7 +429,7 @@ Synthetic scenes alone transferred poorly to real imagery. S layered reached a t
 
 ### 5.6 What Do Three Training Runs Support?
 
-Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support. The effects that held were large relative to the SDs of the runs: H3a, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
+Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support with three runs per arm, and E-A8 restored H2d. The effects that held were large relative to the SDs of the runs: H3a, H2d in E-A8, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
 
 ## 6 Limitations
 
@@ -433,13 +437,13 @@ Our training data are small compared with those of Bonafilia et al. (2019). E-A1
 
 The test labels of T2 are automatic and partial. Labeled lane lines occur in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. The validation split holds crossings and stop lines in 1 block each, so checkpoint selection depended on single validation blocks. Over the last eight validations of R layered seed 0, the validation mIoU ranged from 0.381 to 0.606, and the crossing IoU ranged from 0.033 to 0.957. T1 was not annotated as of 2026-12-12. H3d and every test on gold labels therefore remain open.
 
-Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. With three runs per arm, H2d and H3b lost their support at the run level. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. We ran no a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds followed from the compute budget.
+Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. With three runs per arm, H3b lost its support at the run level. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. E-A8 was the only experiment with an a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds of the other experiments followed from the compute budget.
 
 Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes false positives and real roads without human labels. The CARLA check covered loading the export, the lane counts and widths, and a car resting on the road. Driving behavior on the exported network remains untested.
 
 ## 7 Conclusion
 
-We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 99 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level, and only H3a held across training runs. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads exceeded the recall of roads absent from OSM by a factor of 3.5 to 3.9. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H2d and H3b.
+We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 111 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level. H3a held across training runs, and H2d held in a preregistered replication. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads was 3.5 to 3.9 times the recall of roads absent from OSM. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H3b.
 
 ## Open Science
 
@@ -979,6 +983,44 @@ Table A23. Test chip metrics of the E-A7 arms per AOI.
 | Human labels | Vegas | 187 | 0.517 | 0.853 | 0.763 |
 <!-- /table -->
 
+### A.8 E-A8: Replication of H2d
+
+Table A24. Mean chip metrics of B0 and B0+M5 with seeds 3 to 8 on the test chips with block bootstrap 95% CIs.
+
+<!-- table: e_a8: chip metrics -->
+| Arm | Runs | IoU | Relaxed F1 | clDice | APLS |
+|---|---|---|---|---|---|
+| B0 | 6 | 0.233 [0.214, 0.253] | 0.428 [0.395, 0.464] | 0.410 [0.380, 0.444] | 0.286 [0.252, 0.324] |
+| B0+M5 | 6 | 0.249 [0.232, 0.266] | 0.475 [0.444, 0.510] | 0.474 [0.444, 0.505] | 0.331 [0.298, 0.369] |
+<!-- /table -->
+
+Table A25. Run-level test of H2d with seeds 3 to 8, the confirmatory test of E-A8. The family holds one test, so p is unadjusted.
+
+<!-- table: e_a8: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| H2d | B0+M5 vs B0 | Completeness | superiority | 6 vs 6 | 0.009 vs 0.011 | 0.039 [0.026, 0.052] | 6.61 | 9.7 | < .001 | Holm | favors B0+M5 | favors B0+M5 |
+| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 6 vs 6 | 0.010 vs 0.024 | 0.040 [0.015, 0.066] | 3.74 | 6.7 |  | Holm | non-inferior | non-inferior |
+<!-- /table -->
+
+Table A26. Chip-level test of H2d with seeds 3 to 8, a secondary analysis of E-A8. The family holds one test, so p is unadjusted.
+
+<!-- table: e_a8: tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H2d | B0+M5 vs B0 | Completeness | superiority | 881 | 86 | 0.039 [0.034, 0.043] | 0.032 | 38000 | < .001 | 0.79 | favors B0+M5 |
+| H2d | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 868 | 99 | 0.039 [0.031, 0.046] | 0.026 | 68042 |  | 0.62 | non-inferior |
+<!-- /table -->
+
+Table A27. Exploratory run-level comparison of B0+M5 and B0 over seeds 0 to 8.
+
+<!-- table: e_a8_pooled: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | B0+M5 vs B0 | Completeness | superiority | 9 vs 9 | 0.008 vs 0.010 | 0.038 [0.029, 0.047] | 8.91 | 15.1 | < .001 | exploratory | favors B0+M5 | favors B0+M5 |
+|  | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 9 vs 9 | 0.012 vs 0.022 | 0.043 [0.025, 0.061] | 5.12 | 12.2 | < .001 | exploratory | non-inferior | non-inferior |
+<!-- /table -->
+
 ## Appendix B: Track B
 
 ### B.1 E-B1, E-B2, and E-B4
@@ -1404,9 +1446,9 @@ The deviations follow `docs/preregistration.md`.
 
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours. E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU.
+E-A1 used 7.5 GPU-hours. E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
 
-Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 per experiment.
+Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment.
 
 <!-- table: phase3: compute -->
 | Experiment | Stages | GPU-hours | CPU hours |
@@ -1419,7 +1461,8 @@ Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 per experiment.
 | E-A3 M7 | 1 | 0.00 | 0.87 |
 | E-A5 | 2 | 1.70 | 0.00 |
 | E-A7 | 2 | 2.20 | 0.00 |
-| Total | 17 | 26.97 | 0.87 |
+| E-A8 | 3 | 12.09 | 0.00 |
+| Total | 20 | 39.05 | 0.87 |
 <!-- /table -->
 
 Table D2. GPU-hours and CPU hours of Track B per experiment.
@@ -1442,7 +1485,7 @@ Table D2. GPU-hours and CPU hours of Track B per experiment.
 
 ## Appendix E: Run-Level Re-Analysis
 
-Each table repeats the tests and exploratory comparisons of one matrix with the training runs as the unit (Section 3.6). Runs gives the number of runs per arm, and SD of runs gives the SD of the run values of each arm. The p column holds Holm-adjusted p-values for the Holm family and unadjusted p-values for exploratory comparisons. The last column repeats the chip-level result.
+Each table repeats the tests and exploratory comparisons of one matrix with the training runs as the unit (Section 3.6). Runs gives the number of runs per arm, and SD of runs gives the SD of the run values of each arm. The p column holds Holm-adjusted p-values for the Holm family and unadjusted p-values for exploratory comparisons. The last column repeats the chip-level result. Appendix A.8 holds the run-level tests of E-A8.
 
 Table E1. Run-level tests of H1 on tile IoU (E-A1).
 

@@ -1,0 +1,74 @@
+{
+  "teacher": "p3_b0",
+  "seed": 7,
+  "teacher_config_hash": "1c3120bce3343d3b",
+  "base": "osm_now_fixed",
+  "params": {
+    "tau_low": 0.25,
+    "gsd": 0.6,
+    "half_width_m": 1.5,
+    "ignore_factor": 0.0,
+    "min_dist_m": 3.0,
+    "min_len_m": 30.0
+  },
+  "tau_candidates": [
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "tau_high": 0.5,
+  "val_table": [
+    {
+      "tau_high": 0.5,
+      "ref_len": 1478306,
+      "ref_matched": 737460,
+      "ext_len": 1904896,
+      "ext_matched": 735514,
+      "completeness": 0.498854770257308,
+      "correctness": 0.38611766731622094,
+      "relaxed_f1": 0.4353053994527763
+    },
+    {
+      "tau_high": 0.6,
+      "ref_len": 1478306,
+      "ref_matched": 719150,
+      "ext_len": 1847302,
+      "ext_matched": 717343,
+      "completeness": 0.4864689719178573,
+      "correctness": 0.38831928942858285,
+      "relaxed_f1": 0.431888021024516
+    },
+    {
+      "tau_high": 0.7,
+      "ref_len": 1478306,
+      "ref_matched": 694045,
+      "ext_len": 1778427,
+      "ext_matched": 692882,
+      "completeness": 0.46948669625909656,
+      "correctness": 0.38960384654528973,
+      "relaxed_f1": 0.42583130333919494
+    },
+    {
+      "tau_high": 0.8,
+      "ref_len": 1478306,
+      "ref_matched": 640069,
+      "ext_len": 1663951,
+      "ext_matched": 640642,
+      "completeness": 0.43297463448027673,
+      "correctness": 0.38501253943175007,
+      "relaxed_f1": 0.40758747532320966
+    },
+    {
+      "tau_high": 0.9,
+      "ref_len": 1478306,
+      "ref_matched": 599075,
+      "ext_len": 1584403,
+      "ext_matched": 601252,
+      "completeness": 0.4052442457786142,
+      "correctness": 0.37948173539181634,
+      "relaxed_f1": 0.3919400996924988
+    }
+  ]
+}

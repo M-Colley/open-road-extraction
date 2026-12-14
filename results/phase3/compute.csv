@@ -16,3 +16,6 @@ e_a5_train,E-A5,gpu,orx ablate --matrix e_a5 --stage train,fe3cf8e,2026-12-07 09
 e_a5_eval,E-A5,gpu,orx ablate --matrix e_a5 --stage eval,fe3cf8e,2026-12-07 10:52:18,2026-12-07 11:18:07,1549,0,
 e_a7_train,E-A7,gpu,orx ablate --matrix e_a7 --stage train,792eecd to e5b1bb6,2026-12-12 20:42:29,2026-12-12 22:43:56,7287,0,seeds 1 and 2 started at e5b1bb6; it changed no training code
 e_a7_eval,E-A7,gpu,orx ablate --matrix e_a7 --stage eval,e5b1bb6,2026-12-12 22:44:27,2026-12-12 22:54:59,632,0,
+e_a8_train,E-A8,gpu,orx ablate --matrix e_a8 --stage train,1726441,2026-12-13 09:01:49,2026-12-13 18:37:22,34533,1,B0 seed 8 failed at 18:37 with Windows error 1455 (paging file too small) in a DataLoader worker; B0+M5 seed 8 then lacked its teacher; other workloads shared the machine
+e_a8_train_retry,E-A8,gpu,orx ablate --matrix e_a8 --stage train,1726441,2026-12-13 18:38:45,2026-12-13 20:33:00,6855,0,B0 seed 8 resumed from last.ckpt at step 1000; B0+M5 seed 8 trained
+e_a8_eval,E-A8,gpu,orx ablate --matrix e_a8 --stage eval,1726441,2026-12-13 20:33:00,2026-12-13 21:08:22,2122,0,

@@ -510,7 +510,7 @@ On 2026-12-12 the user asked for three additions after a review of the implement
 
 ### Open issues
 
-1. H2d and H3b need more runs per arm before the run-level tests can decide them.
+1. H2d and H3b need more runs per arm before the run-level tests can decide them. E-A8 decided H2d on 2026-12-13.
 2. mechcheck 0.3.0 STA001 recomputes a p-value labeled as Holm-adjusted from its test statistic and reports a mismatch. M-Colley/mechcheck#25 skips such p-values in both engines and adds six tests to each suite. It is open as of 2026-12-12.
 
 
@@ -520,4 +520,19 @@ On 2026-12-13 the user approved new runs to decide H2d with the runs as the unit
 
 | Step | Command | Outcome |
 |---|---|---|
-| Preregistration | `docs/preregistration.md`, `configs/matrix/e_a8.yaml`, and `configs/matrix/e_a8_pooled.yaml`, committed and pushed before any E-A8 run started | E-A8 trains B0 and B0+M5 with seeds 3 to 8 and tests H2d with Welch's t-test over the six runs per arm (two-sided, α = 0.05). The a priori power is 0.87 at the lower CI bound of the E-A3 difference, 0.0154. The pooled analysis of seeds 0 to 8 is exploratory. |
+| Preregistration | `docs/preregistration.md`, `configs/matrix/e_a8.yaml`, and `configs/matrix/e_a8_pooled.yaml` (1726441, pushed at 09:01:35 before any E-A8 run started; CI run 49090296364 passed) | E-A8 trains B0 and B0+M5 with seeds 3 to 8 and tests H2d with Welch's t-test over the six runs per arm (two-sided, α = 0.05). The a priori power is 0.87 at the lower CI bound of the E-A3 difference, 0.0154. The pooled analysis of seeds 0 to 8 is exploratory. |
+| Training | `orx ablate --matrix e_a8 --stage train` (1726441), 09:01:49 to 18:37:22 | Exit 1 after 34,533 s. Ten runs finished 20,000 steps. B0 took 2,249 to 3,020 s per run and B0+M5 took 3,501 to 4,561 s, against 1,228 to 3,425 s and 1,253 to 1,483 s in E-A3, because other workloads shared the machine. B0 seed 8 failed at 18:37:17 after step 1,449 in a DataLoader worker: `RuntimeError: Couldn't open shared file mapping: <torch_6704_1572694077_984>, error code: <1455>`. Windows error 1455 means that the paging file is too small. At 18:38, three other processes held 81.6 GB of committed memory, and the C: drive had 0.2 GB free. B0+M5 seed 8 then stopped with `RuntimeError: teacher run D:\orx\runs\p3_b0\seed8 has not finished training`. |
+| Retry | the same command with `TMP` and `TEMP` set to `D:/orx/tmp/tmp`, 18:38:45 to 20:33:00 | Exit 0 after 6,855 s. B0 seed 8 resumed from `last.ckpt` at step 1,000 (preregistration item 8) and finished in 2,844 s. B0+M5 seed 8 took 3,681 s. Over seeds 3 to 8, the best validation IoU ranged from 0.277 to 0.287 for B0 and from 0.285 to 0.292 for B0+M5. |
+| Evaluation | `orx ablate --matrix e_a8 --stage eval`, 20:33:00 to 21:08:22 | Exit 0 after 2,122 s. Each of the 12 runs has validation and test evaluations of its best checkpoint. |
+| Reports | `orx report --matrix e_a8` and `orx report --matrix e_a8_pooled` on the CPU (`CUDA_VISIBLE_DEVICES=`) | 13 s each. In the confirmatory test, B0+M5 exceeds B0 in tile completeness by 0.039 [0.026, 0.052] (Welch t(9.7) = 6.61, p = 7.0 × 10⁻⁵, d = 3.82), and its correctness passes the non-inferiority check with 0.040 [0.015, 0.066]. H2d replicates (preregistration item 5). The p-value also lies below 0.05/12. The chip-level test gives 0.039 [0.034, 0.043] (r = 0.79, p < .001). The exploratory analysis of nine runs per arm gives 0.038 [0.029, 0.047]. The SDs of the run values are 0.009 for B0+M5 and 0.011 for B0, against 0.005 and 0.010 in E-A3. |
+| Report text | `docs/report.md` and `README.md`, edited with the scratch scripts `patch_ea8.py` and `patch_ea8_trim.py` | Section 4.12 and Tables A24 to A27 report E-A8. The Abstract (150 words), the Introduction, Sections 3.3, 3.6, 4.11, 5.2, and 5.6, the Limitations, the Conclusion (149 words), and Appendices D and E state the replication. The main text holds 11,988 words with tables. mechcheck 0.3.0 reports 0 errors and 0 warnings for both files, with 26 notes for the report and 5 for the README. |
+
+### Decisions and deviations
+
+1. E-A8 used 12.09 GPU-hours: 11.50 for training, including the failed first attempt, and 0.59 for evaluation. The preregistration estimated 5 to 6 GPU-hours from the E-A3 run times. The runs took two to three times as long as in E-A3, because other workloads shared the machine. The project has used 71.4 of the 250 GPU-hours.
+2. The retry set `TMP` and `TEMP` to the D: drive, because the C: drive had 0.2 GB free after the failure. The setting changes no computation.
+
+### Open issues
+
+1. H3b needs more runs per arm before the run-level test can decide it.
+2. Windows error 1455 can recur while other processes hold most of the committed memory of the machine. A failed run resumes from its checkpoint.
