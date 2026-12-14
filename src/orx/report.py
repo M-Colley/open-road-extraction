@@ -45,10 +45,10 @@ def collect(m: DictConfig) -> int:
     """Copy outputs of finished runs into `results/runs`. Returns the number of runs copied.
 
     The E-A6 outputs (`missing_*`) are copied, but not the graphs and candidates, which derive
-    from SpaceNet imagery and OSM. The M7 grid search of an experiment (`m7_*`) goes to
-    `results/runs/<name>/`. For a run with
-    M5 targets, the settings and the tau_high table of its label set (from the run's saved
-    `config.yaml`) go to the run as `pseudo.json`.
+    from SpaceNet imagery and OSM. The M7 grid searches of an experiment (`m7_*`, or `m7w_*` for
+    the tag `m7w`) go to `results/runs/<name>/`. For a run with M5 targets, the settings and the
+    tau_high table of its label set (from the run's saved `config.yaml`) go to the run as
+    `pseudo.json`.
     """
     n = 0
     for exp, seed in runs(m):
@@ -68,7 +68,7 @@ def collect(m: DictConfig) -> int:
         for f in files:
             if f.is_file():
                 shutil.copy2(f, dst / f.name)
-        for f in sorted((runs_dir() / name).glob("m7_*")):
+        for f in sorted((runs_dir() / name).glob("m7*_*")):
             shutil.copy2(f, dst.parent / f.name)
         logs = sorted((src / "logs").glob("version_*/metrics.csv"))
         if logs:

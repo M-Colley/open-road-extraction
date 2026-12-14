@@ -6,15 +6,15 @@ another matrix file. Training runs seed by seed, so the first seed of every expe
 first. Evaluation covers the targets in `eval_targets` of the matrix, or else every target in
 each experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the
 experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and
-evaluates every target with the tuned settings (outputs tagged `m7`). The `missing` stage runs
-E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`). The `lanes` and `export`
-stages run E-B6 for a matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`),
-and `carla` checks the export in CARLA (`orx.carla_check`). `zeroshot` runs E-B5
-(`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and eval stages skip
-experiments with `zeroshot: true`.
-Finished runs and
-evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
-is logged and the batch continues.
+evaluates every target with the tuned settings (outputs tagged `m7`). A matrix may set another
+grid of the same thresholds (`m7_grid`) and another tag and file prefix (`m7_tag`). The
+`missing` stage runs E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`).
+The `lanes` and `export` stages run E-B6 for a matrix with `lanes` and `export` sections
+(`orx.lanes`, `orx.export`), and `carla` checks the export in CARLA (`orx.carla_check`).
+`zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and
+eval stages skip experiments with `zeroshot: true`. Finished runs and evaluations are skipped,
+and an interrupted run resumes from its last checkpoint. A failed step is logged and the batch
+continues.
 """
 
 from __future__ import annotations
@@ -105,14 +105,16 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
     if "m7" in stages:
         from orx.evaluate import tune_graph
 
+        tag = str(m.get("m7_tag") or "m7")
+        grid = OmegaConf.to_container(m.m7_grid) if m.get("m7_grid") else None
         for exp in m.get("m7") or []:
             cfg = load_config(exp)
             try:
-                params = tune_graph(cfg, m.seeds, device=device)
+                params = tune_graph(cfg, m.seeds, device=device, grid=grid, name=tag)
                 cfg.eval.graph = {**(cfg.eval.graph or {}), "apls": True, "postprocess": params}
                 for seed in m.seeds:
                     for target in cfg.eval.targets:
-                        evaluate(cfg, int(seed), target=target, device=device, tag="m7")
+                        evaluate(cfg, int(seed), target=target, device=device, tag=tag)
             except Exception:
                 log.exception("m7 failed: %s", exp)
                 failed.append(f"m7 {exp}")

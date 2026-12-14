@@ -268,21 +268,26 @@ def tune_graph(
     force: bool = False,
     device: str | None = None,
     workers: int | None = None,
+    grid: dict | None = None,
+    name: str = "m7",
 ) -> dict:
-    """M7: the `GRAPH_GRID` point with the highest mean tile APLS on `target`, averaged over seeds.
+    """M7: the grid point with the highest mean tile APLS on `target`, averaged over seeds.
 
-    Writes `m7_<target>_<ckpt>.json` (the chosen point and the grid means) and
-    `m7_<target>_<ckpt>_tiles.csv` (APLS per seed, tile, and grid point) in the experiment
+    The grid is `GRAPH_GRID` unless `grid` gives other values for the same three thresholds.
+    Writes `<name>_<target>_<ckpt>.json` (the chosen point and the grid means) and
+    `<name>_<target>_<ckpt>_tiles.csv` (APLS per seed, tile, and grid point) in the experiment
     directory. Returns the keyword arguments of `orx.graph.postprocess`.
     """
     from orx.metrics import tile_apls_grid
 
+    axes = {k: tuple(float(x) for x in v) for k, v in (grid or GRAPH_GRID).items()}
+    if set(axes) != set(GRAPH_GRID):
+        raise ValueError(f"an M7 grid needs exactly the thresholds {sorted(GRAPH_GRID)}")
+    axes = {k: axes[k] for k in GRAPH_GRID}
     exp_dir = runs_dir() / cfg.name
-    out_json = exp_dir / f"m7_{target}_{ckpt}.json"
+    out_json = exp_dir / f"{name}_{target}_{ckpt}.json"
     s = settings(cfg)
-    grid = [
-        dict(zip(GRAPH_GRID, v, strict=True)) | GRAPH_FIXED for v in product(*GRAPH_GRID.values())
-    ]
+    grid = [dict(zip(axes, v, strict=True)) | GRAPH_FIXED for v in product(*axes.values())]
     key = {"seeds": [int(x) for x in seeds], "grid": grid, "settings": s}
     if out_json.is_file() and not force:
         old = json.loads(out_json.read_text())
@@ -299,8 +304,8 @@ def tune_graph(
         frames.append(pd.DataFrame(rows).assign(seed=seed))
     df = pd.concat(frames, ignore_index=True)
     exp_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(exp_dir / f"m7_{target}_{ckpt}_tiles.csv", index=False, lineterminator="\n")
-    names = list(GRAPH_GRID)
+    df.to_csv(exp_dir / f"{name}_{target}_{ckpt}_tiles.csv", index=False, lineterminator="\n")
+    names = list(axes)
     means = df.groupby(["seed", *names])["apls"].mean().groupby(names).mean()
     best = means.idxmax()  # the first maximum in grid order
     params = dict(zip(names, (float(v) for v in best), strict=True)) | GRAPH_FIXED
