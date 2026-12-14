@@ -19,3 +19,4 @@ e_a7_eval,E-A7,gpu,orx ablate --matrix e_a7 --stage eval,e5b1bb6,2026-12-12 22:4
 e_a8_train,E-A8,gpu,orx ablate --matrix e_a8 --stage train,1726441,2026-12-13 09:01:49,2026-12-13 18:37:22,34533,1,B0 seed 8 failed at 18:37 with Windows error 1455 (paging file too small) in a DataLoader worker; B0+M5 seed 8 then lacked its teacher; other workloads shared the machine
 e_a8_train_retry,E-A8,gpu,orx ablate --matrix e_a8 --stage train,1726441,2026-12-13 18:38:45,2026-12-13 20:33:00,6855,0,B0 seed 8 resumed from last.ckpt at step 1000; B0+M5 seed 8 trained
 e_a8_eval,E-A8,gpu,orx ablate --matrix e_a8 --stage eval,1726441,2026-12-13 20:33:00,2026-12-13 21:08:22,2122,0,
+e_a3_m7w,E-A3 M7 wider grid,cpu,orx ablate --matrix e_a3_m7w --stage m7,5f6c17b,2026-12-14 18:27:45,2026-12-14 19:20:24,3159,0,exploratory (Appendix A.10); CPU only on cached probabilities; the code of 5f6c17b ran before its commit

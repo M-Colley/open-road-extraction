@@ -189,7 +189,7 @@ Table 5. Hypothesis tests of E-A3 on the test chips. Each mean difference is the
 
 No encoder of the pilot reached the validation APLS of the ResNet-34 in B0 (Table 3). ConvNeXt-T came closest at 0.311 and became M1. With seed 0, DINOv2 and DINOv3 lowered test APLS by 0.095 and 0.105. Over three seeds, B0+M1 lowered IoU by 0.010 and APLS by 0.035 in the exploratory tests. B0 with BatchNorm in place of GroupNorm lowered test IoU by 0.006 [-0.011, -0.002] and APLS by 0.009 [-0.016, -0.003] with seed 0.
 
-Graph post-processing (M7) raised test APLS by 0.017 [0.015, 0.019] for B0 and by 0.012 [0.011, 0.014] for B0+M5 in the exploratory tests. Both configurations chose the smallest spur length, the largest gap, and the largest angle of the preregistered grid. Figure 1 compares B0 and B0+M5 on eight test chips.
+Graph post-processing (M7) raised test APLS by 0.017 [0.015, 0.019] for B0 and by 0.012 [0.011, 0.014] for B0+M5 in the exploratory tests. Both chose a corner of the preregistered grid. A wider grid added 0.007 [0.004, 0.010] and 0.003 [0.001, 0.005], respectively (Appendix A.10). Figure 1 compares B0 and B0+M5 on eight test chips.
 
 ![Figure 1](../results/e_a3/figures/qualitative_grid.jpg)
 
@@ -1075,6 +1075,30 @@ Table A31. Secondary pixel metrics and widths of the OSM and the DeepGlobe arms 
 | DeepGlobe | Khartoum | 0.356 ± 0.028 | 0.843 ± 0.016 | 0.415 ± 0.033 | 13.681 ± 0.817 | 19.788 ± 0.000 |
 <!-- /table -->
 
+### A.10 M7 on a Wider Grid
+
+Both configurations of E-A3 chose a corner of the preregistered M7 grid: s = 5 m, g = 25 m, and a = 45 degrees (Section 4.2). We therefore searched a wider grid on the same validation chips and seeds: s in {0, 2.5, 5} m, g in {25, 50, 100} m, and a in {45, 60, 90} degrees. The grid keeps the old corner, so its validation maximum is at least the preregistered one. We added this analysis after E-A3, so its tests are exploratory.
+
+B0 chose s = 0 m, g = 50 m, and a = 90 degrees, and its mean validation APLS rose from 0.338 to 0.347. B0+M5 chose s = 0 m, g = 50 m, and a = 60 degrees, and its mean validation APLS rose from 0.363 to 0.365. A spur length of 0 m removes no spurs. Both gaps lie inside the grid. The angle of B0 lies at the edge of the grid again. From 60 to 90 degrees, its validation APLS rose by 0.001. On the test chips, the wider grid raised APLS by 0.007 [0.004, 0.010] for B0 (W = 107384, p < .001, r = 0.37) and by 0.003 [0.001, 0.005] for B0+M5 (W = 120455, p < .001, r = 0.26; Table A32). With the runs as the unit, the gain of B0 held at 0.007 [0.002, 0.012] (t(2.0) = 5.97, p = .027). We found no statistically significant difference in test APLS between the two grids for B0+M5 at the run level, with 0.003 [-0.001, 0.006] (t(2.0) = 3.59, p = .070; Table A33).
+
+Table A32. Exploratory tests of M7 on the wider grid (m7w) against the preregistered grid (m7) on test APLS, with unadjusted p-values.
+
+<!-- table: e_a3_m7w: exploratory tests -->
+| Hypothesis | Comparison | Metric | Check | Pairs | Dropped | Mean difference [95% CI] | Median difference | W | p | r | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | B0 (m7w) vs B0 (m7) | APLS | superiority | 881 | 86 | 0.007 [0.004, 0.010] | 0.004 | 107384 | < .001 | 0.37 | favors B0 (m7w) |
+|  | B0+M5 (m7w) vs B0+M5 (m7) | APLS | superiority | 881 | 86 | 0.003 [0.001, 0.005] | 0.001 | 120455 | < .001 | 0.26 | favors B0+M5 (m7w) |
+<!-- /table -->
+
+Table A33. Exploratory run-level tests of M7 on the wider grid against the preregistered grid on test APLS.
+
+<!-- table: e_a3_m7w: seed-level tests -->
+| Hypothesis | Comparison | Metric | Check | Runs | SD of runs | Mean difference [95% CI] | t | df | p | Family | Result | Chip-level result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|  | B0 (m7w) vs B0 (m7) | APLS | superiority | 3 paired | 0.004 vs 0.005 | 0.007 [0.002, 0.012] | 5.97 | 2.0 | .027 | exploratory | favors B0 (m7w) | favors B0 (m7w) |
+|  | B0+M5 (m7w) vs B0+M5 (m7) | APLS | superiority | 3 paired | 0.004 vs 0.003 | 0.003 [-0.001, 0.006] | 3.59 | 2.0 | .070 | exploratory | n.s. | favors B0+M5 (m7w) |
+<!-- /table -->
+
 ## Appendix B: Track B
 
 ### B.1 E-B1, E-B2, and E-B4
@@ -1516,7 +1540,8 @@ Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment
 | E-A5 | 2 | 1.70 | 0.00 |
 | E-A7 | 2 | 2.20 | 0.00 |
 | E-A8 | 3 | 12.09 | 0.00 |
-| Total | 20 | 39.05 | 0.87 |
+| E-A3 M7 wider grid | 1 | 0.00 | 0.88 |
+| Total | 21 | 39.05 | 1.75 |
 <!-- /table -->
 
 Table D2. GPU-hours and CPU hours of Track B per experiment.
