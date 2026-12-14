@@ -34,6 +34,9 @@ labels:
   max_width_m: 40.0
   ignore_factor: 2.0 # noise-aware targets ignore pixels out to this multiple of the half width
   sets: [human_fixed, osm_date_fixed, osm_date_noise, osm_now_fixed, osm_now_noise]
+  # Extra evaluation sets {set: road width in m} from the SpaceNet centerlines. human_w12 has the
+  # width of Singh et al. (2018): 40 px at 0.3 m, about 12 m (exploratory re-analysis of E-A1).
+  human_widths_m: {human_w12: 12.0}
 tile_filter: # OSM-supervised training only
   zoom: 15
   min_ways: 25

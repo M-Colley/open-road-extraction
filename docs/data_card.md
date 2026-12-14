@@ -63,6 +63,7 @@ Every label raster is uint8 with 1 for road, 0 for background, and 255 for ignor
 | Label set | Lines | Road width | Ignore band | Role |
 |---|---|---|---|---|
 | `human_fixed` | SpaceNet centerlines | 3.0 m | none | Validation and test labels |
+| `human_w12` | SpaceNet centerlines | 12.0 m | none | Test labels of the exploratory E-A1 re-analysis, at the width of Singh et al. (2018) |
 | `osm_now_fixed` | OSM at 2026-12-05 | 3.0 m | none | Training label of the reproduction |
 | `osm_date_fixed` | OSM at the imagery date | 3.0 m | none | Date-matched label (M4) |
 | `osm_now_noise` | OSM at 2026-12-05 | class aware | out to twice the half width | Noise-aware target (M3) |

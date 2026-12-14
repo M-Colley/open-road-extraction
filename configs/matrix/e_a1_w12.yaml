@@ -1,0 +1,14 @@
+# Exploratory re-analysis of E-A1 (post hoc): the SpaceNet test labels at 12 m, the width of
+# Singh et al. (2018), whose rasterization Bonafilia et al. (2019) followed. Only the pixel metrics
+# depend on the label width. The runs are the E-A1 runs.
+# orx ablate --matrix e_a1_w12 --stage eval evaluates; orx report --matrix e_a1_w12 analyzes.
+extends: e_a1
+report:
+  metrics: [iou, tile_iou_mean, precision, recall, pred_width_px, label_width_px]
+  targets: [vegas_w12, paris_w12, shanghai_w12, khartoum_w12]
+  tests:
+    - {a: osm, b: deepglobe, targets: [vegas_w12, paris_w12, shanghai_w12, khartoum_w12]}
+  reference:
+    iou:
+      osm: {vegas_w12: 0.425, paris_w12: 0.324, shanghai_w12: 0.249, khartoum_w12: 0.312}
+      deepglobe: {vegas_w12: 0.172, paris_w12: 0.161, shanghai_w12: 0.171, khartoum_w12: 0.184}

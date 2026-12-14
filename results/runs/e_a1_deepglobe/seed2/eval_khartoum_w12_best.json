@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 2,
+  "target": "khartoum_w12",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 248,
+  "iou": 0.39986605450021495,
+  "precision": 0.8433248253358989,
+  "recall": 0.4319552314541296,
+  "tile_iou_mean": 0.37067528989399656,
+  "completeness": 0.5026816952570182,
+  "correctness": 0.6804286533050568,
+  "relaxed_f1": 0.5782030887660516,
+  "quality": 0.40465613844095943,
+  "cldice": 0.7064663310789275,
+  "pred_width_px": 13.889152438135303,
+  "label_width_px": 19.787981201268842,
+  "relaxed_f1_tile_mean": 0.5248201442281023,
+  "cldice_tile_mean": 0.6394177835875012
+}

@@ -10,7 +10,7 @@ Road maps support humanitarian response, routing, and traffic simulation. OpenSt
 
 Humanitarian response, routing, and traffic simulation depend on road maps. OSM is an open map that volunteers create and edit (Haklay & Weber, 2008). Barrington-Leigh and Millard-Ball (2017) estimated that the OSM road map is more than 80% complete, with large differences between countries. OSM further stores a road as a centerline with tags, so lane geometry is missing even where the road exists. Road extraction from overhead imagery could close both gaps.
 
-Bonafilia et al. (2019) used OSM itself as training data. They trained a DLinkNet-34 (Zhou et al., 2018) on about 1.8 million zoom 15 tiles labeled with rasterized OSM roads. Tiles with fewer than 25 mapped roads were discarded, because sparsely mapped tiles often contain only major roads. Their OSM-trained model reached a higher IoU than a model trained on the human labels of DeepGlobe (Demir et al., 2018) on four SpaceNet cities (Van Etten et al., 2018) and on the Massachusetts roads (Mnih, 2013). Meta released the RapiD editor and the predicted roads. The model code and the weights remained unreleased.
+Bonafilia et al. (2019) used OSM itself as training data. They trained a DLinkNet-34 (Zhou et al., 2018) on about 1.8 million zoom 15 tiles labeled with rasterized OSM roads. Tiles with fewer than 25 mapped roads were discarded, because sparsely mapped tiles often contain only major roads. Their OSM-trained model reached a higher IoU than a model trained on the human labels of DeepGlobe (Demir et al., 2018) on four SpaceNet cities (Van Etten et al., 2018) and on the Massachusetts roads (Mnih, 2013). Meta released the predicted roads to the OSM community. The model code and the weights remained unreleased.
 
 Three questions therefore remain open. First, the OSM advantage has, to our knowledge, not been reproduced with open code and open data. Second, encoders, losses, and training schemes from 2021 to 2026 were developed with human labels, and their effect under OSM supervision is unknown. Third, driving simulation and lane-level navigation need lane lines, crossings, stop lines, and arrows, which OSM records at most as tags. Open aerial imagery at 8 to 10 cm and national open data now provide the resolution and the labels for such layers in some countries.
 
@@ -20,13 +20,13 @@ We built an open reimplementation and ran two tracks of experiments. Track A rep
 - RQ2: Which components from 2021 to 2026 improve road extraction under OSM supervision, measured against human labels?
 - RQ3: Does imagery to layered road features (drivable surface, lane lines, crosswalks, stop lines, arrows) yield more accurate lane-level geometry than the OSM to SUMO path?
 
-The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and a preregistered replication with six new runs per arm confirmed this support. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
+The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and a preregistered replication confirmed this support. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
 
 ## 2 Related Work
 
 ### 2.1 Road Extraction from Overhead Imagery
 
-Most road extraction methods segment road pixels and convert the mask into a graph. D-LinkNet won the road challenge of DeepGlobe 2018 (Demir et al., 2018) with a pretrained ResNet encoder (He et al., 2016), a LinkNet decoder (Chaurasia & Culurciello, 2017), and dilated convolutions in its center block (Zhou et al., 2018). Batra et al. (2019) improved road connectivity by learning the orientation of road segments jointly with their segmentation. Graph-based methods construct the road graph directly. RoadTracer grows the graph by an iterative search that a convolutional neural network guides (Bastani et al., 2018). Sat2Graph encodes the graph as a tensor that a segmentation network predicts (He et al., 2020), and SAM-Road adapts a promptable segmentation model to predict road graphs (Hetang et al., 2024).
+Most road extraction methods segment road pixels and convert the mask into a graph. D-LinkNet won the road challenge of DeepGlobe 2018 (Demir et al., 2018; zlckanata, 2018) with a pretrained ResNet encoder (He et al., 2016), a LinkNet decoder (Chaurasia & Culurciello, 2017), and dilated convolutions in its center block (Zhou et al., 2018). Batra et al. (2019) improved road connectivity by learning the orientation of road segments jointly with their segmentation. Graph-based methods construct the road graph directly. RoadTracer grows the graph by an iterative search that a convolutional neural network guides (Bastani et al., 2018). Sat2Graph encodes the graph as a tensor that a segmentation network predicts (He et al., 2020), and SAM-Road adapts a promptable segmentation model to predict road graphs (Hetang et al., 2024).
 
 Evaluation follows both views. SpaceNet released labeled satellite imagery with road centerlines and a challenge series (Van Etten et al., 2018). Its graph metric, the Average Path Length Similarity (APLS), compares shortest paths between the predicted and the reference graph. Pixel IoU and the relaxed completeness and correctness of Wiedemann et al. (1998) measure the overlap of masks and centerlines. These methods train on human labels, which exist for few regions.
 
@@ -40,7 +40,7 @@ Pretrained encoders now serve many dense prediction tasks. ConvNeXt modernized t
 
 ### 2.4 Lane-Level Maps from Aerial Imagery
 
-Lane-level maps add lane lines, crossings, stop lines, and arrows to the road graph. SkyScapes provides dense labels of lane markings and other urban classes in aerial images (Azimi et al., 2019). Liu et al. (2024) compared twelve segmentation models fine-tuned for lane marking extraction from aerial imagery. Büchner et al. (2023) predicted and aggregated lane graphs for urban automated driving. Simulators consume such networks. SUMO imports road networks from OSM with its converter netconvert (Lopez et al., 2018). The driving simulator Car Learning to Act (CARLA) loads road networks in the OpenDRIVE format (Dosovitskiy et al., 2017; Association for Standardization of Automation and Measuring Systems, n.d.). Marking labels usually require manual annotation. National open data such as the Dutch Basisregistratie Grootschalige Topografie (BGT) and the road markings of Rijkswaterstaat could replace part of this annotation. To our knowledge, no study has tested whether layered predictions trained on such labels yield better lane geometry than the OSM to SUMO path.
+Lane-level maps add lane lines, crossings, stop lines, and arrows to the road graph. SkyScapes provides dense labels of lane markings and other urban classes in aerial images (Azimi et al., 2019). Liu et al. (2024) compared twelve segmentation models fine-tuned for lane marking extraction from aerial imagery. Büchner et al. (2023) predicted and aggregated lane graphs for urban automated driving. Simulators consume such networks. SUMO imports road networks from OSM with its converter netconvert (Lopez et al., 2018). The driving simulator Car Learning to Act (CARLA) of Dosovitskiy et al. (2017) loads road networks in the OpenDRIVE format (Association for Standardization of Automation and Measuring Systems, n.d.; CARLA Team, n.d.). Marking labels usually require manual annotation. National open data such as the Dutch Basisregistratie Grootschalige Topografie (BGT) and the road markings of Rijkswaterstaat could replace part of this annotation. To our knowledge, no study has tested whether layered predictions trained on such labels yield better lane geometry than the OSM to SUMO path.
 
 ## 3 Method
 
@@ -78,7 +78,7 @@ E-B6 measures lane counts and lane widths at stations every 5 m along the OSM wa
 
 Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, E-A2 and E-A4 ran one seed, and E-A8 ran B0 and B0+M5 with six new seeds. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
 
-Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 71.4 of the agreed 250 GPU-hours: 7.5 for E-A1, 39.05 for E-A2 to E-A5, E-A7, and E-A8, and 24.83 for Track B (Appendix D). E-A6 used no GPU-hours.
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 71.7 of the agreed 250 GPU-hours: 7.8 for E-A1, 39.05 for E-A2 to E-A5, E-A7, and E-A8, and 24.83 for Track B (Appendix D).
 
 ### 3.4 Measurements
 
@@ -96,7 +96,7 @@ T1 requires manual labels. The first annotator labels all 80 tiles in Label Stud
 
 We averaged each chip or tile metric over the seeds of a configuration. Paired comparisons used the Wilcoxon signed-rank test (Wilcoxon, 1945) across chips or tiles, with Holm correction (Holm, 1979) within each preregistered family. The matched-pairs rank-biserial correlation r (Kerby, 2014) serves as effect size. The 95% CIs of mean differences are BCa bootstrap intervals (Efron, 1987) with 10,000 resamples of spatial groups. The groups are zoom 15 tiles in Track A, groups of 3 × 3 blocks in T2, and single tiles in T1. H2d and H3a are non-inferiority tests with a margin of 0.02 in correctness and in tile mIoU. H3c requires a drop of at least 0.10 in line F1 at 3 px. Exploratory tests report unadjusted p-values.
 
-A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom. E-A8 repeated the run-level test of H2d with six new runs per arm and no correction.
+A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom. E-A8 repeated the run-level test of H2d with six new runs per arm.
 
 The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. The run-level re-analysis and E-A7 were registered in 59fc50a after the other results and before either ran. E-A8 was registered in 1726441 before its first run. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
 
@@ -397,15 +397,15 @@ Table 15. Outcome of each hypothesis of E-B1, E-B2, and E-B4 with the training r
 
 ### 4.12 Replication of Self-Training (E-A8)
 
-Six new runs per arm supported H2d at the run level (Table A25). B0+M5 exceeded B0 in tile completeness by 0.039 [0.026, 0.052] (t(9.7) = 6.61, p < .001, d = 3.82). This p also passes 0.05/12, the strictest Holm threshold of E-A3. Correctness rose by 0.040 [0.015, 0.066] and passed the non-inferiority check. The SDs of the runs were 0.009 for B0+M5 and 0.011 for B0 (E-A3: 0.005 and 0.010). At the chip level, the completeness gain of the new runs was 0.039 [0.034, 0.043] (r = 0.79, p < .001; Table A26). Pooled over nine runs per arm, the gain was 0.038 [0.029, 0.047] (exploratory, Table A27).
+H2d held in six new runs per arm (Table A25). B0+M5 exceeded B0 in tile completeness by 0.039 [0.026, 0.052] (t(9.7) = 6.61, p < .001, d = 3.82). This p also passes 0.05/12, the strictest Holm threshold of E-A3. Correctness rose by 0.040 [0.015, 0.066] and passed the non-inferiority check. The SDs of the runs were 0.009 and 0.011 (E-A3: 0.005 and 0.010). At the chip level, the gain was 0.039 [0.034, 0.043] (r = 0.79, p < .001; Table A26). Pooled over nine runs per arm, the gain was 0.038 [0.029, 0.047] (exploratory, Table A27).
 
 ## 5 Discussion
 
 ### 5.1 Why Did the OSM Arm Fall Short of the Original Results?
 
-Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Kaiser et al. (2017) reported that large volumes of map labels can replace a large part of the manual labels. Our OSM configurations may hold too few labels for this effect. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
+Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Our OSM configurations may hold too few map labels for the effect that Kaiser et al. (2017) reported. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
 
-A second explanation is the road width. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px on the SpaceNet cities after training on 5 px lines, and the DeepGlobe arm predicted 13.4 to 18.5 px. The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. A third explanation is the test labels. We rasterized the SpaceNet centerlines as 3 m lines, and the line width of Singh et al. (2018), which Bonafilia et al. (2019) followed, is unverified. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
+A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). On Vegas, the OSM arm reached 0.389 (original 0.425) and the DeepGlobe arm 0.484 (original 0.172). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
@@ -433,11 +433,11 @@ Three runs per arm support only effects that are large relative to the spread be
 
 ## 6 Limitations
 
-Our training data are small compared with those of Bonafilia et al. (2019). E-A1 therefore tests the OSM advantage at the scale of SpaceNet, with 350 to 438 km² per OSM configuration. Additionally, the DeepGlobe test split comes from the labeled DeepGlobe training tiles, because the challenge never released its test masks.
+Our training data are small compared with those of Bonafilia et al. (2019). E-A1 therefore tests the OSM advantage at the scale of SpaceNet. Additionally, the DeepGlobe test split comes from the labeled DeepGlobe training tiles, because the challenge never released its test masks.
 
-The test labels of T2 are automatic and partial. Labeled lane lines occur in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. The validation split holds crossings and stop lines in 1 block each, so checkpoint selection depended on single validation blocks. Over the last eight validations of R layered seed 0, the validation mIoU ranged from 0.381 to 0.606, and the crossing IoU ranged from 0.033 to 0.957. T1 was not annotated as of 2026-12-12. H3d and every test on gold labels therefore remain open.
+The test labels of T2 are automatic and partial. Labeled lane lines occur in 51 test blocks, arrows in 21, stop lines in 7, and crossings in 1, where the crossing label covers 24 px. The validation split holds crossings and stop lines in 1 block each, so checkpoint selection depended on single validation blocks. Over the last eight validations of R layered seed 0, the validation mIoU ranged from 0.381 to 0.606 and the crossing IoU from 0.033 to 0.957. T1 was not annotated as of 2026-12-12. H3d and every test on gold labels therefore remain open.
 
-Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. With three runs per arm, H3b lost its support at the run level. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. E-A8 was the only experiment with an a priori power analysis. The numbers of chips and tiles followed from the datasets, and the numbers of seeds of the other experiments followed from the compute budget.
+Further, several results rest on few seeds. E-A2, E-A4, and E-B3 ran one seed per arm, and the selection of F used seed 0 alone. With three runs per arm, H3b lost its support at the run level. Runs with the same seed are not bit-identical: a stopped DeepGlobe run and its repeat reached a validation IoU of 0.474 and 0.457 after 1,000 steps. Only E-A8 had an a priori power analysis. The numbers of chips and tiles followed from the datasets, and the other numbers of seeds followed from the compute budget.
 
 Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes false positives and real roads without human labels. The CARLA check covered loading the export, the lane counts and widths, and a car resting on the road. Driving behavior on the exported network remains untested.
 
@@ -464,6 +464,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - Bonafilia, D., Yang, D., Gill, J., & Basu, S. (2019). Building high resolution maps for humanitarian aid and development with weakly- and semi-supervised learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://openaccess.thecvf.com/content_CVPRW_2019/papers/cv4gc/Bonafilia_Building_High_Resolution_Maps_for_Humanitarian_Aid_and_Development_with_CVPRW_2019_paper.pdf
 - Büchner, M., Zürn, J., Todoran, I.-G., Valada, A., & Burgard, W. (2023). Learning and aggregating lane graphs for urban automated driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 13415–13424). https://doi.org/10.1109/CVPR52729.2023.01289
 - Carion, N., Gustafson, L., Hu, Y.-T., Debnath, S., Hu, R., Suris, D., et al. (2025). SAM 3: Segment anything with concepts. arXiv:2511.16719. https://arxiv.org/abs/2511.16719
+- CARLA Team. (n.d.). ASAM OpenDRIVE standalone mode [Web page]. CARLA documentation. https://carla.readthedocs.io/en/latest/adv_opendrive/
 - Chaurasia, A., & Culurciello, E. (2017). LinkNet: Exploiting encoder representations for efficient semantic segmentation. In IEEE Visual Communications and Image Processing (pp. 1–4). https://doi.org/10.1109/VCIP.2017.8305148
 - CROW. (2024). CROW publication 207.
 - Demir, I., Koperski, K., Lindenbaum, D., Pang, G., Huang, J., Basu, S., et al. (2018). DeepGlobe 2018: A challenge to parse the Earth through satellite images. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://doi.org/10.1109/CVPRW.2018.00031
@@ -473,7 +474,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (pp. 770–778). https://doi.org/10.1109/CVPR.2016.90
 - He, S., Bastani, F., Jagwani, S., Alizadeh, M., Balakrishnan, H., Chawla, S., et al. (2020). Sat2Graph: Road graph extraction through graph-tensor encoding. In Computer Vision, ECCV 2020 (pp. 51–67). Springer. https://doi.org/10.1007/978-3-030-58586-0_4
 - Hetang, C., Xue, H., Le, C., Yue, T., Wang, W., & He, Y. (2024). Segment anything model for road network graph extraction. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (pp. 2556–2566). https://doi.org/10.1109/CVPRW63382.2024.00262
-- Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, 6(2), 65–70. https://doi.org/10.2307/4615733
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, 6(2), 65–70. https://www.jstor.org/stable/4615733
 - Kaiser, P., Wegner, J. D., Lucchi, A., Jaggi, M., Hofmann, T., & Schindler, K. (2017). Learning aerial image segmentation from online maps. IEEE Transactions on Geoscience and Remote Sensing, 55(11), 6054–6068. https://doi.org/10.1109/TGRS.2017.2719738
 - Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. Comprehensive Psychology, 3, 11.IT.3.1. https://doi.org/10.2466/11.IT.3.1
 - Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C., Gustafson, L., et al. (2023). Segment anything. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 3992–4003). https://doi.org/10.1109/ICCV51070.2023.00371
@@ -498,6 +499,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - Wu, Y., & He, K. (2018). Group normalization. In Computer Vision, ECCV 2018 (pp. 3–19). Springer. https://doi.org/10.1007/978-3-030-01261-8_1
 - Xie, Q., Luong, M.-T., Hovy, E., & Le, Q. V. (2020). Self-training with Noisy Student improves ImageNet classification. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 10684–10695). https://doi.org/10.1109/CVPR42600.2020.01070
 - Zhou, L., Zhang, C., & Wu, M. (2018). D-LinkNet: LinkNet with pretrained encoder and dilated convolution for high resolution satellite imagery road extraction. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://doi.org/10.1109/CVPRW.2018.00034
+- zlckanata. (2018). DeepGlobe-Road-Extraction-Challenge [Computer software]. GitHub. https://github.com/zlckanata/DeepGlobe-Road-Extraction-Challenge
 
 ## Appendix A: Track A
 
@@ -1021,6 +1023,58 @@ Table A27. Exploratory run-level comparison of B0+M5 and B0 over seeds 0 to 8.
 |  | B0+M5 vs B0 | Correctness | noninferiority (0.02) | 9 vs 9 | 0.012 vs 0.022 | 0.043 [0.025, 0.061] | 5.12 | 12.2 | < .001 | exploratory | non-inferior | non-inferior |
 <!-- /table -->
 
+### A.9 E-A1 on 12 m Test Labels
+
+Singh et al. (2018) dilated the SpaceNet centerlines to 40 px at 0.3 m, which gives road masks of about 12 m. We evaluated the E-A1 runs again with the test centerlines rasterized as 12 m lines (`human_w12`). The test chips and the predictions were those of E-A1, so only the pixel metrics changed. We added this analysis after E-A1, so its tests are exploratory.
+
+Table A28. Pooled test IoU of the OSM and the DeepGlobe arms on 12 m labels and the values of Bonafilia et al. (2019). Our values are the mean ± SD over the runs of an arm.
+
+<!-- table: e_a1_w12: pooled IoU -->
+| Target | OSM paper | OSM ours | OSM runs | DeepGlobe paper | DeepGlobe ours | DeepGlobe runs | Same order as paper |
+|---|---|---|---|---|---|---|---|
+| Vegas | 0.425 | 0.389 ± 0.036 | 3 | 0.172 | 0.484 ± 0.025 | 3 | no |
+| Paris | 0.324 | 0.217 ± 0.014 | 3 | 0.161 | 0.411 ± 0.015 | 3 | no |
+| Shanghai | 0.249 | 0.155 ± 0.019 | 3 | 0.171 | 0.301 ± 0.012 | 3 | no |
+| Khartoum | 0.312 | 0.133 ± 0.024 | 3 | 0.184 | 0.385 ± 0.026 | 3 | no |
+<!-- /table -->
+
+Table A29. Exploratory paired tests on tile IoU with 12 m labels, with Holm correction over the four targets. The mean difference is OSM minus DeepGlobe, with a BCa bootstrap CI over blocks. Supported marks a Holm-adjusted p below .05 in the direction of H1.
+
+<!-- table: e_a1_w12: paired tests -->
+| Comparison | Target | Pairs | Blocks | Mean difference [95% CI] | Median difference | W | p (Holm) | r | Supported |
+|---|---|---|---|---|---|---|---|---|---|
+| OSM vs DeepGlobe | Vegas | 939 | 219 | -0.094 [-0.102, -0.085] | -0.102 | 33275 | < .001 | -0.85 | no |
+| OSM vs DeepGlobe | Paris | 235 | 78 | -0.154 [-0.171, -0.137] | -0.174 | 224 | < .001 | -0.98 | no |
+| OSM vs DeepGlobe | Shanghai | 997 | 233 | -0.146 [-0.154, -0.139] | -0.145 | 8616 | < .001 | -0.96 | no |
+| OSM vs DeepGlobe | Khartoum | 248 | 78 | -0.229 [-0.254, -0.205] | -0.217 | 16 | < .001 | -1.00 | no |
+<!-- /table -->
+
+Table A30. Exploratory run-level tests on tile IoU with 12 m labels, with Holm correction over the four targets.
+
+<!-- table: e_a1_w12: seed-level tests -->
+| Comparison | Target | Runs | SD of runs | Mean difference [95% CI] | t | df | p (Holm) | Supported | Supported at chip level |
+|---|---|---|---|---|---|---|---|---|---|
+| OSM vs DeepGlobe | Vegas | 3 vs 3 | 0.036 vs 0.025 | -0.094 [-0.168, -0.021] | -3.72 | 3.6 | .025 | no | no |
+| OSM vs DeepGlobe | Paris | 3 vs 3 | 0.010 vs 0.017 | -0.154 [-0.189, -0.119] | -13.52 | 3.2 | .002 | no | no |
+| OSM vs DeepGlobe | Shanghai | 3 vs 3 | 0.019 vs 0.011 | -0.146 [-0.186, -0.107] | -11.39 | 3.2 | .002 | no | no |
+| OSM vs DeepGlobe | Khartoum | 3 vs 3 | 0.022 vs 0.028 | -0.229 [-0.287, -0.171] | -11.21 | 3.8 | .002 | no | no |
+<!-- /table -->
+
+Table A31. Secondary pixel metrics and widths of the OSM and the DeepGlobe arms on 12 m labels.
+
+<!-- table: e_a1_w12: secondary metrics -->
+| Group | Target | Mean tile IoU | Pixel precision | Pixel recall | Predicted width (px) | Label width (px) |
+|---|---|---|---|---|---|---|
+| OSM | Vegas | 0.412 ± 0.036 | 0.860 ± 0.017 | 0.416 ± 0.042 | 13.903 ± 0.062 | 20.034 ± 0.000 |
+| OSM | Paris | 0.151 ± 0.010 | 0.943 ± 0.013 | 0.220 ± 0.014 | 10.188 ± 0.243 | 21.465 ± 0.000 |
+| OSM | Shanghai | 0.143 ± 0.019 | 0.779 ± 0.037 | 0.163 ± 0.023 | 10.127 ± 0.959 | 21.149 ± 0.000 |
+| OSM | Khartoum | 0.127 ± 0.022 | 0.925 ± 0.020 | 0.135 ± 0.025 | 8.846 ± 0.411 | 19.788 ± 0.000 |
+| DeepGlobe | Vegas | 0.506 ± 0.025 | 0.778 ± 0.008 | 0.561 ± 0.031 | 18.468 ± 0.716 | 20.034 ± 0.000 |
+| DeepGlobe | Paris | 0.306 ± 0.017 | 0.882 ± 0.024 | 0.435 ± 0.022 | 13.441 ± 0.363 | 21.465 ± 0.000 |
+| DeepGlobe | Shanghai | 0.289 ± 0.011 | 0.794 ± 0.003 | 0.327 ± 0.014 | 13.916 ± 0.599 | 21.149 ± 0.000 |
+| DeepGlobe | Khartoum | 0.356 ± 0.028 | 0.843 ± 0.016 | 0.415 ± 0.033 | 13.681 ± 0.817 | 19.788 ± 0.000 |
+<!-- /table -->
+
 ## Appendix B: Track B
 
 ### B.1 E-B1, E-B2, and E-B4
@@ -1421,7 +1475,7 @@ The deviations follow `docs/preregistration.md`.
 3. Imagery source: SpaceNet WorldView-3 chips with a per-chip 2nd to 98th percentile stretch to 8 bit, resampled to 0.6 m. Meta used zoom 15 tiles rendered at 2048 px, about 0.6 m at the equator.
 4. Label dates: the OSM labels come from 2026-12-05. The imagery dates from 2015-04-13 (Khartoum) to 2018-02-13 (Moscow).
 5. Training geography: five SpaceNet AOIs. Meta trained on OSM worldwide.
-6. Test labels: SpaceNet centerlines rasterized as 3 m lines. The paper followed Singh et al. (2018), whose line width is unverified (Phase 1 open issue 2 in `docs/progress.md`).
+6. Test labels: SpaceNet centerlines rasterized as 3 m lines. The paper followed Singh et al. (2018), who dilated the centerlines to 40 px at 0.3 m, about 12 m. Appendix A.9 repeats the evaluation with 12 m lines.
 7. DeepGlobe: the DeepGlobe arm trains on 80% of the labeled tiles, and the DeepGlobe test split comes from the original training set.
 8. Compute: both arms train for 20,000 steps of batch 8.
 9. Massachusetts: the OSM arm averages the 12 runs of four LOCO configurations. The paper evaluated one OSM model. The Massachusetts labels are 5 to 7 m wide, and the OSM training labels are 3 m wide (`docs/data_card.md`).
@@ -1446,7 +1500,7 @@ The deviations follow `docs/preregistration.md`.
 
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours. E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
+E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
 
 Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment.
 

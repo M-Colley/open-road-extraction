@@ -82,7 +82,7 @@ The ViT-L model exceeded the GPU memory cap at batch 4. The raw files are in `re
 
 ## Limitations
 
-- Each OpenStreetMap configuration of E-A1 trained on 350 to 438 km² of imagery. The original model trained on about 1.8 million tiles, so E-A1 tests the OpenStreetMap advantage at the scale of SpaceNet.
+- Each OpenStreetMap configuration of E-A1 trained on 350 to 438 km² of imagery. The original model trained on about 1.8 million tiles, so E-A1 tests the OpenStreetMap advantage at the scale of SpaceNet. The original study took its test labels from Singh et al. (2018), who drew roads about 12 m wide. With 12 m test labels, the DeepGlobe model led on all four SpaceNet cities (exploratory, `docs/report.md`, Appendix A.9).
 - The Track B test labels of T2 are automatic and partial. Lane lines occur in 51 of the 800 test blocks, and crossings in 1.
 - H3d and every comparison on gold labels wait for the annotation of T1.
 - E-A2, E-A4, and E-B3 ran one seed per arm, E-A8 ran six, and the other arms ran three. With three training runs per arm as the unit of analysis, H2d and H3b lose their support (`docs/report.md`, Section 4.11). Six new runs per arm restored the support of H2d (Section 4.12).

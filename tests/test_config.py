@@ -89,14 +89,16 @@ def test_e_a1_osm_vegas():
     assert cfg.data.split.scheme == "loco_vegas"
     assert cfg.data.root == "track_a"
     assert cfg.model.arch == "dlinknet"
-    assert set(cfg.eval.targets) == {"vegas", "massachusetts", "deepglobe"}
+    assert set(cfg.eval.targets) == {"vegas", "vegas_w12", "massachusetts", "deepglobe"}
+    assert "data.label_eval=human_w12" in cfg.eval.targets.vegas_w12.overrides
     assert cfg.name == "e_a1_osm_vegas"
 
 
 def test_e_a1_deepglobe():
     cfg = load_config("e_a1_deepglobe")
     assert cfg.data.root == "deepglobe"
-    expected = {"vegas", "paris", "shanghai", "khartoum", "massachusetts", "deepglobe"}
+    cities = {"vegas", "paris", "shanghai", "khartoum"}
+    expected = cities | {f"{c}_w12" for c in cities} | {"massachusetts", "deepglobe"}
     assert set(cfg.eval.targets) == expected
     assert cfg.eval.targets.paris.data == "spacenet"
 

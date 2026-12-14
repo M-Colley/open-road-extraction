@@ -4,6 +4,14 @@ data_config: deepglobe
 eval:
   targets:
     vegas: {data: spacenet, split: test, overrides: [data.split.scheme=loco_vegas]}
+    vegas_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_vegas, data.label_eval=human_w12]}
     paris: {data: spacenet, split: test, overrides: [data.split.scheme=loco_paris]}
+    paris_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_paris, data.label_eval=human_w12]}
     shanghai: {data: spacenet, split: test, overrides: [data.split.scheme=loco_shanghai]}
+    shanghai_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_shanghai, data.label_eval=human_w12]}
     khartoum: {data: spacenet, split: test, overrides: [data.split.scheme=loco_khartoum]}
+    khartoum_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_khartoum, data.label_eval=human_w12]}

@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 1,
+  "target": "vegas_w12",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 939,
+  "iou": 0.4557101156740091,
+  "precision": 0.771044183730742,
+  "recall": 0.5270273014965011,
+  "tile_iou_mean": 0.477101741240403,
+  "completeness": 0.47959421315381734,
+  "correctness": 0.628638946533122,
+  "relaxed_f1": 0.5440941705905362,
+  "quality": 0.3730783996919623,
+  "cldice": 0.6953391175130446,
+  "pred_width_px": 18.024961947208897,
+  "label_width_px": 20.03405779054355,
+  "relaxed_f1_tile_mean": 0.5434752591501322,
+  "cldice_tile_mean": 0.6874149747405419
+}

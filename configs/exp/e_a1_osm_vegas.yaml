@@ -6,3 +6,5 @@ data:
 eval:
   targets:
     vegas: {data: spacenet, split: test, overrides: [data.split.scheme=loco_vegas]}
+    vegas_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_vegas, data.label_eval=human_w12]}

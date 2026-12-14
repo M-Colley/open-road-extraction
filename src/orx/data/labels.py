@@ -5,6 +5,8 @@ Label sets (uint8; 1 road, 0 background, 255 ignore):
 - `osm_<snapshot>_fixed`: OSM roads buffered by `labels.half_width_m` (the Meta label).
 - `osm_<snapshot>_noise`: class-aware widths plus an ignore band out to `labels.ignore_factor`
   times the half width (M3).
+- `labels.human_widths_m`: extra evaluation sets, the SpaceNet centerlines at other widths
+  (`human_variants`).
 Pixels without image data are 255 in every set.
 """
 
@@ -180,7 +182,59 @@ def run(aois: list[str] | None = None, workers: int = 8, force: bool = False) ->
         frames = [table]
     if not frames:
         raise RuntimeError("no chips processed; download imagery with `orx data spacenet` first")
+    n = human_variants(aois, workers, force)
+    if n:
+        log.info("wrote %d rasters of the extra human label sets", n)
     return frames[0]
+
+
+def _widen(task: dict) -> int:
+    """Worker: the extra human label sets of one chip on the grid of its `human_fixed` raster."""
+    with rasterio.open(task["base"]) as src:
+        ignore = src.read(1) == IGNORE
+        grid = Grid(transform=src.transform, width=src.width, height=src.height)
+    lines = human_lines(task["human"], task["crs"])
+    for path, width in task["todo"]:
+        mask = burn(lines, width / 2, grid)
+        mask[ignore] = IGNORE
+        _write_mask(path, mask, grid, task["crs"])
+    return len(task["todo"])
+
+
+def human_variants(aois: list[str] | None = None, workers: int = 8, force: bool = False) -> int:
+    """Write the sets of `labels.human_widths_m` ({set: road width in m}) for every chip with a
+    `human_fixed` raster.
+
+    Each set buffers the SpaceNet centerlines to its width and takes the grid and the ignore
+    pixels of `human_fixed`. Existing rasters are kept unless `force`. Returns the number of
+    rasters written.
+    """
+    cfg = load_data_config("spacenet")
+    widths = dict(cfg.labels.get("human_widths_m") or {})
+    root = data_dir() / cfg.root
+    if not widths or not (root / "processed.parquet").is_file():
+        return 0
+    table = pd.read_parquet(root / "processed.parquet", columns=["id", "aoi", "crs"])
+    tasks = []
+    for aoi, chips in table.groupby("aoi", sort=True):
+        if aois and aoi not in aois:
+            continue
+        raw = chip_index(aoi, zoom=cfg.tile_filter.zoom).set_index("id")["raw_label"]
+        for cid, crs in zip(chips["id"], chips["crs"], strict=True):
+            base = root / "labels" / "human_fixed" / f"{cid}.tif"
+            todo = [
+                (root / "labels" / name / f"{cid}.tif", float(width))
+                for name, width in widths.items()
+                if force or not (root / "labels" / name / f"{cid}.tif").is_file()
+            ]
+            label = raw.get(cid)
+            if todo and isinstance(label, str) and base.is_file():
+                tasks.append({"base": base, "human": raw_dir() / label, "crs": crs, "todo": todo})
+    log.info("extra human label sets %s: %d chips to write", sorted(widths), len(tasks))
+    if not tasks:
+        return 0
+    with ProcessPoolExecutor(workers) as pool:
+        return sum(pool.map(_widen, tasks, chunksize=16))
 
 
 def centerlines(force: bool = False) -> pd.DataFrame:

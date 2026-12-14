@@ -282,9 +282,10 @@ def test_run_writes_label_sets_per_chip(aoi):
     assert (table["aoi"] == "tst").all() and (table["crs"] == CRS).all()
     labels = aoi / "labels"
     osm = {"osm_date_fixed", "osm_date_noise", "osm_now_fixed", "osm_now_noise"}
-    assert {p.name for p in labels.iterdir()} == osm | {"human_fixed"}
-    assert (labels / "human_fixed" / "c1.tif").is_file()
-    assert not (labels / "human_fixed" / "c2.tif").exists()  # no human label for c2
+    assert {p.name for p in labels.iterdir()} == osm | {"human_fixed", "human_w12"}
+    for name in ("human_fixed", "human_w12"):  # human_w12 from labels.human_widths_m
+        assert (labels / name / "c1.tif").is_file()
+        assert not (labels / name / "c2.tif").exists()  # no human label for c2
     for name in osm:
         assert (labels / name / "c1.tif").is_file() and (labels / name / "c2.tif").is_file()
     assert (aoi / "images" / "c1.tif").is_file()

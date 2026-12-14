@@ -6,3 +6,5 @@ data:
 eval:
   targets:
     paris: {data: spacenet, split: test, overrides: [data.split.scheme=loco_paris]}
+    paris_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_paris, data.label_eval=human_w12]}

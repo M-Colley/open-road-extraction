@@ -6,3 +6,5 @@ data:
 eval:
   targets:
     khartoum: {data: spacenet, split: test, overrides: [data.split.scheme=loco_khartoum]}
+    khartoum_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_khartoum, data.label_eval=human_w12]}

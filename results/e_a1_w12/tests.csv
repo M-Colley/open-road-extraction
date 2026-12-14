@@ -1,0 +1,5 @@
+a,b,target,n_tiles,n_blocks,n_pairs,mean_diff,median_diff,r_rb,w,p,ci_low,ci_high,p_holm,supported
+osm,deepglobe,vegas_w12,939,219,939,-0.094192,-0.102117,-0.849206,33275,1.60984e-112,-0.101773,-0.0854835,4.82952e-112,False
+osm,deepglobe,paris_w12,235,78,235,-0.154175,-0.173728,-0.980526,224,1.65364e-35,-0.170519,-0.136727,1.65364e-35,False
+osm,deepglobe,shanghai_w12,997,233,997,-0.146274,-0.144606,-0.964658,8616,6.6737e-152,-0.153953,-0.13864,2.66948e-151,False
+osm,deepglobe,khartoum_w12,248,78,248,-0.22891,-0.21698,-0.998938,16,7.41842e-42,-0.253711,-0.205086,1.48368e-41,False

@@ -6,3 +6,5 @@ data:
 eval:
   targets:
     shanghai: {data: spacenet, split: test, overrides: [data.split.scheme=loco_shanghai]}
+    shanghai_w12: {data: spacenet, split: test,
+      overrides: [data.split.scheme=loco_shanghai, data.label_eval=human_w12]}

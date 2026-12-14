@@ -131,12 +131,12 @@ Data and runs live on D: (`ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`
 ### Open issues
 
 1. Massachusetts labels are 5 to 7 m wide, and the fixed OSM labels are 3 m wide. Pixel IoU on Massachusetts therefore depends on the label width, and DeepGlobe surface masks are wider than the OSM labels. Phase 4 checks how the paper evaluated Massachusetts and reports the label width it uses.
-2. The paper rasterized SpaceNet labels as Singh et al. (2018) did. Phase 4 checks that rasterization against `human_fixed` and reports both versions if they differ.
+2. The paper rasterized SpaceNet labels as Singh et al. (2018) did. Phase 4 checks that rasterization against `human_fixed` and reports both versions if they differ. On 2026-12-14, Singh et al. (2018) were found to dilate the centerlines to 40 px at 0.3 m, about 12 m, and E-A1 was evaluated on 12 m labels as well (Maintenance after E-A8).
 3. The Phase 2 manifests must apply the `pass_valid` and `pass_tile_filter` flags of `results/data/chips.csv`. Closed by Phase 2 decision 2.
 4. Moscow and Mumbai have the largest 3 to 10 m classes, with 43.0% and 42.9% of human length against current OSM. Their AOI median shift components lie below 1.0 m. Divided roads do not explain the class: human samples nearest to a one-way OSM way fall at 3 to 10 m less often than samples nearest to a two-way OSM way (Moscow 48.3% against 53.8%, Mumbai 43.6% against 50.8%). In Moscow, the 3 to 10 m commission lies between 38.1% and 51.3% in each class group with more than 5% of the OSM length. Local misregistration is untested as the cause. Per-chip shifts exceed 2 m in 35.1% of Moscow chips and 26.7% of Mumbai chips. A test recomputes the distance classes after removing the median shift of each chip.
 5. Vegas has the lowest omission (13.4%) and commission (20.1%) against current OSM. Its median per-chip shift is 0.10 m, against 0.68 to 1.52 m elsewhere. Training never uses the OSM labels of test chips, in the block split or in the LOCO schemes, so a shared source cannot leak test labels. If current OSM in Vegas derives from the SpaceNet labels, the Vegas OSM training labels would be close to human labels, and Vegas would overstate what OSM supervision gives in other AOIs. The median offset of 1.09 m argues against a direct copy. A check of the changeset sources of the Vegas ways added after 2015-10-22 can settle the question.
 6. In every AOI, service ways have the largest commission beyond 10 m, from 18.0% in Vegas to 50.3% in Mumbai. The SpaceNet labels may omit driveways and parking aisles that OSM maps. Phase 2 decides whether service ways stay in the OSM training labels, and M3 needs the same decision. Phase 2 keeps service ways (Phase 2 decision 1). M3 remains open.
-7. `orx split` recomputes all outputs on every run and ignores `--force`. A full run takes about 4 min.
+7. `orx split` recomputes all outputs on every run and ignores `--force`. A full run takes about 4 min. Closed on 2026-12-14: the step skips current outputs, and `--force` recomputes them (2f8f128).
 
 Phase 1 acceptance status on 2026-12-05: SpaceNet 3, SpaceNet 5, both OSM snapshots, DeepGlobe, and Massachusetts are downloaded with SHA-256 manifests. Labels, the tile filter, the splits, the QA mosaic, and the data card are complete. DeepGlobe is used by the user's decision despite its expired license agreements (decisions 17 and 18). Phase 1 passed its acceptance criteria on 2026-12-05.
 
@@ -479,7 +479,7 @@ On 2026-12-12 the user approved the start of Phase 6 before Phase 5 passed its a
 
 1. Sections 4.10, 6, and 7 of the report and the README describe T1 as pending. After the annotation, `orx report` fills the T1 tables, and this prose needs the T1 results.
 2. The Zenodo archive waits for the user. The user enables the repository in the GitHub integration of Zenodo, and a GitHub release then archives it. `CITATION.cff` and the open science statement of the report receive the DOI afterwards.
-3. For 18 of the 41 checked references, the subagent could not read the abstract and summarized the work from memory. The report uses these works only for one-sentence descriptions of their methods.
+3. For 18 of the 41 checked references, the subagent could not read the abstract and summarized the work from memory. The report uses these works only for one-sentence descriptions of their methods. On 2026-12-14, a second check compared every descriptive sentence with its source and led to five corrections (Maintenance after E-A8).
 
 Phase 6 acceptance status on 2026-12-12: the README, the report in paper format, and the model and data cards meet their criteria. The repository is public with topics. The Zenodo archive waits for the user's confirmation.
 
@@ -525,7 +525,7 @@ On 2026-12-13 the user approved new runs to decide H2d with the runs as the unit
 | Retry | the same command with `TMP` and `TEMP` set to `D:/orx/tmp/tmp`, 18:38:45 to 20:33:00 | Exit 0 after 6,855 s. B0 seed 8 resumed from `last.ckpt` at step 1,000 (preregistration item 8) and finished in 2,844 s. B0+M5 seed 8 took 3,681 s. Over seeds 3 to 8, the best validation IoU ranged from 0.277 to 0.287 for B0 and from 0.285 to 0.292 for B0+M5. |
 | Evaluation | `orx ablate --matrix e_a8 --stage eval`, 20:33:00 to 21:08:22 | Exit 0 after 2,122 s. Each of the 12 runs has validation and test evaluations of its best checkpoint. |
 | Reports | `orx report --matrix e_a8` and `orx report --matrix e_a8_pooled` on the CPU (`CUDA_VISIBLE_DEVICES=`) | 13 s each. In the confirmatory test, B0+M5 exceeds B0 in tile completeness by 0.039 [0.026, 0.052] (Welch t(9.7) = 6.61, p = 7.0 × 10⁻⁵, d = 3.82), and its correctness passes the non-inferiority check with 0.040 [0.015, 0.066]. H2d replicates (preregistration item 5). The p-value also lies below 0.05/12. The chip-level test gives 0.039 [0.034, 0.043] (r = 0.79, p < .001). The exploratory analysis of nine runs per arm gives 0.038 [0.029, 0.047]. The SDs of the run values are 0.009 for B0+M5 and 0.011 for B0, against 0.005 and 0.010 in E-A3. |
-| Report text | `docs/report.md` and `README.md`, edited with the scratch scripts `patch_ea8.py` and `patch_ea8_trim.py` | Section 4.12 and Tables A24 to A27 report E-A8. The Abstract (150 words), the Introduction, Sections 3.3, 3.6, 4.11, 5.2, and 5.6, the Limitations, the Conclusion (149 words), and Appendices D and E state the replication. The main text holds 11,991 words with tables. mechcheck 0.3.0 reports 0 errors and 0 warnings for both files, with 26 notes for the report and 5 for the README. |
+| Report text | `docs/report.md` and `README.md`, edited with the scratch scripts `patch_ea8.py` and `patch_ea8_trim.py` | Section 4.12 and Tables A24 to A27 report E-A8. The Abstract (150 words), the Introduction, Sections 3.3, 3.6, 4.11, 5.2, and 5.6, the Limitations, the Conclusion (149 words), and Appendices D and E state the replication. The main text holds 11,983 words from the title through the acknowledgments, tables included, without the table markers (Phase 6 decision 2). mechcheck 0.3.0 reports 0 errors and 0 warnings for both files, with 26 notes for the report and 5 for the README. |
 
 ### Decisions and deviations
 
@@ -536,3 +536,31 @@ On 2026-12-13 the user approved new runs to decide H2d with the runs as the unit
 
 1. H3b needs more runs per arm before the run-level test can decide it.
 2. Windows error 1455 can recur while other processes hold most of the committed memory of the machine. A failed run resumes from its checkpoint.
+
+## Maintenance after E-A8 (2026-12-14)
+
+The user asked to continue with work that needs no input. All commands ran with `ORX_DATA_DIR=D:/orx/data`, `ORX_RUNS_DIR=D:/orx/runs`, and `TMP` and `TEMP` set to `D:/orx/tmp/tmp`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| CI of d855b28 | GitHub Actions run 49338681785 | Passed. |
+| Split caching | `orx split`, then `orx split --force` (2f8f128) | `orx split` returns the existing chip table when every output exists, `processed.parquet` is not newer than `chips.csv`, and the chip table covers the requested AOIs. The cached run took 3.7 s. The forced run took 394 s, and `git status` showed no change in `results/data`. Six tests in `tests/test_splits.py` cover the cache. |
+| Word count | a script that counts the main text from the title through the acknowledgments, tables included, without the table markers (Phase 6 decision 2) | The E-A8 text had raised the main text to 12,010 words. The earlier count of 11,991 had stopped before the open science statement. Shorter sentences in Sections 1, 3.6, and 4.12 and in the Limitations brought it to 11,983. |
+| Reference check | a Sonnet subagent compared every sentence of `docs/report.md` that describes a cited work with its abstract or paper | The 41 reference entries matched their sources. Three sentences were inaccurate. Section 5.1 and Appendix C.1 called the label width of Singh et al. (2018) unverified, the CARLA paper of 2017 does not mention OpenDRIVE, and the sentence on the RapiD editor had no source. The arXiv text of the DeepGlobe paper does not name the winner of its road challenge (searched with pypdf), and the DOI of Holm (1979) does not resolve. The description of Wiedemann et al. (1998) could not be checked against a source. |
+| Label width of Singh et al. (2018) | the PDF in the BMVA archive, read in the browser | Section 4.2 states that the road line-strings were dilated "to 40 pixels, resulting in road masks of roughly 12 meters width". Table 1 gives a ground resolution of 30 cm. `human_fixed` is 3 m wide. |
+| Citations | `docs/report.md` | The CARLA sentence cites the CARLA documentation for OpenDRIVE. The Introduction no longer names the RapiD editor. The D-LinkNet win also cites the repository of its authors, whose README names the first place. Holm (1979) links to JSTOR. |
+| 12 m labels | `orx labels --workers 8` with `labels.human_widths_m: {human_w12: 12.0}` | 361 s, exit 0. The main pass skipped every chip. `human_variants` wrote 4,918 `human_w12` rasters on the grids of `human_fixed` and with its ignore pixels. |
+| E-A1 at 12 m | `orx ablate --matrix e_a1_w12 --stage eval` | 17:40:26 to 18:00:18, exit 0 after 1,192 s (0.33 GPU-hours). The step evaluated 24 new targets: each OSM configuration on its held-out city and the DeepGlobe arm on all four cities, with three seeds each. It skipped the cached E-A1 evaluations. |
+| Report | `orx report --matrix e_a1_w12` on the CPU | 18 s, exit 0. With 12 m labels, the DeepGlobe arm exceeds the OSM arm in tile IoU on all four cities: Vegas by 0.094 [0.086, 0.102], Paris by 0.154 [0.137, 0.171], Shanghai by 0.146 [0.139, 0.154], and Khartoum by 0.229 [0.205, 0.254] (Holm p < .001). At the run level, Holm p is .025 for Vegas and .002 for the other cities. On Vegas, the pooled IoU is 0.389 ± 0.036 for the OSM arm (original 0.425) and 0.484 ± 0.025 for the DeepGlobe arm (original 0.172). The OSM predictions measure 8.8 to 13.9 px on labels of 19.8 to 21.5 px, and their pixel recall is 0.135 to 0.416. Tables A28 to A31 hold the results. |
+| Report text | `docs/report.md`, `README.md`, and `docs/data_card.md`, edited with the scratch scripts `patch_w12_report.py` and `patch_trim.py` | Section 5.1 states the width of Singh et al. (2018) and the 12 m result, and Appendix A.9 holds Tables A28 to A31. Sections 3.3 and Appendix D add the 0.33 GPU-hours to E-A1, and Appendix C.1 states the width. Shorter sentences in Sections 3.3, 5.1, and 6 keep the main text at 11,993 words. mechcheck 0.3.0 reports 0 errors and 0 warnings for the report (27 notes) and the README (5 notes). |
+| Tests | `pytest` | 662 passed. Five tests in `tests/test_label_variants.py` cover `human_variants`. Two existing tests pinned the E-A1 targets and the label sets and now include the 12 m sets. `orx smoke` on the CPU passed in 200 s. |
+
+### Decisions
+
+1. E-A1 was evaluated again on 12 m test labels, as Phase 1 open issue 2 planned. The analysis is exploratory. The runs, the chips, and the predictions are those of E-A1, so only the pixel metrics change.
+2. The D-LinkNet repository names no owner, so the report cites it by its GitHub user name.
+3. The project has used 71.7 of the 250 GPU-hours.
+
+### Open issues
+
+1. Bonafilia et al. (2019) state only that they rasterized the test labels as Singh et al. (2018) did. The 12 m width assumes the physical width of Singh et al. (2018). At the 0.6 m of E-A1, 40 px would be 24 m wide.
