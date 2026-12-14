@@ -429,7 +429,7 @@ Synthetic scenes alone transferred poorly to real imagery. S layered reached a t
 
 ### 5.6 What Do Three Training Runs Support?
 
-Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support with three runs per arm, and E-A8 restored H2d. The effects that held were large relative to the SDs of the runs: H3a, H2d in E-A8, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
+Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support with three runs per arm, and E-A8 restored the support of H2d. The effects that held were large relative to the SDs of the runs: H3a, H2d in E-A8, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
 
 ## 6 Limitations
 
