@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import math
+from pathlib import Path
 
 import geopandas as gpd
 import mercantile
@@ -168,12 +169,50 @@ def chip_counts(chips: pd.DataFrame) -> pd.DataFrame:
     return flags.groupby(["aoi", "split"])[cols].sum().astype(int).reset_index()
 
 
+def _outputs(out: Path, processed: bool) -> list[Path]:
+    """The files of `run`: the chip table first, the counts, and with a label table also the QA
+    mosaic and the noise tables."""
+    names = ["chips.csv", "chip_counts.csv"]
+    if processed:
+        names += [
+            "qa_mosaic.jpg",
+            "noise_osm_vs_human.csv",
+            "noise_per_chip.csv",
+            "noise_by_class.csv",
+        ]
+    return [out / name for name in names]
+
+
+def _cached(files: list[Path], processed: Path, aois: list[str]) -> pd.DataFrame | None:
+    """The chip table of an earlier run, or `None` when an output is missing, the label table is
+    newer than the chip table, or the chip table covers other AOIs."""
+    if not all(f.is_file() for f in files):
+        return None
+    if processed.is_file() and processed.stat().st_mtime > files[0].stat().st_mtime:
+        return None
+    chips = pd.read_csv(files[0])
+    return chips if set(chips["aoi"]) == set(aois) else None
+
+
 def run(aois: list[str] | None = None, force: bool = False) -> pd.DataFrame:
-    """Write `results/data/chips.csv`, the chip counts, the QA mosaic, and the OSM noise tables."""
+    """Write `results/data/chips.csv`, the chip counts, the QA mosaic, and the OSM noise tables.
+
+    The step returns the existing chip table when every output exists, the label table
+    (`processed.parquet`) is not newer than the chip table, and the chip table covers the
+    requested AOIs. `force` recomputes every output.
+    """
     cfg = load_data_config("spacenet")
+    keys = list(aois or cfg.aois)
+    processed = data_dir() / cfg.root / "processed.parquet"
+    out = results_dir() / "data"
+    if not force:
+        cached = _cached(_outputs(out, processed.is_file()), processed, keys)
+        if cached is not None:
+            log.info("the outputs in %s are current; --force recomputes them", out)
+            return cached
     zoom = cfg.tile_filter.zoom
     frames = []
-    for key in aois or cfg.aois:
+    for key in keys:
         index = chip_index(key, zoom=zoom)
         for snap in SNAPSHOTS:
             index[f"n_ways_{snap}"] = tile_way_counts(index, load_roads(key, snap, cfg), zoom)
@@ -181,12 +220,10 @@ def run(aois: list[str] | None = None, force: bool = False) -> pd.DataFrame:
     chips = pd.concat(frames, ignore_index=True)
     chips["has_human"] = chips["raw_label"].notna()
     chips["split"] = block_splits(chips, cfg.split.seed, list(cfg.split.fractions))
-    processed = data_dir() / cfg.root / "processed.parquet"
     if processed.is_file():
         done = pd.read_parquet(processed, columns=["id", "width", "height", "valid_frac"])
         chips = chips.merge(done, on="id", how="left")
     chips = filter_flags(chips, cfg)
-    out = results_dir() / "data"
     out.mkdir(parents=True, exist_ok=True)
     chips.to_csv(out / "chips.csv", index=False, lineterminator="\n")
     counts = chip_counts(chips)

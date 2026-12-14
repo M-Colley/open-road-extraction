@@ -351,3 +351,94 @@ def test_subset_train_nesting_and_seed():
 def test_subset_train_unknown_unit():
     with pytest.raises(ValueError, match="unit"):
         subset_train(_train_rows(), 0.5, "pixels")
+
+
+class _Sentinel(Exception):
+    pass
+
+
+def _write_outputs(out, aois=("a", "b"), processed=False):
+    from orx.data.splits import _outputs
+
+    out.mkdir(parents=True, exist_ok=True)
+    files = _outputs(out, processed)
+    pd.DataFrame({"aoi": list(aois)}).to_csv(files[0], index=False)
+    for f in files[1:]:
+        f.write_text("x")
+    return files
+
+
+def test_outputs_lists_chip_table_first():
+    from orx.data.splits import _outputs
+
+    out = Path("o")
+    short = _outputs(out, False)
+    assert len(short) == 2
+    assert short[0] == out / "chips.csv"
+    full = _outputs(out, True)
+    assert len(full) == 6
+    assert full[0] == out / "chips.csv"
+
+
+def test_cached_missing_output(tmp_path):
+    from orx.data.splits import _cached
+
+    files = _write_outputs(tmp_path / "out")
+    assert _cached(files, tmp_path / "p.parquet", ["a", "b"]) is not None
+    files[1].unlink()
+    assert _cached(files, tmp_path / "p.parquet", ["a", "b"]) is None
+
+
+def test_cached_processed_newer_than_chips(tmp_path):
+    import os
+
+    from orx.data.splits import _cached
+
+    files = _write_outputs(tmp_path / "out")
+    processed = tmp_path / "p.parquet"
+    processed.write_text("x")
+    os.utime(files[0], (1_700_000_000,) * 2)
+    os.utime(processed, (1_700_000_100,) * 2)
+    assert _cached(files, processed, ["a", "b"]) is None
+    os.utime(processed, (1_699_999_900,) * 2)
+    cached = _cached(files, processed, ["a", "b"])
+    assert cached is not None
+    assert list(cached["aoi"]) == ["a", "b"]
+
+
+def test_cached_aoi_mismatch(tmp_path):
+    from orx.data.splits import _cached
+
+    files = _write_outputs(tmp_path / "out")
+    processed = tmp_path / "p.parquet"
+    assert _cached(files, processed, ["a", "c"]) is None
+    assert _cached(files, processed, ["a"]) is None
+    assert isinstance(_cached(files, processed, ["b", "a"]), pd.DataFrame)
+
+
+@pytest.fixture
+def run_env(monkeypatch):
+    from omegaconf import OmegaConf
+
+    import orx.data.splits as splits
+
+    cfg = OmegaConf.create({"root": "spacenet", "aois": ["a", "b"], "tile_filter": {"zoom": 15}})
+    monkeypatch.setattr(splits, "load_data_config", lambda *_a, **_k: cfg)
+
+    def fail(*_a, **_k):
+        raise _Sentinel
+
+    monkeypatch.setattr(splits, "chip_index", fail)
+    return splits
+
+
+def test_run_returns_cached_table(run_env):
+    _write_outputs(results_dir() / "data")
+    chips = run_env.run()
+    assert list(chips["aoi"]) == ["a", "b"]
+
+
+def test_run_force_recomputes(run_env):
+    _write_outputs(results_dir() / "data")
+    with pytest.raises(_Sentinel):
+        run_env.run(force=True)
