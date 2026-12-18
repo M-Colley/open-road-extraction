@@ -1533,8 +1533,13 @@ The deviations follow `docs/preregistration.md`.
 
 1. F equals B0, because no component among M1 to M4 and M6 reached a higher seed 0 validation APLS than B0. No leave-one-out arm of F exists, so the hypotheses are tested on the add-one-in comparisons with three seeds.
 2. ConvNeXt-T, the selected M1, is not an RS encoder. The Satlas encoder reached the higher validation APLS of the two RS candidates, so H2a tests B0+RS against B0. B0+M1 against B0 is an exploratory test outside the Holm family of 12 tests.
+3. The M7 search on a wider grid (Appendix A.10) was added after the E-A3 results and enters no hypothesis test.
 
-### C.4 Deviations of Track B
+### C.4 Decisions of E-A6
+
+1. The split of the absent roads at 10 m from every way (Appendix A.11) was added after the E-A6 results and enters no hypothesis test.
+
+### C.5 Deviations of Track B
 
 1. The preregistration places the cost check after seed 0 of every `e_b` experiment. The batch ran unattended, so the check used the measured times after the batch. Seed 0 of every `e_b` experiment ended 5.43 h after the batch start, and the whole of Phase 5 used 20.30 GPU-hours. The cap of 60 GPU-hours was never reached, so every arm kept three seeds.
 2. The count of spurious markings was added after the results.
