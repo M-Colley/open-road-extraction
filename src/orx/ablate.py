@@ -9,6 +9,8 @@ experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.t
 evaluates every target with the tuned settings (outputs tagged `m7`). A matrix may set another
 grid of the same thresholds (`m7_grid`) and another tag and file prefix (`m7_tag`). The
 `missing` stage runs E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`).
+The `width` stage measures the local width of the predicted roads for a matrix with a `width`
+section (`orx.width`).
 The `lanes` and `export` stages run E-B6 for a matrix with `lanes` and `export` sections
 (`orx.lanes`, `orx.export`), and `carla` checks the export in CARLA (`orx.carla_check`).
 `zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and
@@ -29,7 +31,7 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "zeroshot", "m7", "missing", "lanes", "export", "carla")
+STAGES = ("train", "eval", "zeroshot", "m7", "missing", "width", "lanes", "export", "carla")
 
 
 def load_matrix(name: str | Path) -> DictConfig:
@@ -124,6 +126,10 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
         from orx.conflate import run_matrix
 
         failed += run_matrix(m)
+    if "width" in stages and m.get("width"):
+        from orx.width import run_matrix as run_width
+
+        failed += run_width(m)
     if "lanes" in stages and m.get("lanes"):
         from orx.lanes import run_matrix as run_lanes
 

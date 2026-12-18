@@ -1,0 +1,17 @@
+# Exploratory analysis of E-A1 (post hoc): the local width of the predicted roads by the SpaceNet
+# lane count and the threshold (docs/progress.md, Phase 2 open issue 3). It reads the probability
+# maps that the evaluation on the 12 m labels cached. They depend only on the imagery and the
+# model, so they equal the maps of the original targets.
+# orx ablate --matrix e_a1_width --stage width measures; orx report --matrix e_a1_width tabulates.
+extends: e_a1
+width:
+  targets: [vegas_w12, paris_w12, shanghai_w12, khartoum_w12]
+  ckpt: best
+  label: human_fixed # the 3 m test labels
+  # The OSM arm of Vegas predicts no pixel above 0.9, so the widths stop at 0.8.
+  thresholds: [0.5, 0.6, 0.7, 0.8]
+  max_dist_m: 5.0 # the buffer of E-A6
+  lanes: [1, 2, 3] # lower bounds of the lane bins; the last bin holds 3 lanes or more
+  levels: [0.7, 0.8, 0.9] # report: shares of the predicted road pixels above these levels
+report:
+  kind: width

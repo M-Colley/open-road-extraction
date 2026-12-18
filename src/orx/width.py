@@ -1,0 +1,422 @@
+"""Local width of the predicted roads by lane count and threshold (exploratory).
+
+The OSM arm of E-A1 trained on 3 m lines and predicted roads 1.7 to 2.7 times as wide as the test
+labels (`docs/progress.md`, Phase 2 open issue 3). The `width` stage of `orx ablate` measures the
+local width of the predicted roads of every run of a matrix with a `width` section. It reads the
+cached probability maps (`probs_<target>_<ckpt>.npz`) of each target in `width.targets` that the
+run evaluates, so it needs no inference. At each threshold in `width.thresholds`, the skeleton of
+the predicted mask on valid pixels gives one width per skeleton pixel: a skeleton pixel at distance
+d px from the background lies on a road 2d - 1 px wide. A skeleton pixel within `max_dist_m` of a
+SpaceNet centerline takes the lane count (`lane_number`) of the nearest centerline, binned by
+`width.lanes`, whose last bin holds that count and more. The same estimator measures the test
+label set `width.label` as a reference.
+
+Each run writes `width_<target>_<ckpt>.csv` with the skeleton pixel count and the quartiles and
+mean of the width per source, threshold, and lane bin, `width_<target>_<ckpt>_probs.csv` with the
+histogram of the 8-bit probabilities of its valid pixels, and `width_<target>_<ckpt>.json` with the
+settings that produced both. The bin `all` holds every skeleton pixel near a centerline, and
+`skeleton` counts all skeleton pixels of the source. `orx report` (`report.kind: width`) averages
+the medians over the runs and targets of each group in `report.groups` and fills the table
+`<matrix>: width` of `docs/report.md`. It also fills `<matrix>: probabilities` with the share of
+the predicted road pixels (probability above 0.5) that exceed each level in `width.levels`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import shapely
+from omegaconf import DictConfig, OmegaConf
+
+log = logging.getLogger(__name__)
+
+UNKNOWN = 255  # burn value of a centerline without a usable lane count
+QUANTILES = (0.25, 0.5, 0.75)
+
+
+def lane_lines(force: bool = False) -> pd.DataFrame:
+    """SpaceNet centerlines with their lane counts, one row per labeled line of every chip.
+
+    Cached as `lane_lines.parquet` in the Track A root. Columns: `id`, `lanes` (the integer
+    `lane_number` of the line, -1 when it is missing or below 1), and `wkb`, a 2D line in the
+    chip's projected CRS.
+    """
+    import geopandas as gpd
+
+    from orx.config import load_data_config
+    from orx.data.spacenet import raw_dir
+    from orx.data.tiles import chip_index
+    from orx.paths import data_dir
+
+    cfg = load_data_config("spacenet")
+    root = data_dir() / cfg.root
+    path = root / "lane_lines.parquet"
+    if path.is_file() and not force:
+        return pd.read_parquet(path)
+    table = gpd.read_parquet(root / "processed.parquet")
+    rows = []
+    for aoi, chips in table.groupby("aoi", sort=True):
+        crs = chips["crs"].iloc[0]
+        labels = chip_index(aoi, zoom=cfg.tile_filter.zoom).set_index("id")["raw_label"]
+        for cid in chips["id"]:
+            label = labels.get(cid)
+            if not isinstance(label, str):  # NaN for chips without labels
+                continue
+            gdf = gpd.read_file(raw_dir() / label)
+            if gdf.empty:
+                continue
+            if gdf.crs is None:
+                gdf = gdf.set_crs("EPSG:4326")
+            gdf = gdf[~(gdf.geometry.is_empty | gdf.geometry.isna())].to_crs(crs)
+            raw = gdf["lane_number"] if "lane_number" in gdf else pd.Series(np.nan, gdf.index)
+            lanes = pd.to_numeric(raw, errors="coerce").fillna(-1).astype(int)
+            lanes = lanes.where(lanes >= 1, -1)
+            geoms = shapely.force_2d(np.asarray(gdf.geometry.values, dtype=object))
+            rows += [
+                {"id": cid, "lanes": int(n), "wkb": shapely.to_wkb(g)}
+                for g, n in zip(geoms, lanes, strict=True)
+            ]
+    out = pd.DataFrame(rows, columns=["id", "lanes", "wkb"])
+    out = out.sort_values("id", kind="stable", ignore_index=True)
+    out.to_parquet(path, index=False)
+    log.info("lane lines: %d lines on %d chips", len(out), out["id"].nunique())
+    return out
+
+
+def lane_codes(lanes: np.ndarray, bins) -> np.ndarray:
+    """Burn values of lines with lane counts `lanes`: 1 + the index of the bin in `bins` (sorted
+    lower bounds; the last bin is open), and `UNKNOWN` for counts below 1."""
+    lanes = np.asarray(lanes, dtype=int)
+    bins = np.asarray(bins, dtype=int)
+    out = np.full(lanes.shape, UNKNOWN, np.uint8)
+    known = lanes >= max(1, int(bins[0]))
+    out[known] = np.searchsorted(bins, lanes[known], side="right")
+    return out
+
+
+def bin_names(bins) -> list[str]:
+    """Display names of lane bins: `1`, `2`, ..., and `<last> or more`."""
+    bins = [int(b) for b in bins]
+    names = []
+    for i, b in enumerate(bins):
+        if i == len(bins) - 1:
+            names.append(f"{b} or more")
+        elif bins[i + 1] == b + 1:
+            names.append(str(b))
+        else:
+            names.append(f"{b} to {bins[i + 1] - 1}")
+    return names
+
+
+def chip_width(task: dict) -> dict:
+    """Worker: the local widths of one chip's predictions and label, keyed by (source,
+    threshold, lane bin), with the bin `all` for every skeleton pixel near a centerline,
+    `skeleton` for all skeleton pixels, and `hist`, the histogram of the 8-bit probabilities of
+    the valid pixels. The label's threshold is None, which survives pickling."""
+    import rasterio
+    from rasterio.features import rasterize
+    from scipy import ndimage
+    from skimage.morphology import skeletonize
+
+    with rasterio.open(task["label"]) as src:
+        label, transform = src.read(1), src.transform
+    with np.load(task["probs"]) as z:
+        prob = z[task["id"]]
+    if prob.shape != label.shape:
+        raise ValueError(f"{task['id']}: probabilities {prob.shape} and label {label.shape} differ")
+    valid = label != task["ignore"]
+    k = len(task["bins"])
+    burned = np.zeros(label.shape, np.uint8)
+    if len(task["lines"]):
+        codes = lane_codes(task["lanes"], task["bins"]).tolist()
+        lines = shapely.from_wkb(task["lines"])
+        rasterize(zip(lines, codes, strict=True), out=burned, transform=transform, all_touched=True)
+    near = np.zeros(label.shape, np.uint8)
+    if burned.any():
+        dist, (iy, ix) = ndimage.distance_transform_edt(burned == 0, return_indices=True)
+        near = np.where(dist <= task["max_dist_px"], burned[iy, ix], 0).astype(np.uint8)
+    masks = {("label", None): (label == 1) & valid}
+    for t in task["thresholds"]:
+        masks["prediction", float(t)] = (prob > t * 255) & valid
+    widths, skeleton = {}, {}
+    for (source, t), mask in masks.items():
+        skel = skeletonize(mask)
+        w = (2 * ndimage.distance_transform_edt(mask)[skel] - 1).astype(np.float32)
+        b = near[skel]
+        skeleton[source, t] = int(skel.sum())
+        widths[source, t, "all"] = w[b > 0]
+        for i in range(k):
+            widths[source, t, i] = w[b == i + 1]
+    hist = np.bincount(prob[valid], minlength=256)
+    return {"id": task["id"], "widths": widths, "skeleton": skeleton, "hist": hist}
+
+
+def summarize(results: list[dict], bins, target: str) -> pd.DataFrame:
+    """Pool the chip widths of one run and target into rows of quartiles and means."""
+    names = bin_names(bins)
+    parts, skeleton = defaultdict(list), defaultdict(int)
+    for r in results:
+        for key, w in r["widths"].items():
+            parts[key].append(w)
+        for key, n in r["skeleton"].items():
+            skeleton[key] += n
+    rows = []
+    for source, t in skeleton:
+        for b in [*range(len(names)), "all"]:
+            got = parts.get((source, t, b), [])
+            w = np.concatenate(got) if got else np.empty(0, np.float32)
+            q = np.quantile(w, QUANTILES) if len(w) else [np.nan] * len(QUANTILES)
+            rows.append(
+                {
+                    "target": target,
+                    "source": source,
+                    "threshold": t,
+                    "lanes": names[b] if b != "all" else "all",
+                    "pixels": len(w),
+                    "skeleton": skeleton[source, t],
+                    "q25": q[0],
+                    "median": q[1],
+                    "q75": q[2],
+                    "mean": float(w.mean()) if len(w) else np.nan,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def histogram(results: list[dict], target: str) -> pd.DataFrame:
+    """The summed probability histogram of one run and target: `value` (0 to 255) and `pixels`."""
+    hist = np.sum([r["hist"] for r in results], axis=0) if results else np.zeros(256, np.int64)
+    return pd.DataFrame({"target": target, "value": np.arange(256), "pixels": hist})
+
+
+def settings(wc: DictConfig) -> dict:
+    """The settings of a `width` section that change a run's output."""
+    keys = ("label", "thresholds", "max_dist_m", "lanes")
+    return {k: OmegaConf.to_container(wc, resolve=True)[k] for k in keys}
+
+
+def measure(
+    cfg: DictConfig,
+    seed: int,
+    target: str,
+    wc: DictConfig,
+    lines: dict,
+    force: bool = False,
+    workers: int | None = None,
+) -> Path:
+    """Write `width_<target>_<ckpt>.csv` of one run; skip it when its settings are unchanged.
+
+    `lines` maps a chip id to its centerlines (WKB) and lane counts, as from `lane_lines`.
+    """
+    from orx.config import data_root
+    from orx.data.dataset import split_dataset
+    from orx.evaluate import _map, target_config
+    from orx.train import run_dir
+
+    run = run_dir(cfg, seed)
+    stem = f"{target}_{wc.ckpt}"
+    out_csv, out_json = run / f"width_{stem}.csv", run / f"width_{stem}.json"
+    out_hist = run / f"width_{stem}_probs.csv"
+    probs, meta = run / f"probs_{stem}.npz", run / f"probs_{stem}.json"
+    if not (probs.is_file() and meta.is_file()):
+        raise FileNotFoundError(f"{probs}: run `orx eval --target {target}` first")
+    key = {"width": settings(wc), "probs": json.loads(meta.read_text())}
+    done = out_csv.is_file() and out_hist.is_file() and out_json.is_file() and not force
+    if done and json.loads(out_json.read_text()) == key:
+        log.info("skip: %s exists", out_csv)
+        return out_csv
+    data_cfg, split = target_config(cfg, target)
+    ids = sorted(split_dataset(data_cfg, split, train=False).rows["id"].astype(str))
+    with np.load(probs) as z:
+        cached = sorted(z.files)
+    if cached != ids:
+        raise KeyError(f"{probs} holds {len(cached)} tiles, and the target has {len(ids)}")
+    root = data_root(data_cfg) / "labels" / str(wc.label)
+    empty = (np.empty(0, dtype=object), np.empty(0, dtype=int))
+    base = {
+        "probs": str(probs),
+        "ignore": int(data_cfg.data.ignore_index),
+        "bins": [int(b) for b in wc.lanes],
+        "thresholds": [float(t) for t in wc.thresholds],
+        "max_dist_px": float(wc.max_dist_m) / float(data_cfg.data.gsd_m),
+    }
+    tasks = []
+    for i in ids:
+        wkb, lanes = lines.get(i, empty)
+        label = str(root / f"{i}.tif")
+        tasks.append(base | {"id": i, "label": label, "lines": wkb, "lanes": lanes})
+    results = _map(chip_width, tasks, workers)
+    df = summarize(results, wc.lanes, target)
+    df.to_csv(out_csv, index=False, lineterminator="\n", float_format="%.6g")
+    histogram(results, target).to_csv(out_hist, index=False, lineterminator="\n")
+    out_json.write_text(json.dumps(key, indent=2))
+    log.info("width %s seed %d %s: %d tiles", cfg.name, seed, target, len(ids))
+    return out_csv
+
+
+def run_matrix(m: DictConfig, force: bool = False, workers: int | None = None) -> list[str]:
+    """The `width` stage: measure every run of `m` on the targets of `width.targets` that it
+    evaluates. Returns the failed steps."""
+    from orx.ablate import runs
+    from orx.config import load_config
+
+    wc = m.width
+    table = lane_lines()
+    lines = {
+        cid: (g["wkb"].to_numpy(), g["lanes"].to_numpy())
+        for cid, g in table.groupby("id", sort=False)
+    }
+    failed = []
+    for exp, seed in runs(m):
+        cfg = load_config(exp)
+        for target in (t for t in wc.targets if t in cfg.eval.targets):
+            try:
+                measure(cfg, seed, target, wc, lines, force=force, workers=workers)
+            except Exception:
+                log.exception("width failed: %s seed %d target %s", exp, seed, target)
+                failed.append(f"width {exp} seed {seed} {target}")
+    return failed
+
+
+def load_runs(m: DictConfig, suffix: str = "") -> pd.DataFrame:
+    """`width_<target>_<ckpt><suffix>.csv` of every group, run, seed, and target in
+    `results/runs`. The width tables (no suffix) gain the column `column`: `label` or the
+    threshold."""
+    from orx.config import load_config
+    from orx.report import results_run_dir, run_name
+
+    wc = m.width
+    frames = []
+    for group, exps in m.report.groups.items():
+        for exp in exps:
+            name, targets = run_name(exp), load_config(exp).eval.targets
+            for seed in m.seeds:
+                for target in (t for t in wc.targets if t in targets):
+                    stem = f"width_{target}_{wc.ckpt}{suffix}.csv"
+                    path = results_run_dir(name, int(seed)) / stem
+                    df = pd.read_csv(path).assign(group=group, run=name, seed=int(seed))
+                    frames.append(df)
+    df = pd.concat(frames, ignore_index=True)
+    if "source" in df:
+        labels = df["threshold"].map(lambda t: f"{t:g}")
+        df["column"] = np.where(df["source"] == "label", "label", labels)
+    return df
+
+
+def first_above(level: float) -> int:
+    """The smallest 8-bit value above `level`, as in `orx.metrics` (`prob > level * 255`)."""
+    return int(np.floor(level * 255)) + 1
+
+
+def shares(hist: pd.DataFrame, levels) -> pd.DataFrame:
+    """Per unit (group, run, seed, target): the share of the predicted road pixels (probability
+    above 0.5) that exceed each level (`above_<level>`), and the highest probability."""
+    keys = ["group", "run", "seed", "target"]
+    rows = []
+    for key, g in hist.groupby(keys, sort=False):
+        h = g.sort_values("value")["pixels"].to_numpy()
+        road = h[first_above(0.5) :].sum()
+        row = dict(zip(keys, key, strict=True))
+        for level in (float(x) for x in levels):
+            row[f"above_{level:g}"] = h[first_above(level) :].sum() / road if road else np.nan
+        nonzero = np.flatnonzero(h)
+        row["highest"] = nonzero[-1] / 255 if len(nonzero) else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _cell(values: pd.Series, digits: int) -> str:
+    return f"{values.mean():.{digits}f} ± {np.nan_to_num(values.std()):.{digits}f}"
+
+
+def prob_table(sh: pd.DataFrame, m: DictConfig) -> str:
+    """Markdown body: one row per group and target with the shares of `shares` and the highest
+    probability, mean ± SD over the seeds."""
+    from orx.report import TITLES
+
+    levels = [float(x) for x in m.width.levels]
+    head = ["Group", "Target", *(f"Above {x:g}" for x in levels), "Highest probability"]
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    groups = dict(list(sh.groupby(["group", "target"], sort=False)))
+    for group in m.report.groups:
+        for target in m.width.targets:
+            d = groups.get((group, target))
+            if d is None:
+                continue
+            cells = [TITLES.get(group, group), TITLES.get(target, target)]
+            cells += [_cell(d[f"above_{x:g}"], 2) for x in levels]
+            cells.append(_cell(d["highest"], 3))
+            lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def aggregate(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    """Mean, SD, and count over units (run, seed, target) of the medians and pixel counts."""
+    g = df.groupby([*by, "column", "lanes"], sort=False)
+    return g.agg(
+        units=("median", "size"),
+        median_mean=("median", "mean"),
+        median_sd=("median", "std"),
+        pixels_mean=("pixels", "mean"),
+        skeleton_mean=("skeleton", "mean"),
+    ).reset_index()
+
+
+def table(agg: pd.DataFrame, m: DictConfig) -> str:
+    """Markdown body: one row per group and lane bin, the label width and the predicted width
+    at each threshold (mean ± SD of the medians over units, in px), and the skeleton pixels near
+    centerlines at the first and the last threshold (mean over units)."""
+    from orx.report import TITLES
+
+    wc = m.width
+    cols = [f"{float(t):g}" for t in wc.thresholds]
+    counts = [f"Skeleton pixels at {c}" for c in (cols[0], cols[-1])]
+    head = ["Group", "Lanes", *counts, "Label", *cols]
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    idx = agg.set_index(["group", "column", "lanes"]).sort_index()
+    for group in m.report.groups:
+        for lanes in [*bin_names(wc.lanes), "all"]:
+            cells = [TITLES.get(group, group), "All" if lanes == "all" else lanes]
+            for c in (cols[0], cols[-1]):
+                cells.append(f"{idx.loc[(group, c, lanes), 'pixels_mean']:,.0f}")
+            for c in ["label", *cols]:
+                r = idx.loc[(group, c, lanes)]
+                cells.append(f"{r.median_mean:.1f} ± {np.nan_to_num(r.median_sd):.1f}")
+            lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Write `results/<name>/width_units.csv`, `width.csv` (per group), `width_targets.csv` (per
+    group and target), and `probabilities.csv` (per unit), and fill the tables `<name>: width` and
+    `<name>: probabilities` of `docs/report.md`."""
+    from orx.data.card import fill
+    from orx.paths import repo_root, results_dir
+
+    out = results_dir() / m.name
+    out.mkdir(parents=True, exist_ok=True)
+    df = load_runs(m)
+    sh = shares(load_runs(m, "_probs"), m.width.levels)
+    pooled, targets = aggregate(df, ["group"]), aggregate(df, ["group", "target"])
+    cols = ["group", "run", "seed", "target", "source", "threshold", "lanes"]
+    rest = [c for c in df.columns if c not in (*cols, "column")]
+    df[cols + rest].to_csv(
+        out / "width_units.csv", index=False, lineterminator="\n", float_format="%.6g"
+    )
+    frames = {"width": pooled, "width_targets": targets, "probabilities": sh}
+    for name, frame in frames.items():
+        frame.to_csv(out / f"{name}.csv", index=False, lineterminator="\n", float_format="%.6g")
+    doc = doc or repo_root() / "docs" / "report.md"
+    if doc.is_file():
+        text = doc.read_text(encoding="utf-8")
+        body = {
+            f"{m.name}: width": table(pooled, m),
+            f"{m.name}: probabilities": prob_table(sh, m),
+        }
+        doc.write_text(fill(text, body), encoding="utf-8", newline="\n")
+    return pooled, targets

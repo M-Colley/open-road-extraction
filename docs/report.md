@@ -48,13 +48,13 @@ We trained and evaluated every model with the `orx` command line tool of the rep
 
 ### 3.1 Data
 
-Track A uses the six road areas of interest (AOIs) of SpaceNet. SpaceNet 3 provides Vegas, Paris, Shanghai, and Khartoum, and SpaceNet 5 provides Moscow and Mumbai (Van Etten et al., 2018; SpaceNet, n.d.). Each chip covers 1300 × 1300 px of WorldView-3 imagery at 0.3 m with human road centerlines. We warped every chip to the Universal Transverse Mercator zone of its AOI at 0.6 m and stretched each band linearly from its 2nd to its 98th percentile to 8 bit. OSM road ways came from two attic snapshots per AOI, one at the imagery date and one at 2026-12-05. As in Bonafilia et al. (2019), every OSM way became a line of 3 m, which is 5 px at 0.6 m. A chip entered OSM-supervised training only when the zoom 15 tile of its centroid held at least 25 OSM ways. Validation and test chips skip this filter and carry the human centerlines, rasterized as 3 m lines.
+Track A uses the six road areas of interest (AOIs) of SpaceNet. SpaceNet 3 provides Vegas, Paris, Shanghai, and Khartoum, and SpaceNet 5 provides Moscow and Mumbai (Van Etten et al., 2018; SpaceNet, n.d.). Each chip covers 1300 × 1300 px of WorldView-3 imagery at 0.3 m with human road centerlines. We warped every chip to the Universal Transverse Mercator zone of its AOI at 0.6 m and stretched each band linearly from its 2nd to its 98th percentile to 8 bit. OSM road ways came from two attic snapshots per AOI, one at the imagery date and one at 2026-12-05. As in Bonafilia et al. (2019), every OSM way became a 3 m line (5 px at 0.6 m). A chip entered OSM-supervised training only when the zoom 15 tile of its centroid held at least 25 OSM ways. Validation and test chips skip this filter and carry the human centerlines, rasterized as 3 m lines.
 
 The block split groups chips by zoom 15 tile and assigns whole tiles to train, validation, and test at 70%, 10%, and 20% per AOI. Of its 3,597 training chips, 2,795 pass the tile filter and hold at least 25% valid imagery. E-A1 instead uses four leave-one-city-out (LOCO) configurations. Each holds out one SpaceNet 3 city and trains on the other five AOIs. The DeepGlobe arm trains on the human masks of the 6,226 labeled DeepGlobe tiles (Demir et al., 2018), resampled from 0.5 m to 0.6 m. The challenge never released its validation and test masks, so we split the labeled tiles into train, validation, and test at 80%, 10%, and 10%. The 49 Massachusetts test images (Mnih, 2013) were resampled from 1.0 m to 0.6 m.
 
 The OSM labels differ from the human labels. Against current OSM, the omission of human road length ranges from 13.4% in Vegas to 74.0% in Shanghai at a tolerance of 3 m. The commission of OSM length ranges from 20.1% in Vegas to 66.3% in Moscow. Date-matched OSM has a higher omission than current OSM in all six AOIs. `docs/data_card.md` gives the full noise analysis.
 
-Track B uses three Dutch regions of 30 × 30 blocks. A block measures 153.6 m, which is 1,920 px at 8 cm. Rotterdam (urban) and Hattemerbroek (rural, with a motorway) provide the training and validation blocks, and Zoetermeer (suburban) provides the test blocks. Validation takes 10% of the groups of 3 × 3 blocks of each training region. The imagery is the 2026 orthophoto of Beeldmateriaal Nederland at 8 cm. We kept a block when at least 1% of its pixels are carriageway. The labels hold five layers: L0 drivable surface, L1 lane lines, L2 crossings, L3 stop and give-way lines, and L4 arrows. L0 comes from the carriageway polygons of the BGT. L1, L3, and L4 come from the road markings of the Geografische Areaalregistratie of Rijkswaterstaat (GDR), restricted to the visible paint inside each marking corridor. L2 comes from the GDR crossing areas. GDR covers the roads of Rijkswaterstaat only. The marking layers are therefore unknown on municipal paved ground, and the real labels supervise markings almost only on motorways and their ramps.
+Track B uses three Dutch regions of 30 × 30 blocks. A block measures 153.6 m (1,920 px at 8 cm). Rotterdam (urban) and Hattemerbroek (rural, with a motorway) provide the training and validation blocks, and Zoetermeer (suburban) provides the test blocks. Validation takes 10% of the groups of 3 × 3 blocks of each training region. The imagery is the 2026 orthophoto of Beeldmateriaal Nederland at 8 cm. We kept a block when at least 1% of its pixels are carriageway. The labels hold five layers: L0 drivable surface, L1 lane lines, L2 crossings, L3 stop and give-way lines, and L4 arrows. L0 comes from the carriageway polygons of the BGT. L1, L3, and L4 come from the road markings of the Geografische Areaalregistratie of Rijkswaterstaat (GDR), restricted to the visible paint inside each marking corridor. L2 comes from the GDR crossing areas. GDR covers the roads of Rijkswaterstaat only. The marking layers are therefore unknown on municipal paved ground, and the real labels supervise markings almost only on motorways and their ramps.
 
 Synthetic scenes of 512 px at 8 cm render the same five layers with exact labels. The generator draws road surfaces with textures, lane lines, special markings, wear, occluders, and a sensor model. Marking dimensions follow the Dutch guideline CROW publication 207 (CROW, 2024) and the GDR types. Scenes are composited onto 1,980 road-free windows of training blocks. Five sets of 10,000 scenes share their seeds: the full generator and four variants that each switch off textures, occluders, wear, or the sensor model. Figure 2 shows scenes of the full generator.
 
@@ -405,7 +405,7 @@ H2d held in six new runs per arm (Table A25). B0+M5 exceeded B0 in tile complete
 
 Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Our OSM configurations may hold too few map labels for the effect that Kaiser et al. (2017) reported. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
 
-A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). On Vegas, the OSM arm reached 0.389 (original 0.425) and the DeepGlobe arm 0.484 (original 0.172). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
+A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. From threshold 0.5 to 0.8, the median local width of the OSM predictions fell from 9.0 to 5.2 px (exploratory, Appendix A.12). The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
@@ -1118,6 +1118,42 @@ Table A34. Recall of the absent roads within and beyond 10 m of every OSM way of
 | Recall of absent roads beyond 10 m from OSM | B0+M5 minus B0 | +0.024 | [0.019, 0.030] | +0.024 ± 0.014 |
 <!-- /table -->
 
+### A.12 E-A1: Width of the Predicted Roads
+
+The OSM arm predicted roads 1.7 to 2.7 times as wide as the test labels after training on 5 px lines (Table A1). We added this analysis after the results, so it is exploratory. It reads the probability maps that the evaluation on 12 m labels cached. These maps depend only on the imagery and the model. At each threshold, the skeleton of the predicted mask gives one width per skeleton pixel: twice its distance to the nearest background pixel, minus one pixel. A skeleton pixel within 5 m of a SpaceNet centerline takes the lane count of the nearest centerline. The same estimator measures the 3 m test labels. A pixel is 0.6 m.
+
+The estimator gave the 5 px test labels a median width of 4.7 px (Table A35). At threshold 0.5, the median width of the OSM arm grew from 8.3 px on one-lane roads to 10.7 px on roads with three or more lanes. For the DeepGlobe arm, which trained on road surfaces, the width grew from 10.0 to 21.9 px. In each of the four cities, roads with three or more lanes had the widest OSM predictions (`results/e_a1_width/width_targets.csv`). From threshold 0.5 to 0.8, the OSM width fell from 9.0 to 5.2 px, and 66% of its skeleton pixels near centerlines remained. The DeepGlobe width fell from 12.7 to 11.7 px. On Vegas, no probability of the OSM arm exceeded 0.9, and its highest probability averaged 0.884 (Table A36). On the other cities, the highest probability averaged 0.963 to 0.975. Of the DeepGlobe road pixels, 77% to 82% exceeded 0.9. The OSM predictions thus have a core about as wide as the training lines, and their probability falls slowly beside it. Label misregistration and the Dice term of the loss are candidate causes of this profile.
+
+Table A35. Median local width (px) of the predicted roads and the 3 m test labels by the SpaceNet lane count of the nearest centerline, mean ± SD over the 12 combinations of run and target of each arm. The columns 0.5 to 0.8 are thresholds. Skeleton pixels gives the mean number of skeleton pixels within 5 m of a centerline at thresholds 0.5 and 0.8 over these 12 combinations.
+
+<!-- table: e_a1_width: width -->
+| Group | Lanes | Skeleton pixels at 0.5 | Skeleton pixels at 0.8 | Label | 0.5 | 0.6 | 0.7 | 0.8 |
+|---|---|---|---|---|---|---|---|---|
+| OSM | 1 | 82,418 | 41,314 | 4.7 ± 0.2 | 8.3 ± 1.7 | 7.5 ± 1.0 | 6.3 ± 1.0 | 4.8 ± 0.4 |
+| OSM | 2 | 683,497 | 466,669 | 4.7 ± 0.2 | 8.8 ± 1.9 | 8.1 ± 1.8 | 7.0 ± 1.3 | 5.2 ± 0.9 |
+| OSM | 3 or more | 134,988 | 85,610 | 4.7 ± 0.2 | 10.7 ± 2.8 | 9.5 ± 2.4 | 8.2 ± 1.8 | 5.6 ± 1.1 |
+| OSM | All | 900,903 | 593,593 | 4.7 ± 0.2 | 9.0 ± 2.1 | 8.1 ± 1.8 | 7.1 ± 1.2 | 5.2 ± 0.9 |
+| DeepGlobe | 1 | 153,987 | 144,186 | 4.7 ± 0.2 | 10.0 ± 2.3 | 9.9 ± 2.3 | 9.8 ± 2.2 | 9.1 ± 2.1 |
+| DeepGlobe | 2 | 877,280 | 853,450 | 4.7 ± 0.2 | 12.6 ± 3.7 | 12.5 ± 3.7 | 12.1 ± 3.4 | 11.7 ± 3.3 |
+| DeepGlobe | 3 or more | 137,331 | 140,862 | 4.7 ± 0.2 | 21.9 ± 4.6 | 21.1 ± 4.5 | 20.5 ± 4.3 | 19.4 ± 3.7 |
+| DeepGlobe | All | 1,168,598 | 1,138,498 | 4.7 ± 0.2 | 12.7 ± 3.8 | 12.5 ± 3.8 | 12.2 ± 3.6 | 11.7 ± 3.3 |
+<!-- /table -->
+
+Table A36. Share of the predicted road pixels (probability above 0.5) whose probability exceeds 0.7, 0.8, and 0.9, and the highest probability, mean ± SD over the three seeds.
+
+<!-- table: e_a1_width: probabilities -->
+| Group | Target | Above 0.7 | Above 0.8 | Above 0.9 | Highest probability |
+|---|---|---|---|---|---|
+| OSM | Vegas | 0.68 ± 0.02 | 0.33 ± 0.02 | 0.00 ± 0.00 | 0.884 ± 0.016 |
+| OSM | Paris | 0.64 ± 0.04 | 0.32 ± 0.09 | 0.04 ± 0.02 | 0.963 ± 0.002 |
+| OSM | Shanghai | 0.68 ± 0.03 | 0.41 ± 0.04 | 0.10 ± 0.03 | 0.973 ± 0.004 |
+| OSM | Khartoum | 0.72 ± 0.08 | 0.52 ± 0.13 | 0.24 ± 0.11 | 0.975 ± 0.005 |
+| DeepGlobe | Vegas | 0.95 ± 0.00 | 0.91 ± 0.01 | 0.82 ± 0.02 | 1.000 ± 0.000 |
+| DeepGlobe | Paris | 0.94 ± 0.00 | 0.89 ± 0.00 | 0.79 ± 0.01 | 1.000 ± 0.000 |
+| DeepGlobe | Shanghai | 0.93 ± 0.00 | 0.87 ± 0.01 | 0.77 ± 0.03 | 1.000 ± 0.000 |
+| DeepGlobe | Khartoum | 0.93 ± 0.01 | 0.88 ± 0.01 | 0.77 ± 0.03 | 1.000 ± 0.000 |
+<!-- /table -->
+
 ## Appendix B: Track B
 
 ### B.1 E-B1, E-B2, and E-B4
@@ -1528,6 +1564,7 @@ The deviations follow `docs/preregistration.md`.
 1. The DeepGlobe run of seed 0 was stopped at step 1,599, because slow data loading left the GPU idle. It was repeated from step 0 with the same seed after the fix. The preregistration allows a repeat only after a software failure.
 2. The Massachusetts evaluation of the Paris-held-out run of seed 1 failed with a GPU out-of-memory error. It ran again in a new process with the same checkpoint.
 3. The four SpaceNet runs of seed 0 ran at commit 9a8fd7c, and the other 11 runs ran at commit cdba1f8. Both commits read identical arrays from 839 of 839 sampled rasters.
+4. The analysis of the predicted width by lane count and threshold (Appendix A.12) was added after the results and enters no hypothesis test.
 
 ### C.3 Decisions of E-A3
 
@@ -1548,7 +1585,7 @@ The deviations follow `docs/preregistration.md`.
 
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
+E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). The width analysis of E-A1 took 3.6 min for the lane counts and 7.0 min for the widths on the CPU, after a stopped first run of 1.8 min (Appendix A.12). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
 
 Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment.
 

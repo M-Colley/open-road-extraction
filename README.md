@@ -63,7 +63,7 @@ Track B starts with `orx data nl` and `orx labels --dataset nl`. DeepGlobe needs
 | `orx train --exp <name> --seed <n> [key=value ...]` | Train one configuration. A finished run is skipped, an interrupted run resumes, and `--force` retrains. |
 | `orx eval --exp <name> --seed <n> --split val` | Write per-tile metric counts and a pooled summary. |
 | `orx vectorize --exp <name> --seed <n> [--m7]` | Write the road graphs of a run's test predictions as a GeoPackage, optionally after the M7 post-processing. |
-| `orx ablate --matrix <name> [--stage <stage>]` | Run one stage or all stages of a matrix: training, evaluation, SAM 3, M7, E-A6, lanes, export, and the CARLA check. |
+| `orx ablate --matrix <name> [--stage <stage>]` | Run one stage or all stages of a matrix: training, evaluation, SAM 3, M7, E-A6, the width analysis, lanes, export, and the CARLA check. |
 | `orx report --matrix <name>` | Copy run outputs to `results/`, test the matrix, and fill the tables of `docs/report.md`. |
 | `orx smoke` | Run the end-to-end test on synthetic tiles. |
 
