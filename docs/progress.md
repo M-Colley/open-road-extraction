@@ -579,3 +579,18 @@ The user asked to continue with work that needs no input. All commands ran with 
 
 1. Bonafilia et al. (2019) state only that they rasterized the test labels as Singh et al. (2018) did. The 12 m width assumes the physical width of Singh et al. (2018). At the 0.6 m of E-A1, 40 px would be 24 m wide.
 2. mechcheck 0.3.0 ABB004 reports an abbreviation as never introduced when a citation follows it inside the parentheses of its definition. M-Colley/mechcheck#27 accepts such definitions in both engines and adds two tests to each suite. It is open as of 2026-12-14. The report introduces CARLA with a narrative citation.
+
+## Follow-up checks (2026-12-18)
+
+The user asked to continue if anything was missing.
+
+| Step | Command | Outcome |
+|---|---|---|
+| CI of be89905 | GitHub Actions run 49375544052 | Passed. |
+| Upstream status | `gh pr view` and `gh issue view` on the open pull requests and issues | M-Colley/mechcheck#25 and #27, jni/skan#264, and eclipse-sumo/sumo#20394 are open without reviews or comments. A maintainer assigned eclipse-sumo/sumo#20440, labeled it `c:build`, and added it to a milestone on 2026-12-17. carla-simulator/carla#10484 has one comment, in which another contributor offers a documentation fix. |
+| README | `README.md` | The E-A6 summary states the recall of 13.8% for the absent roads farther than 10 m from every mapped road (exploratory). mechcheck reports 0 errors, 0 warnings, and 5 notes. |
+| Length test | `pytest tests/test_report_length.py` | The word count of Phase 6 decision 2 is a test now, so CI checks the main text (at most 12,000 words), the abstract, and the conclusion (at most 150 words each). The test counts 11,998, 150, and 149 words, as the scratch script of 2026-12-14 did. |
+
+### Decisions
+
+1. The length test keeps the counting rule of the scratch script: a word is a run of non-space characters, so the pipes of table rows count as words. The rule overcounts the tables, and the reported counts stay comparable.
