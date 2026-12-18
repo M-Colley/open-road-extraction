@@ -599,7 +599,8 @@ The user asked to continue if anything was missing.
 | E-A1 width | `orx ablate --matrix e_a1_width --stage width` | A first run with the thresholds 0.5, 0.7, and 0.9 was stopped after 106 s (decision 2). The second run measured all 24 combinations of run and target in 417 s on the CPU, exit 0. |
 | Report | `orx report --matrix e_a1_width` (12 s) | From threshold 0.5 to 0.8, the median local width of the OSM arm fell from 9.0 to 5.2 px, and 66% of its skeleton pixels near centerlines remained. The test labels measure 4.7 px with the same estimator. At 0.5, the OSM width grew from 8.3 px on one-lane roads to 10.7 px on roads with three or more lanes, and the DeepGlobe width from 10.0 to 21.9 px. Above 0.9 lay 0% (Vegas) to 24% (Khartoum) of the OSM road pixels and 77% to 82% of the DeepGlobe road pixels. |
 | Report text | `docs/report.md` | New Appendix A.12 with Tables A35 and A36, item 4 of C.2, and one sentence in Appendix D. The Discussion gained one sentence on the width and lost the sentence on the Vegas values with 12 m labels, which Appendix A.9 keeps. Two sentences of the method became shorter. The main text holds 11,999 words. mechcheck reports 0 errors, 0 warnings, and 27 notes. |
-| Tests | `pytest` | 682 passed without `tests/test_width.py` in 6 min 6 s, and the 15 tests of `tests/test_width.py` passed. |
+| Tests | `pytest` and `orx smoke` | 682 passed without `tests/test_width.py` in 6 min 6 s, and the 15 tests of `tests/test_width.py` passed. `orx smoke` passed all six checks. |
+| CI of cfca520 | GitHub Actions run 50409585808 | Passed. |
 
 ### Decisions
 
