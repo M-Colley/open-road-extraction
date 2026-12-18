@@ -591,6 +591,7 @@ The user asked to continue if anything was missing.
 | README | `README.md` | The E-A6 summary states the recall of 13.8% for the absent roads farther than 10 m from every mapped road (exploratory). mechcheck reports 0 errors, 0 warnings, and 5 notes. |
 | Length test | `pytest tests/test_report_length.py` | The word count of Phase 6 decision 2 is a test now, so CI checks the main text (at most 12,000 words), the abstract, and the conclusion (at most 150 words each). The test counts 11,998, 150, and 149 words, as the scratch script of 2026-12-14 did. |
 | Appendix C | `docs/report.md` | Item 3 of C.3 and the new C.4 name the two analyses added after the results (Appendices A.10 and A.11). The deviations of Track B move to C.5. mechcheck reports 0 errors, 0 warnings, and 27 notes. |
+| CI of 90b2ead | GitHub Actions run 50403918087 | Passed, including the length test. |
 
 ### Decisions
 
