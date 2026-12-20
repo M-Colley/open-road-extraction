@@ -391,10 +391,115 @@ def table(agg: pd.DataFrame, m: DictConfig) -> str:
     return "\n".join(lines)
 
 
+def compare(m: DictConfig, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Paired t-tests of `report.compare` (E-A9, docs/preregistration.md): group `a` minus group
+    `b`, with the runs paired by target and seed, and Holm correction over the outcomes.
+
+    The outcome `width` is the median local width of a run at `compare.threshold` in the lane bin
+    `all`, from `df` (`load_runs`). Each entry of `compare.metrics` maps an evaluation metric to
+    its targets and reads `eval_<target>_<ckpt>.json` of the runs in `results/runs`. A pair that
+    lacks a value of either group is dropped and counted. Returns the tests and the values."""
+    from orx.config import load_config
+    from orx.report import results_run_dir, run_name
+    from orx.stats import holm, run_test
+
+    c = m.report.compare
+    sel = df[(df["column"] == f"{float(c.threshold):g}") & (df["lanes"] == "all")]
+    keys = ["outcome", "group", "run", "target", "seed"]
+    rows = [("width", r.group, r.run, r.target, int(r.seed), r.median) for r in sel.itertuples()]
+    for metric, targets in (c.get("metrics") or {}).items():
+        for group, exps in m.report.groups.items():
+            for exp in exps:
+                name, own = run_name(exp), load_config(exp).eval.targets
+                for target in (t for t in targets if t in own):
+                    for seed in (int(s) for s in m.seeds):
+                        path = results_run_dir(name, seed) / f"eval_{target}_{m.width.ckpt}.json"
+                        value = json.loads(path.read_text())[metric] if path.is_file() else np.nan
+                        rows.append((str(metric), group, name, target, seed, value))
+    values = pd.DataFrame(rows, columns=[*keys, "value"])
+    wide = values.pivot(index=["outcome", "target", "seed"], columns="group", values="value")
+    tests = []
+    for outcome in dict.fromkeys(values["outcome"]):
+        pairs = wide.loc[outcome].reindex(columns=[c.a, c.b])
+        ok = pairs.notna().all(axis=1)
+        a, b = pairs.loc[ok, c.a].to_numpy(float), pairs.loc[ok, c.b].to_numpy(float)
+        d = a - b
+        sd = d.std(ddof=1) if d.size > 1 else np.nan
+        res = run_test(a, b, paired=True)
+        tests.append(
+            {
+                "outcome": outcome,
+                "a": c.a,
+                "b": c.b,
+                "pairs": int(ok.sum()),
+                "dropped": int((~ok).sum()),
+                "mean_a": a.mean() if a.size else np.nan,
+                "mean_b": b.mean() if b.size else np.nan,
+                **{k: res[k] for k in ("mean_diff", "ci_low", "ci_high", "t", "df", "p")},
+                "dz": d.mean() / sd if sd and np.isfinite(sd) else np.nan,
+            }
+        )
+    out = pd.DataFrame(tests)
+    out["p_holm"] = holm(out["p"].to_numpy(), float(c.get("alpha", 0.05)))
+    return out, values
+
+
+def _outcome(outcome: str, m: DictConfig) -> tuple[str, int]:
+    """Display name and decimals of a comparison outcome."""
+    if outcome == "width":
+        return f"Median width at {float(m.report.compare.threshold):g} (px)", 2
+    return {"iou": "Pooled IoU"}.get(outcome, outcome), 3
+
+
+def compare_table(tests: pd.DataFrame, m: DictConfig) -> str:
+    """Markdown body: one row per outcome with the group means, the mean difference with its
+    95% CI, t, df, the Holm-adjusted p, and d_z."""
+    from orx.report import TITLES, _p
+
+    c = m.report.compare
+    a, b = TITLES.get(c.a, c.a), TITLES.get(c.b, c.b)
+    head = ["Outcome", "Pairs", a, b, "Difference [95% CI]", "t", "df", "p (Holm)", "d_z"]
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for r in tests.itertuples():
+        name, k = _outcome(r.outcome, m)
+        cells = [name, str(r.pairs), f"{r.mean_a:.{k}f}", f"{r.mean_b:.{k}f}"]
+        cells.append(f"{r.mean_diff:.{k}f} [{r.ci_low:.{k}f}, {r.ci_high:.{k}f}]")
+        cells += [f"{r.t:.2f}", f"{r.df:.0f}", _p(r.p_holm), f"{r.dz:.2f}"]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def compare_targets(values: pd.DataFrame, m: DictConfig) -> str:
+    """Markdown body: one row per city with each outcome of each group, mean ± SD over seeds.
+    A width target and a metric target with the same title share a row."""
+    from orx.report import TITLES
+
+    c = m.report.compare
+    v = values.assign(city=values["target"].map(lambda x: TITLES.get(x, x)))
+    outcomes = list(dict.fromkeys(v["outcome"]))
+    head = ["Target"]
+    for outcome in outcomes:
+        name = _outcome(outcome, m)[0]
+        head += [f"{name}, {TITLES.get(g, g)}" for g in (c.a, c.b)]
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    groups = dict(list(v.groupby(["city", "outcome", "group"], sort=False)))
+    for city in dict.fromkeys(v["city"]):
+        cells = [city]
+        for outcome in outcomes:
+            k = _outcome(outcome, m)[1]
+            for g in (c.a, c.b):
+                d = groups.get((city, outcome, g))
+                cells.append("" if d is None else _cell(d["value"], k))
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Write `results/<name>/width_units.csv`, `width.csv` (per group), `width_targets.csv` (per
     group and target), and `probabilities.csv` (per unit), and fill the tables `<name>: width` and
-    `<name>: probabilities` of `docs/report.md`."""
+    `<name>: probabilities` of `docs/report.md`. With `report.compare`, also write
+    `comparison.csv` and `comparison_values.csv` and fill `<name>: comparison` and
+    `<name>: comparison by target`."""
     from orx.data.card import fill
     from orx.paths import repo_root, results_dir
 
@@ -409,6 +514,9 @@ def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
         out / "width_units.csv", index=False, lineterminator="\n", float_format="%.6g"
     )
     frames = {"width": pooled, "width_targets": targets, "probabilities": sh}
+    if m.report.get("compare"):
+        tests, values = compare(m, df)
+        frames |= {"comparison": tests, "comparison_values": values}
     for name, frame in frames.items():
         frame.to_csv(out / f"{name}.csv", index=False, lineterminator="\n", float_format="%.6g")
     doc = doc or repo_root() / "docs" / "report.md"
@@ -418,5 +526,8 @@ def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
             f"{m.name}: width": table(pooled, m),
             f"{m.name}: probabilities": prob_table(sh, m),
         }
+        if m.report.get("compare"):
+            body[f"{m.name}: comparison"] = compare_table(tests, m)
+            body[f"{m.name}: comparison by target"] = compare_targets(values, m)
         doc.write_text(fill(text, body), encoding="utf-8", newline="\n")
     return pooled, targets

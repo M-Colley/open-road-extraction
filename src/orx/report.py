@@ -250,6 +250,8 @@ TITLES = {
     "massachusetts": "Massachusetts",
     "deepglobe": "DeepGlobe",
     "osm": "OSM",
+    "bce": "BCE only",
+    "dice": "BCE + Dice",
     "tile_iou_mean": "Mean tile IoU",
     "precision": "Pixel precision",
     "recall": "Pixel recall",

@@ -421,3 +421,249 @@ def test_prob_table():
         ["DeepGlobe", "Paris"],
     ]
     assert cells[0][2:] == ["0.50 ± 0.00", "0.25 ± 0.00", "0.10 ± 0.00", "0.800 ± 0.000"]
+
+
+WTARGETS, MTARGETS, SEEDS = ["vegas_w12", "paris_w12"], ["vegas", "paris"], [0, 1, 2]
+WIDTH = {  # (group, target, seed) -> median width
+    ("bce", "vegas_w12", 0): 6.0,
+    ("bce", "vegas_w12", 1): 6.5,
+    ("bce", "vegas_w12", 2): 7.1,
+    ("bce", "paris_w12", 0): 5.2,
+    ("bce", "paris_w12", 1): 5.9,
+    ("bce", "paris_w12", 2): 5.4,
+    ("dice", "vegas_w12", 0): 5.1,
+    ("dice", "vegas_w12", 1): 5.8,
+    ("dice", "vegas_w12", 2): 6.0,
+    ("dice", "paris_w12", 0): 4.9,
+    ("dice", "paris_w12", 1): 5.0,
+    ("dice", "paris_w12", 2): 5.3,
+}
+IOU = {
+    ("bce", "vegas", 0): 0.60,
+    ("bce", "vegas", 1): 0.62,
+    ("bce", "vegas", 2): 0.65,
+    ("bce", "paris", 0): 0.50,
+    ("bce", "paris", 1): 0.52,
+    ("bce", "paris", 2): 0.49,
+    ("dice", "vegas", 0): 0.66,
+    ("dice", "vegas", 1): 0.67,
+    ("dice", "vegas", 2): 0.70,
+    ("dice", "paris", 0): 0.55,
+    ("dice", "paris", 1): 0.53,
+    ("dice", "paris", 2): 0.57,
+}
+
+
+def _cmp_matrix():
+    return OmegaConf.create(
+        {
+            "seeds": SEEDS,
+            "width": {"ckpt": "best"},
+            "report": {
+                "groups": {"bce": ["x_bce"], "dice": ["x_dice"]},
+                "compare": {
+                    "a": "bce",
+                    "b": "dice",
+                    "threshold": 0.5,
+                    "metrics": {"iou": MTARGETS},
+                    "alpha": 0.05,
+                },
+            },
+        }
+    )
+
+
+def _cmp_setup(tmp_path, monkeypatch, drop_iou=(), nan_width=()):
+    """Patch the lookups of `compare` to `tmp_path`, write the eval JSONs, and return `df`."""
+    from orx import config, report
+
+    cfg = OmegaConf.create({"eval": {"targets": WTARGETS + MTARGETS}})
+    monkeypatch.setattr(config, "load_config", lambda exp: cfg)
+    monkeypatch.setattr(report, "run_name", lambda exp: exp)
+    monkeypatch.setattr(
+        report, "results_run_dir", lambda name, seed: tmp_path / name / f"seed{seed}"
+    )
+    rows = []
+    for (g, t, s), v in IOU.items():
+        if (g, t, s) in drop_iou:
+            continue
+        folder = tmp_path / f"x_{g}" / f"seed{s}"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"eval_{t}_best.json").write_text(json.dumps({"iou": v, "other": 0.0}))
+    for (g, t, s), v in WIDTH.items():
+        v = np.nan if (g, t, s) in nan_width else v
+        base = {"group": g, "run": f"x_{g}", "target": t, "seed": s}
+        rows.append(base | {"column": "0.5", "lanes": "all", "median": v})
+        rows.append(base | {"column": "0.6", "lanes": "all", "median": 99.0})
+        rows.append(base | {"column": "0.5", "lanes": "1", "median": 99.0})
+    return pd.DataFrame(rows)
+
+
+def _expected(a, b):
+    from scipy import stats
+
+    res = stats.ttest_rel(a, b)
+    d = np.asarray(a) - np.asarray(b)
+    return res, res.confidence_interval(0.95), d.mean() / d.std(ddof=1)
+
+
+def test_compare_values(tmp_path, monkeypatch):
+    from statsmodels.stats.multitest import multipletests
+
+    m = _cmp_matrix()
+    df = _cmp_setup(tmp_path, monkeypatch)
+    tests, values = width.compare(m, df)
+    assert list(tests["outcome"]) == ["width", "iou"]
+    assert len(values) == 12 + 12
+    keys = [(t, s) for t in WTARGETS for s in SEEDS]
+    mkeys = [(t, s) for t in MTARGETS for s in SEEDS]
+    samples = {
+        "width": ([WIDTH[("bce", *k)] for k in keys], [WIDTH[("dice", *k)] for k in keys]),
+        "iou": ([IOU[("bce", *k)] for k in mkeys], [IOU[("dice", *k)] for k in mkeys]),
+    }
+    for r in tests.itertuples():
+        a, b = samples[r.outcome]
+        res, ci, dz = _expected(a, b)
+        assert (r.pairs, r.dropped) == (6, 0)
+        assert r.mean_a == pytest.approx(np.mean(a))
+        assert r.mean_b == pytest.approx(np.mean(b))
+        assert r.mean_diff == pytest.approx(np.mean(a) - np.mean(b))
+        assert r.t == pytest.approx(res.statistic)
+        assert r.df == pytest.approx(res.df)
+        assert r.p == pytest.approx(res.pvalue)
+        assert r.ci_low == pytest.approx(ci.low)
+        assert r.ci_high == pytest.approx(ci.high)
+        assert r.dz == pytest.approx(dz)
+    holm = multipletests(tests["p"].to_numpy(), alpha=0.05, method="holm")[1]
+    np.testing.assert_allclose(tests["p_holm"].to_numpy(), holm)
+
+
+def test_compare_drops_nan_width(tmp_path, monkeypatch):
+    df = _cmp_setup(tmp_path, monkeypatch, nan_width={("dice", "paris_w12", 1)})
+    tests, _ = width.compare(_cmp_matrix(), df)
+    w, i = tests.set_index("outcome").loc["width"], tests.set_index("outcome").loc["iou"]
+    assert (w["pairs"], w["dropped"]) == (5, 1)
+    assert (i["pairs"], i["dropped"]) == (6, 0)
+    keys = [(t, s) for t in WTARGETS for s in SEEDS if (t, s) != ("paris_w12", 1)]
+    a = [WIDTH[("bce", *k)] for k in keys]
+    b = [WIDTH[("dice", *k)] for k in keys]
+    assert w["mean_diff"] == pytest.approx(np.mean(a) - np.mean(b))
+    assert w["p"] == pytest.approx(_expected(a, b)[0].pvalue)
+
+
+def test_compare_drops_missing_json(tmp_path, monkeypatch):
+    df = _cmp_setup(tmp_path, monkeypatch, drop_iou={("bce", "vegas", 2)})
+    tests, values = width.compare(_cmp_matrix(), df)
+    t = tests.set_index("outcome")
+    assert (t.loc["iou", "pairs"], t.loc["iou", "dropped"]) == (5, 1)
+    assert (t.loc["width", "pairs"], t.loc["width", "dropped"]) == (6, 0)
+    assert values["value"].isna().sum() == 1
+
+
+def _tests_frame(p_holm=0.0123, **kw):
+    row = {
+        "outcome": "width",
+        "a": "bce",
+        "b": "dice",
+        "pairs": 6,
+        "dropped": 0,
+        "mean_a": 6.1234,
+        "mean_b": 5.4321,
+        "mean_diff": 0.6913,
+        "ci_low": 0.1,
+        "ci_high": 1.2345,
+        "t": 2.5,
+        "df": 5.0,
+        "p": 0.02,
+        "p_holm": p_holm,
+        "dz": 1.02,
+    }
+    iou = row | {
+        "outcome": "iou",
+        "mean_a": 0.5,
+        "mean_b": 0.6,
+        "mean_diff": -0.1,
+        "ci_low": -0.2,
+        "ci_high": -0.01,
+        "p_holm": 0.0004,
+    }
+    return pd.DataFrame([row | kw, iou])
+
+
+def test_compare_table():
+    m = _cmp_matrix()
+    lines = width.compare_table(_tests_frame(), m).split("\n")
+    head = "Outcome | Pairs | BCE only | BCE + Dice | Difference [95% CI] | t | df | p (Holm) | d_z"
+    assert lines[0] == f"| {head} |"
+    assert lines[1] == "|" + "---|" * 9
+    w = [c.strip() for c in lines[2].strip("|").split("|")]
+    assert w == [
+        "Median width at 0.5 (px)",
+        "6",
+        "6.12",
+        "5.43",
+        "0.69 [0.10, 1.23]",
+        "2.50",
+        "5",
+        ".012",
+        "1.02",
+    ]
+    i = [c.strip() for c in lines[3].strip("|").split("|")]
+    assert i[0] == "Pooled IoU"
+    assert i[2:5] == ["0.500", "0.600", "-0.100 [-0.200, -0.010]"]
+    assert i[7] == "< .001"
+
+
+def test_compare_targets():
+    m = _cmp_matrix()
+    rows = []
+    for (g, t, s), v in WIDTH.items():
+        rows.append(("width", g, f"x_{g}", t, s, v))
+    for (g, t, s), v in IOU.items():
+        rows.append(("iou", g, f"x_{g}", t, s, v))
+    values = pd.DataFrame(rows, columns=["outcome", "group", "run", "target", "seed", "value"])
+    lines = width.compare_targets(values, m).split("\n")
+    head = [c.strip() for c in lines[0].strip("|").split("|")]
+    assert head == [
+        "Target",
+        "Median width at 0.5 (px), BCE only",
+        "Median width at 0.5 (px), BCE + Dice",
+        "Pooled IoU, BCE only",
+        "Pooled IoU, BCE + Dice",
+    ]
+    assert len(lines) == 4
+    assert [ln.split("|")[1].strip() for ln in lines[2:]] == ["Vegas", "Paris"]
+    cells = [c.strip() for c in lines[2].strip("|").split("|")]
+    wa = [WIDTH[("bce", "vegas_w12", s)] for s in SEEDS]
+    wb = [WIDTH[("dice", "vegas_w12", s)] for s in SEEDS]
+    ia = [IOU[("bce", "vegas", s)] for s in SEEDS]
+    assert cells[1] == f"{np.mean(wa):.2f} ± {np.std(wa, ddof=1):.2f}"
+    assert cells[2] == f"{np.mean(wb):.2f} ± {np.std(wb, ddof=1):.2f}"
+    assert cells[3] == f"{np.mean(ia):.3f} ± {np.std(ia, ddof=1):.3f}"
+
+
+def test_e_a9_matrices():
+    from orx.ablate import load_matrix
+
+    m, ref = load_matrix("e_a9_width"), load_matrix("e_a1_width")
+    assert m.report.kind == "width"
+    assert (m.report.compare.a, m.report.compare.b) == ("bce", "dice")
+    assert len(m.experiments) == 8
+    assert width.settings(m.width) == width.settings(ref.width)
+    assert list(m.width.targets) == list(ref.width.targets)
+    assert m.width.ckpt == ref.width.ckpt
+    assert len(load_matrix("e_a9").eval_targets) == 8
+
+
+@pytest.mark.parametrize("city", ["vegas", "paris", "shanghai", "khartoum"])
+def test_e_a9_exp_configs(city):
+    from orx.config import load_config
+
+    new = OmegaConf.to_container(load_config(f"e_a9_{city}"), resolve=True)
+    old = OmegaConf.to_container(load_config(f"e_a1_osm_{city}"), resolve=True)
+    assert (new["loss"]["dice"], old["loss"]["dice"]) == (0.0, 1.0)
+    assert new["name"] != old["name"]
+    for cfg in (new, old):
+        cfg.pop("name")
+        cfg["loss"].pop("dice")
+    assert new == old

@@ -506,7 +506,7 @@ def test_train_and_eval_skip_zeroshot_experiments(monkeypatch):
     )
     cfgs = {
         "z": OmegaConf.create({"name": "z", "zeroshot": True, "eval": {"targets": {}}}),
-        "a": OmegaConf.create({"name": "a", "eval": {"targets": {}}}),
+        "a": OmegaConf.create({"name": "a", "eval": {"targets": {"t": {}}}}),
     }
     fit_calls, eval_calls = [], []
     monkeypatch.setattr(ablate, "load_matrix", lambda name: m)
