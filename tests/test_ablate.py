@@ -110,10 +110,35 @@ def test_load_matrix_extends(tmp_path):
 
 def test_run_eval_targets_override(fakes, tmp_path):
     _, calls = fakes
-    path = write_matrix(tmp_path / "m2.yaml", eval_targets=["t9"])
+    path = write_matrix(tmp_path / "m2.yaml", eval_targets=["t2"])
     ablate.run(path, stages=("eval",))
-    assert {c[2] for c in calls["eval"]} == {"t9"}
+    assert {c[2] for c in calls["eval"]} == {"t2"}
     assert len(calls["eval"]) == 4
     calls["eval"].clear()
     ablate.run(write_matrix(tmp_path / "m3.yaml"), stages=("eval",))
     assert {c[2] for c in calls["eval"]} == {"t1", "t2"}
+
+
+def test_run_eval_targets_unknown_raises(fakes, tmp_path):
+    _, calls = fakes
+    with pytest.raises(ValueError, match="t9"):
+        ablate.run(write_matrix(tmp_path / "m2.yaml", eval_targets=["t9"]), stages=("eval",))
+    assert calls["eval"] == []
+
+
+def test_run_eval_targets_per_experiment(fakes, tmp_path, monkeypatch):
+    # Each experiment evaluates only the listed targets that it has, as for one target per city.
+    _, calls = fakes
+    own = {"a": {"ta": {}, "t1": {}}, "b": {"tb": {}, "t1": {}}}
+    monkeypatch.setattr(
+        ablate,
+        "load_config",
+        lambda exp: OmegaConf.create({"name": exp, "eval": {"targets": own[exp]}}),
+    )
+    ablate.run(write_matrix(tmp_path / "m2.yaml", eval_targets=["ta", "tb"]), stages=("eval",))
+    assert sorted((c[0], c[1], c[2]) for c in calls["eval"]) == [
+        ("a", 0, "ta"),
+        ("a", 1, "ta"),
+        ("b", 0, "tb"),
+        ("b", 1, "tb"),
+    ]

@@ -1,0 +1,18 @@
+# E-A9 (exploratory, docs/preregistration.md): the OSM arm of E-A1 without the Dice term of the
+# loss. orx ablate --matrix e_a9 trains and evaluates the runs, and orx report --matrix e_a9 gives
+# the metrics of both arms. e_a9_width measures the width and holds the paired tests.
+experiments: [e_a9_vegas, e_a9_paris, e_a9_shanghai, e_a9_khartoum]
+seeds: [0, 1, 2]
+# Each run evaluates the targets of its own city: the 3 m and the 12 m test labels.
+eval_targets: [vegas, paris, shanghai, khartoum, vegas_w12, paris_w12, shanghai_w12, khartoum_w12]
+report:
+  ckpt: best
+  metrics: [iou, tile_iou_mean, precision, recall, completeness, correctness, quality, cldice,
+    pred_width_px, label_width_px]
+  groups:
+    bce: [e_a9_vegas, e_a9_paris, e_a9_shanghai, e_a9_khartoum]
+    dice: [e_a1_osm_vegas, e_a1_osm_paris, e_a1_osm_shanghai, e_a1_osm_khartoum]
+  targets: [vegas, paris, shanghai, khartoum]
+  tests: [] # the paired tests of E-A9 are in e_a9_width
+  alpha: 0.05
+  seed: 0 # bootstrap seed

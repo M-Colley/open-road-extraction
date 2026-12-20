@@ -1,0 +1,5 @@
+# E-A9 (exploratory, docs/preregistration.md): the OSM arm of E-A1 tested on Shanghai, trained
+# without the Dice term of the loss.
+extends: e_a1_osm_shanghai
+loss:
+  dice: 0.0

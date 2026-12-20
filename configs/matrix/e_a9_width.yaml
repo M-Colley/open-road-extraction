@@ -1,0 +1,26 @@
+# E-A9 (exploratory, docs/preregistration.md): the width of both arms with the settings of
+# e_a1_width, and the paired tests of the width and the IoU. The E-A1 runs reuse their width
+# outputs. orx ablate --matrix e_a9_width --stage width measures, and orx report --matrix
+# e_a9_width analyzes.
+extends: e_a9
+experiments: [e_a9_vegas, e_a9_paris, e_a9_shanghai, e_a9_khartoum, e_a1_osm_vegas,
+  e_a1_osm_paris, e_a1_osm_shanghai, e_a1_osm_khartoum]
+width:
+  targets: [vegas_w12, paris_w12, shanghai_w12, khartoum_w12]
+  ckpt: best
+  label: human_fixed # the 3 m test labels
+  thresholds: [0.5, 0.6, 0.7, 0.8]
+  max_dist_m: 5.0
+  lanes: [1, 2, 3]
+  levels: [0.7, 0.8, 0.9]
+report:
+  kind: width
+  # Group a minus group b, with the runs paired by target and seed, and Holm correction over the
+  # outcomes: the median width at `threshold` (lane bin all) and each metric of `metrics` on its
+  # targets.
+  compare:
+    a: bce
+    b: dice
+    threshold: 0.5
+    metrics: {iou: [vegas, paris, shanghai, khartoum]}
+    alpha: 0.05

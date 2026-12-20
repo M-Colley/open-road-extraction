@@ -477,3 +477,23 @@ The E-A3 decisions on H2d stay as reported. The report gives the E-A8 decision n
 We chose six runs per arm with an a priori power analysis (`statsmodels.stats.power.TTestIndPower`, two-sided, α = 0.05). The pooled SD of the E-A3 run values of completeness was 0.0078, with 0.0050 for B0+M5 and 0.0098 for B0. At the lower CI bound of 0.0154 (d = 1.99), six runs per arm give a power of 0.87, and five runs give 0.79. At the observed difference of 0.0356 (d = 4.59), the power exceeds 0.99. With six runs per arm, the test detects a difference of 0.0139 (d = 1.80) with a power of 0.80. These figures treat the SDs of three runs as known, and a larger SD between runs lowers the power. The teacher links the B0 and B0+M5 runs of a seed. The Welch test treats the arms as independent, as in the seed-level re-analysis.
 
 The B0 and B0+M5 runs of E-A3 took 20 to 57 min each. With the pseudo labels and the evaluation, E-A8 needs about 5 to 6 GPU-hours. The project has used 59.3 of the 250 GPU-hours.
+
+## Addition after the width analysis (2026-12-20)
+
+The subsection below was added on 2026-12-20, after the exploratory width analysis of E-A1 in Appendix A.12 of `docs/report.md` and before any run of E-A9 started.
+
+### E-A9: Dice term and predicted width
+
+E-A9 is exploratory and has no hypothesis. The loss of E-A1 sums the binary cross-entropy (BCE) and the Dice loss with equal weights. E-A9 tests whether the Dice term widens the roads that the OSM arm of E-A1 predicts. At threshold 0.5, that arm predicted a median local width of 9.0 px, and the 3 m test labels measure 4.7 px with the same estimator. At threshold 0.8, its width fell to 5.2 px. If the Dice term causes the extra width, training without it narrows the roads at threshold 0.5.
+
+1. The arm BCE only (`configs/exp/e_a9_<city>.yaml`) repeats the OSM arm of E-A1 (`e_a1_osm_<city>`) with the Dice weight set to 0 (`loss.dice: 0`). Every other setting follows E-A1: the four LOCO configurations, seeds 0, 1, and 2, 20,000 steps, and the checkpoint with the best validation IoU. The training code changed after E-A1 only through options that E-A1 leaves off. The core packages have the versions that the E-A1 runs recorded. The matrix files are `configs/matrix/e_a9.yaml` and `configs/matrix/e_a9_width.yaml`.
+2. Each run is evaluated on the 3 m and the 12 m test labels of its city. The width analysis of Appendix A.12 runs on the probability maps of the 12 m evaluation with the settings of E-A1: thresholds 0.5, 0.6, 0.7, and 0.8, centerlines within 5 m, and the lane bins 1, 2, and 3 or more.
+3. A pair is the BCE-only run and the E-A1 OSM run with the same city and seed, 12 pairs in total. The primary outcome is the median local width at threshold 0.5 over the skeleton pixels within 5 m of a centerline. The secondary outcome is the pooled IoU against the 3 m test labels at threshold 0.5, the IoU of Table 1 of the report.
+4. A paired t-test compares the arms on each outcome (`scipy.stats.ttest_rel`, two-sided). Holm correction runs over the two tests at α = 0.05. The report gives the mean difference with its 95% CI and d_z, the mean difference divided by the SD of the differences.
+5. The report also gives the widths by lane count and threshold, the shares of the probabilities above 0.7, 0.8, and 0.9, and the secondary metrics of Table A1 for both arms. These results are descriptive.
+6. A pair without a width at threshold 0.5 is dropped, and the report states the count.
+7. Every run trains to its end. A failed run resumes from its last checkpoint. The analysis runs once, after all twelve runs and their evaluations finish.
+
+A difference near zero leaves the extra width unexplained by the Dice term. The pairs share the LOCO configuration and the seed, and the 12 differences are treated as independent.
+
+E-A1 used 7.5 GPU-hours for 15 runs and their evaluations, so E-A9 needs about 6 GPU-hours. A virtual machine shared the GPU on 2026-12-20, so the runs may take longer. The project has used 71.7 of the 250 GPU-hours.

@@ -1,0 +1,5 @@
+# E-A9 (exploratory, docs/preregistration.md): the OSM arm of E-A1 tested on Khartoum, trained
+# without the Dice term of the loss.
+extends: e_a1_osm_khartoum
+loss:
+  dice: 0.0

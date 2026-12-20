@@ -3,20 +3,19 @@
 A matrix file in `configs/matrix/` lists `experiments` and `seeds`. An entry `{exp: <name>,
 seeds: [...]}` runs only those of the matrix seeds, and `extends: <matrix>` merges the file over
 another matrix file. Training runs seed by seed, so the first seed of every experiment finishes
-first. Evaluation covers the targets in `eval_targets` of the matrix, or else every target in
-each experiment's `eval.targets`. The `m7` stage tunes the graph post-processing of the
-experiments listed under `m7` on validation APLS over all seeds (`orx.evaluate.tune_graph`) and
-evaluates every target with the tuned settings (outputs tagged `m7`). A matrix may set another
-grid of the same thresholds (`m7_grid`) and another tag and file prefix (`m7_tag`). The
-`missing` stage runs E-A6 on the runs of a matrix with a `missing` section (`orx.conflate`).
-The `width` stage measures the local width of the predicted roads for a matrix with a `width`
-section (`orx.width`).
-The `lanes` and `export` stages run E-B6 for a matrix with `lanes` and `export` sections
-(`orx.lanes`, `orx.export`), and `carla` checks the export in CARLA (`orx.carla_check`).
-`zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and
-eval stages skip experiments with `zeroshot: true`. Finished runs and evaluations are skipped,
-and an interrupted run resumes from its last checkpoint. A failed step is logged and the batch
-continues.
+first. Evaluation covers the targets in `eval_targets` of the matrix that an experiment has in
+its `eval.targets`, or else every target in `eval.targets`. The `m7` stage tunes the graph
+post-processing of the experiments listed under `m7` on validation APLS over all seeds
+(`orx.evaluate.tune_graph`) and evaluates every target with the tuned settings (outputs tagged
+`m7`). A matrix may set another grid of the same thresholds (`m7_grid`) and another tag and file
+prefix (`m7_tag`). The `missing` stage runs E-A6 on the runs of a matrix with a `missing`
+section (`orx.conflate`). The `width` stage measures the local width of the predicted roads for
+a matrix with a `width` section (`orx.width`). The `lanes` and `export` stages run E-B6 for a
+matrix with `lanes` and `export` sections (`orx.lanes`, `orx.export`), and `carla` checks the
+export in CARLA (`orx.carla_check`). `zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a
+`zeroshot` section. The train and eval stages skip experiments with `zeroshot: true`. Finished
+runs and evaluations are skipped, and an interrupted run resumes from its last checkpoint. A
+failed step is logged and the batch continues.
 """
 
 from __future__ import annotations
@@ -82,11 +81,20 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
             finally:
                 free_cuda_memory()
     if "eval" in stages:
+        wanted = list(m.get("eval_targets") or [])
+        if wanted:
+            known = set()
+            for exp in dict.fromkeys(e for e, _ in runs(m)):
+                known |= set(load_config(exp).eval.targets)
+            if unknown := [t for t in wanted if t not in known]:
+                raise ValueError(f"eval_targets not in any experiment: {unknown}")
         for exp, seed in runs(m):
             cfg = load_config(exp)
             if cfg.get("zeroshot"):
                 continue
-            for target in m.get("eval_targets") or cfg.eval.targets:
+            # A matrix may list the targets of several experiments, for example one per city.
+            own = cfg.eval.targets
+            for target in [t for t in wanted if t in own] if wanted else own:
                 try:
                     evaluate(cfg, seed, target=target, device=device)
                 except Exception:
