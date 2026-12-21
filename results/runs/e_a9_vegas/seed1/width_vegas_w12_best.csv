@@ -1,0 +1,21 @@
+target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+vegas_w12,label,,1,426927,3563055,4.65685,5,5,4.65386
+vegas_w12,label,,2,2652806,3563055,4.65685,5,5,4.65453
+vegas_w12,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+vegas_w12,label,,all,3563055,3563055,4.65685,5,5,4.66161
+vegas_w12,prediction,0.5,1,3420,105962,1,1,1.82843,1.71671
+vegas_w12,prediction,0.5,2,92361,105962,1,1,1.82843,1.67069
+vegas_w12,prediction,0.5,3 or more,4160,105962,1,1,3.47214,2.62565
+vegas_w12,prediction,0.5,all,99941,105962,1,1,1.82843,1.71202
+vegas_w12,prediction,0.6,1,0,0,,,,
+vegas_w12,prediction,0.6,2,0,0,,,,
+vegas_w12,prediction,0.6,3 or more,0,0,,,,
+vegas_w12,prediction,0.6,all,0,0,,,,
+vegas_w12,prediction,0.7,1,0,0,,,,
+vegas_w12,prediction,0.7,2,0,0,,,,
+vegas_w12,prediction,0.7,3 or more,0,0,,,,
+vegas_w12,prediction,0.7,all,0,0,,,,
+vegas_w12,prediction,0.8,1,0,0,,,,
+vegas_w12,prediction,0.8,2,0,0,,,,
+vegas_w12,prediction,0.8,3 or more,0,0,,,,
+vegas_w12,prediction,0.8,all,0,0,,,,

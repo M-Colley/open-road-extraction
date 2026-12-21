@@ -1,0 +1,30 @@
+{
+  "name": "e_a9_shanghai",
+  "seed": 2,
+  "target": "shanghai_w12",
+  "split": "test",
+  "ckpt": "best",
+  "tag": null,
+  "settings": {
+    "threshold": 0.5,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 997,
+  "iou": 0.006022334454331227,
+  "precision": 0.911898244974854,
+  "recall": 0.006025840525152713,
+  "tile_iou_mean": 0.004557142857776917,
+  "completeness": 0.034747821614572,
+  "correctness": 0.7119363707446674,
+  "relaxed_f1": 0.06626158224509356,
+  "quality": 0.027190488514919012,
+  "cldice": 0.03747142743462506,
+  "pred_width_px": 3.6461463439241966,
+  "label_width_px": 21.149067013932193,
+  "relaxed_f1_tile_mean": 0.04311043448266721,
+  "cldice_tile_mean": 0.024475538170382297
+}

@@ -209,8 +209,9 @@ def measure(
     force: bool = False,
     workers: int | None = None,
 ) -> Path:
-    """Write `width_<target>_<ckpt>.csv` of one run; skip it when its settings are unchanged.
+    """Write `width_<target>_<ckpt><tag>.csv` of one run; skip it when its settings are unchanged.
 
+    `tag` is `width.tag` (default empty). A tag keeps the outputs of other settings apart.
     `lines` maps a chip id to its centerlines (WKB) and lane counts, as from `lane_lines`.
     """
     from orx.config import data_root
@@ -220,8 +221,8 @@ def measure(
 
     run = run_dir(cfg, seed)
     stem = f"{target}_{wc.ckpt}"
-    out_csv, out_json = run / f"width_{stem}.csv", run / f"width_{stem}.json"
-    out_hist = run / f"width_{stem}_probs.csv"
+    out = f"width_{stem}{wc.get('tag') or ''}"
+    out_csv, out_json, out_hist = run / f"{out}.csv", run / f"{out}.json", run / f"{out}_probs.csv"
     probs, meta = run / f"probs_{stem}.npz", run / f"probs_{stem}.json"
     if not (probs.is_file() and meta.is_file()):
         raise FileNotFoundError(f"{probs}: run `orx eval --target {target}` first")
@@ -284,9 +285,9 @@ def run_matrix(m: DictConfig, force: bool = False, workers: int | None = None) -
 
 
 def load_runs(m: DictConfig, suffix: str = "") -> pd.DataFrame:
-    """`width_<target>_<ckpt><suffix>.csv` of every group, run, seed, and target in
-    `results/runs`. The width tables (no suffix) gain the column `column`: `label` or the
-    threshold."""
+    """`width_<target>_<ckpt><tag><suffix>.csv` of every group, run, seed, and target in
+    `results/runs`, with `tag` from `width.tag`. The width tables (no suffix) gain the column
+    `column`: `label` or the threshold."""
     from orx.config import load_config
     from orx.report import results_run_dir, run_name
 
@@ -297,7 +298,7 @@ def load_runs(m: DictConfig, suffix: str = "") -> pd.DataFrame:
             name, targets = run_name(exp), load_config(exp).eval.targets
             for seed in m.seeds:
                 for target in (t for t in wc.targets if t in targets):
-                    stem = f"width_{target}_{wc.ckpt}{suffix}.csv"
+                    stem = f"width_{target}_{wc.ckpt}{wc.get('tag') or ''}{suffix}.csv"
                     path = results_run_dir(name, int(seed)) / stem
                     df = pd.read_csv(path).assign(group=group, run=name, seed=int(seed))
                     frames.append(df)
@@ -356,10 +357,12 @@ def prob_table(sh: pd.DataFrame, m: DictConfig) -> str:
 
 
 def aggregate(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
-    """Mean, SD, and count over units (run, seed, target) of the medians and pixel counts."""
+    """Mean, SD, and count over units (run, seed, target) of the medians and pixel counts.
+    `measured` counts the units with a median, that is, with skeleton pixels in the bin."""
     g = df.groupby([*by, "column", "lanes"], sort=False)
     return g.agg(
         units=("median", "size"),
+        measured=("median", "count"),
         median_mean=("median", "mean"),
         median_sd=("median", "std"),
         pixels_mean=("pixels", "mean"),
@@ -370,7 +373,9 @@ def aggregate(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
 def table(agg: pd.DataFrame, m: DictConfig) -> str:
     """Markdown body: one row per group and lane bin, the label width and the predicted width
     at each threshold (mean ± SD of the medians over units, in px), and the skeleton pixels near
-    centerlines at the first and the last threshold (mean over units)."""
+    centerlines at the first and the last threshold (mean over units). A width cell averages the
+    units with skeleton pixels in the bin, adds their count as `(n = k)` when some units have
+    none, and reads `none` when no unit has any."""
     from orx.report import TITLES
 
     wc = m.width
@@ -386,7 +391,12 @@ def table(agg: pd.DataFrame, m: DictConfig) -> str:
                 cells.append(f"{idx.loc[(group, c, lanes), 'pixels_mean']:,.0f}")
             for c in ["label", *cols]:
                 r = idx.loc[(group, c, lanes)]
-                cells.append(f"{r.median_mean:.1f} ± {np.nan_to_num(r.median_sd):.1f}")
+                if r.measured == 0:
+                    cells.append("none")
+                    continue
+                cell = f"{r.median_mean:.1f} ± {np.nan_to_num(r.median_sd):.1f}"
+                n = int(r.measured)
+                cells.append(cell if n == int(r.units) else f"{cell} (n = {n})")
             lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -499,9 +509,11 @@ def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     group and target), and `probabilities.csv` (per unit), and fill the tables `<name>: width` and
     `<name>: probabilities` of `docs/report.md`. With `report.compare`, also write
     `comparison.csv` and `comparison_values.csv` and fill `<name>: comparison` and
-    `<name>: comparison by target`."""
+    `<name>: comparison by target`. The compute table of Track A (`phase3: compute`) is filled
+    from `results/phase3/compute.csv`."""
     from orx.data.card import fill
     from orx.paths import repo_root, results_dir
+    from orx.report import compute_table
 
     out = results_dir() / m.name
     out.mkdir(parents=True, exist_ok=True)
@@ -529,5 +541,8 @@ def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
         if m.report.get("compare"):
             body[f"{m.name}: comparison"] = compare_table(tests, m)
             body[f"{m.name}: comparison by target"] = compare_targets(values, m)
+        compute = compute_table(results_dir() / "phase3" / "compute.csv")
+        if compute:
+            body["phase3: compute"] = compute
         doc.write_text(fill(text, body), encoding="utf-8", newline="\n")
     return pooled, targets

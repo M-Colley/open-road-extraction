@@ -667,3 +667,106 @@ def test_e_a9_exp_configs(city):
         cfg.pop("name")
         cfg["loss"].pop("dice")
     assert new == old
+
+
+def test_measure_tag_outputs(tmp_path, monkeypatch):
+    run, lines, calls, _ = _measure_setup(tmp_path, monkeypatch)
+    cfg = OmegaConf.create({"name": "x"})
+    tagged = _wc(tag="_low", thresholds=[0.1, 0.5])
+    out = width.measure(cfg, 0, "t", tagged, lines, workers=1)
+    assert out == run / "width_t_best_low.csv"
+    for name in ("width_t_best_low.csv", "width_t_best_low.json", "width_t_best_low_probs.csv"):
+        assert (run / name).is_file()
+    assert not (run / "width_t_best.csv").exists()
+    assert calls == [2]
+
+    plain = width.measure(cfg, 0, "t", _wc(), lines, workers=1)
+    assert plain == run / "width_t_best.csv"
+    for name in ("width_t_best.csv", "width_t_best.json", "width_t_best_probs.csv"):
+        assert (run / name).is_file()
+    assert calls == [2, 2]
+    low = json.loads((run / "width_t_best_low.json").read_text())
+    base = json.loads((run / "width_t_best.json").read_text())
+    assert low["width"]["thresholds"] == [0.1, 0.5]
+    assert base["width"]["thresholds"] == [0.5, 0.7, 0.9]
+
+    width.measure(cfg, 0, "t", tagged, lines, workers=1)
+    width.measure(cfg, 0, "t", _wc(), lines, workers=1)
+    assert calls == [2, 2]
+    assert set(pd.read_csv(run / "width_t_best_low.csv")["threshold"].dropna()) == {0.1, 0.5}
+
+
+def test_load_runs_tag(tmp_path, monkeypatch):
+    from orx import config, report
+
+    cfg = OmegaConf.create({"eval": {"targets": ["t"]}})
+    monkeypatch.setattr(config, "load_config", lambda exp: cfg)
+    monkeypatch.setattr(report, "run_name", lambda exp: exp)
+    monkeypatch.setattr(
+        report, "results_run_dir", lambda name, seed: tmp_path / name / f"seed{seed}"
+    )
+    folder = tmp_path / "x_a" / "seed0"
+    folder.mkdir(parents=True)
+    cols = ["target", "source", "threshold", "lanes", "pixels", "skeleton", "q25", "median"]
+    row = ["t", "prediction", 0.1, "all", 1, 1, 1.0]
+
+    def write(name: str, median: float) -> None:
+        pd.DataFrame([[*row, median]], columns=cols).to_csv(folder / name, index=False)
+
+    write("width_t_best.csv", 1.0)
+    write("width_t_best_low.csv", 2.0)
+    write("width_t_best_low_probs.csv", 3.0)
+
+    def matrix(**wc):
+        return OmegaConf.create(
+            {
+                "seeds": [0],
+                "width": {"ckpt": "best", "targets": ["t"]} | wc,
+                "report": {"groups": {"a": ["x_a"]}},
+            }
+        )
+
+    assert width.load_runs(matrix())["median"].tolist() == [1.0]
+    tagged = width.load_runs(matrix(tag="_low"))
+    assert tagged["median"].tolist() == [2.0]
+    assert tagged["column"].tolist() == ["0.1"]
+    assert width.load_runs(matrix(tag="_low"), "_probs")["median"].tolist() == [3.0]
+
+
+def test_e_a9_width_low_matrix():
+    from orx.ablate import load_matrix
+
+    low, base = load_matrix("e_a9_width_low"), load_matrix("e_a9_width")
+    assert low.width.tag == "_low"
+    assert list(low.width.thresholds) == [0.1, 0.2, 0.3, 0.4, 0.5]
+    assert low.report.get("compare") is None
+    assert low.report.kind == "width"
+    assert OmegaConf.to_container(low.experiments) == OmegaConf.to_container(base.experiments)
+    assert OmegaConf.to_container(low.report.groups) == OmegaConf.to_container(base.report.groups)
+
+
+def test_table_nan_cells():
+    m = OmegaConf.create(
+        {
+            "width": {"thresholds": [0.5, 0.7, 0.9], "lanes": [1, 2, 3]},
+            "report": {"groups": {"osm": ["a"], "deepglobe": ["b"]}},
+        }
+    )
+    df = _units()
+    osm = df["group"] == "osm"
+    one = df["lanes"] == "1"
+    partial = osm & one & (df["column"] == "0.5") & (df["seed"] == 1)
+    empty = osm & (df["lanes"] == "2") & (df["column"] == "0.9")
+    df.loc[partial | empty, "median"] = np.nan
+    agg = width.aggregate(df, ["group"]).set_index(["group", "column", "lanes"])
+    assert (agg.loc[("osm", "0.5", "1"), ["units", "measured"]] == [2, 1]).all()
+    assert (agg.loc[("osm", "0.9", "2"), ["units", "measured"]] == [2, 0]).all()
+    assert (agg.loc[("osm", "label", "1"), ["units", "measured"]] == [2, 2]).all()
+    rows = {}
+    for ln in width.table(width.aggregate(df, ["group"]), m).splitlines()[2:]:
+        c = [x.strip() for x in ln.strip("|").split("|")]
+        rows[c[0], c[1]] = c[4:]  # Label, 0.5, 0.7, 0.9
+    assert rows["OSM", "1"] == ["9.0 ± 1.4", "8.0 ± 0.0 (n = 1)", "9.0 ± 1.4", "9.0 ± 1.4"]
+    assert rows["OSM", "2"] == ["9.0 ± 1.4", "9.0 ± 1.4", "9.0 ± 1.4", "none"]
+    assert rows["DeepGlobe", "2"] == ["21.0 ± 1.4"] * 4
+    assert "nan" not in width.table(width.aggregate(df, ["group"]), m)

@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and trained 111 models on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and six new models per arm replicated this support. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
+Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and trained 123 models on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and six new models per arm replicated this support. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
 
 ## 1 Introduction
 
@@ -78,7 +78,7 @@ E-B6 measures lane counts and lane widths at stations every 5 m along the OSM wa
 
 Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, E-A2 and E-A4 ran one seed, and E-A8 ran B0 and B0+M5 with six new seeds. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
 
-Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 71.7 of the agreed 250 GPU-hours: 7.8 for E-A1, 39.05 for E-A2 to E-A5, E-A7, and E-A8, and 24.83 for Track B (Appendix D).
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 84.1 of the agreed 250 GPU-hours: 7.8 for E-A1, 51.48 for E-A2 to E-A5 and E-A7 to E-A9, and 24.83 for Track B (Appendix D).
 
 ### 3.4 Measurements
 
@@ -405,7 +405,7 @@ H2d held in six new runs per arm (Table A25). B0+M5 exceeded B0 in tile complete
 
 Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Our OSM configurations may hold too few map labels for the effect that Kaiser et al. (2017) reported. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
 
-A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. From threshold 0.5 to 0.8, the median local width of the OSM predictions fell from 9.0 to 5.2 px (exploratory, Appendix A.12). The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
+A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. Without the Dice term, the OSM roads narrowed at threshold 0.5, mainly because fewer pixels passed it (exploratory, Appendix A.13). The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
@@ -443,7 +443,7 @@ Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes fa
 
 ## 7 Conclusion
 
-We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 111 training runs under ten preregistered hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level. H3a held across training runs, and H2d held in a preregistered replication. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads was 3.5 to 3.9 times the recall of roads absent from OSM. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H3b.
+We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 123 training runs and preregistered ten hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level. H3a held across training runs, and H2d held in a preregistered replication. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads was 3.5 to 3.9 times the recall of roads absent from OSM. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H3b.
 
 ## Open Science
 
@@ -1154,6 +1154,98 @@ Table A36. Share of the predicted road pixels (probability above 0.5) whose prob
 | DeepGlobe | Khartoum | 0.93 ± 0.01 | 0.88 ± 0.01 | 0.77 ± 0.03 | 1.000 ± 0.000 |
 <!-- /table -->
 
+### A.13 E-A9: Dice Term and Predicted Width
+
+The width analysis of Appendix A.12 left the cause of the extra width open. E-A9 retrained the OSM arm of E-A1 without the Dice term of the loss, so only the BCE remained. Every other setting and the training chips matched E-A1. We preregistered E-A9 as exploratory before its first run (`docs/preregistration.md`). Each BCE-only run forms a pair with the E-A1 run of the same city and seed, 12 pairs in total. Paired t-tests compare the median local width at threshold 0.5 and the pooled IoU against the 3 m test labels, with Holm correction over the two tests.
+
+Without the Dice term, the OSM arm predicted narrower roads at threshold 0.5 and lost most of its IoU (Table A37). The median local width fell from 8.96 to 2.40 px, by 6.55 px [-8.41, -4.70] (t(11) = -7.77, p < .001 after Holm correction, d_z = -2.24). The pooled IoU fell from 0.220 to 0.035, by 0.185 [-0.214, -0.156] (t(11) = -14.20, p < .001, d_z = -4.10). All 12 pairs entered both tests, and both outcomes fell in each of the four cities (Table A38). The BCE-only roads were narrower than the 3 m test labels, which measure 4.7 px with the same estimator.
+
+Few pixels of the BCE-only arm passed 0.5. Its highest probability averaged 0.518 on Vegas and 0.728 to 0.766 on the other cities, against 0.884 to 0.975 with the Dice term (Table A40). At 0.5, it kept a mean of 116,046 skeleton pixels within 5 m of a centerline, against 900,903 with the Dice term (Table A39). Its pixel recall was 0.017 to 0.052, against 0.243 to 0.567, and its pixel precision was 0.544 to 0.645, against 0.308 to 0.451 (Table A41).
+
+We therefore added a post-hoc analysis of the widths at the thresholds 0.1 to 0.5 (Table A42). It enters no test. The BCE-only arm kept 794,862 skeleton pixels near centerlines at 0.3 and 1,041,320 at 0.2 (`results/e_a9_width_low/width.csv`). These counts bracket the 900,903 pixels of the Dice arm at 0.5. At 0.3 and 0.2, the median width of the BCE-only arm was 6.5 and 9.6 px, against 9.0 px for the Dice arm at 0.5. From 0.1 to 0.5, the BCE-only width fell from 14.4 to 2.4 px, and the width of the Dice arm fell from 13.1 to 9.0 px.
+
+The Dice term thus raised the probabilities of the predicted roads, so that more of their pixels passed 0.5. Removing it narrowed the roads at 0.5 mainly by lowering these probabilities. At similar skeleton counts, the BCE-only roads were 1.4 to 2.0 times as wide as the labels. Label misregistration remains a candidate cause of the extra width. A threshold tuned on validation data would test whether the BCE-only arm recovers the IoU.
+
+Table A37. Paired comparison of BCE only and BCE + Dice, the OSM arm of E-A1, over 12 pairs of runs with the same city and seed. The difference is BCE only minus BCE + Dice, with its 95% CI. d_z divides the mean difference by the SD of the differences.
+
+<!-- table: e_a9_width: comparison -->
+| Outcome | Pairs | BCE only | BCE + Dice | Difference [95% CI] | t | df | p (Holm) | d_z |
+|---|---|---|---|---|---|---|---|---|
+| Median width at 0.5 (px) | 12 | 2.40 | 8.96 | -6.55 [-8.41, -4.70] | -7.77 | 11 | < .001 | -2.24 |
+| Pooled IoU | 12 | 0.035 | 0.220 | -0.185 [-0.214, -0.156] | -14.20 | 11 | < .001 | -4.10 |
+<!-- /table -->
+
+Table A38. Median local width at threshold 0.5 and pooled IoU against the 3 m test labels per test city, mean ± SD over the three seeds.
+
+<!-- table: e_a9_width: comparison by target -->
+| Target | Median width at 0.5 (px), BCE only | Median width at 0.5 (px), BCE + Dice | Pooled IoU, BCE only | Pooled IoU, BCE + Dice |
+|---|---|---|---|---|
+| Vegas | 1.00 ± 0.00 | 12.15 ± 0.74 | 0.017 ± 0.021 | 0.249 ± 0.012 |
+| Paris | 2.61 ± 0.68 | 8.30 ± 0.61 | 0.050 ± 0.013 | 0.266 ± 0.014 |
+| Shanghai | 3.00 ± 0.00 | 8.06 ± 0.88 | 0.022 ± 0.006 | 0.178 ± 0.006 |
+| Khartoum | 3.00 ± 0.00 | 7.31 ± 0.55 | 0.050 ± 0.024 | 0.186 ± 0.017 |
+<!-- /table -->
+
+Table A39. Median local width (px) of the predicted roads and the 3 m test labels by the SpaceNet lane count of the nearest centerline, as in Table A35, mean ± SD over the 12 combinations of run and target of each arm. A mean covers the combinations with skeleton pixels in the bin, and (n = k) gives their number when it is below 12. A cell reads none when no combination has any.
+
+<!-- table: e_a9_width: width -->
+| Group | Lanes | Skeleton pixels at 0.5 | Skeleton pixels at 0.8 | Label | 0.5 | 0.6 | 0.7 | 0.8 |
+|---|---|---|---|---|---|---|---|---|
+| BCE only | 1 | 7,986 | 0 | 4.7 ± 0.2 | 2.4 ± 0.9 | 1.5 ± 0.7 (n = 9) | 1.0 ± 0.0 (n = 8) | none |
+| BCE only | 2 | 97,529 | 1 | 4.7 ± 0.2 | 2.5 ± 0.9 | 1.7 ± 0.8 (n = 9) | 1.0 ± 0.0 (n = 9) | 1.0 ± 0.0 (n = 2) |
+| BCE only | 3 or more | 10,532 | 0 | 4.7 ± 0.2 | 2.6 ± 1.1 | 1.7 ± 0.8 (n = 9) | 1.0 ± 0.0 (n = 7) | none |
+| BCE only | All | 116,046 | 1 | 4.7 ± 0.2 | 2.4 ± 0.9 | 1.8 ± 0.8 (n = 9) | 1.0 ± 0.0 (n = 9) | 1.0 ± 0.0 (n = 2) |
+| BCE + Dice | 1 | 82,418 | 41,314 | 4.7 ± 0.2 | 8.3 ± 1.7 | 7.5 ± 1.0 | 6.3 ± 1.0 | 4.8 ± 0.4 |
+| BCE + Dice | 2 | 683,497 | 466,669 | 4.7 ± 0.2 | 8.8 ± 1.9 | 8.1 ± 1.8 | 7.0 ± 1.3 | 5.2 ± 0.9 |
+| BCE + Dice | 3 or more | 134,988 | 85,610 | 4.7 ± 0.2 | 10.7 ± 2.8 | 9.5 ± 2.4 | 8.2 ± 1.8 | 5.6 ± 1.1 |
+| BCE + Dice | All | 900,903 | 593,593 | 4.7 ± 0.2 | 9.0 ± 2.1 | 8.1 ± 1.8 | 7.1 ± 1.2 | 5.2 ± 0.9 |
+<!-- /table -->
+
+Table A40. Share of the predicted road pixels (probability above 0.5) whose probability exceeds 0.7, 0.8, and 0.9, and the highest probability, as in Table A36, mean ± SD over the three seeds.
+
+<!-- table: e_a9_width: probabilities -->
+| Group | Target | Above 0.7 | Above 0.8 | Above 0.9 | Highest probability |
+|---|---|---|---|---|---|
+| BCE only | Vegas | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.518 ± 0.010 |
+| BCE only | Paris | 0.01 ± 0.01 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.763 ± 0.047 |
+| BCE only | Shanghai | 0.01 ± 0.01 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.728 ± 0.026 |
+| BCE only | Khartoum | 0.03 ± 0.03 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.766 ± 0.051 |
+| BCE + Dice | Vegas | 0.68 ± 0.02 | 0.33 ± 0.02 | 0.00 ± 0.00 | 0.884 ± 0.016 |
+| BCE + Dice | Paris | 0.64 ± 0.04 | 0.32 ± 0.09 | 0.04 ± 0.02 | 0.963 ± 0.002 |
+| BCE + Dice | Shanghai | 0.68 ± 0.03 | 0.41 ± 0.04 | 0.10 ± 0.03 | 0.973 ± 0.004 |
+| BCE + Dice | Khartoum | 0.72 ± 0.08 | 0.52 ± 0.13 | 0.24 ± 0.11 | 0.975 ± 0.005 |
+<!-- /table -->
+
+Table A41. Secondary metrics of BCE only and BCE + Dice per test target, mean ± SD over the three seeds.
+
+<!-- table: e_a9: secondary metrics -->
+| Group | Target | Mean tile IoU | Pixel precision | Pixel recall | Completeness | Correctness | Quality | clDice | Predicted width (px) | Label width (px) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BCE only | Vegas | 0.017 ± 0.021 | 0.544 ± 0.071 | 0.017 ± 0.022 | 0.051 ± 0.051 | 0.685 ± 0.082 | 0.038 ± 0.045 | 0.036 ± 0.044 | 2.610 ± 0.382 | 5.122 ± 0.000 |
+| BCE only | Paris | 0.028 ± 0.009 | 0.627 ± 0.034 | 0.052 ± 0.014 | 0.120 ± 0.030 | 0.805 ± 0.033 | 0.090 ± 0.022 | 0.104 ± 0.026 | 4.156 ± 0.199 | 5.612 ± 0.000 |
+| BCE only | Shanghai | 0.016 ± 0.005 | 0.630 ± 0.028 | 0.022 ± 0.006 | 0.049 ± 0.012 | 0.771 ± 0.026 | 0.038 ± 0.009 | 0.052 ± 0.013 | 3.741 ± 0.206 | 5.412 ± 0.000 |
+| BCE only | Khartoum | 0.044 ± 0.020 | 0.645 ± 0.040 | 0.051 ± 0.026 | 0.092 ± 0.040 | 0.838 ± 0.034 | 0.077 ± 0.034 | 0.108 ± 0.050 | 4.311 ± 0.426 | 5.124 ± 0.000 |
+| BCE + Dice | Vegas | 0.246 ± 0.013 | 0.308 ± 0.011 | 0.567 ± 0.057 | 0.426 ± 0.057 | 0.612 ± 0.025 | 0.332 ± 0.040 | 0.520 ± 0.035 | 13.903 ± 0.061 | 5.122 ± 0.000 |
+| BCE + Dice | Paris | 0.171 ± 0.008 | 0.445 ± 0.010 | 0.397 ± 0.027 | 0.380 ± 0.023 | 0.747 ± 0.036 | 0.330 ± 0.024 | 0.495 ± 0.029 | 10.188 ± 0.245 | 5.612 ± 0.000 |
+| BCE + Dice | Shanghai | 0.150 ± 0.009 | 0.343 ± 0.028 | 0.272 ± 0.029 | 0.255 ± 0.020 | 0.580 ± 0.029 | 0.211 ± 0.012 | 0.354 ± 0.014 | 10.128 ± 0.959 | 5.412 ± 0.000 |
+| BCE + Dice | Khartoum | 0.165 ± 0.016 | 0.451 ± 0.028 | 0.243 ± 0.036 | 0.236 ± 0.030 | 0.727 ± 0.038 | 0.210 ± 0.022 | 0.357 ± 0.031 | 8.846 ± 0.413 | 5.124 ± 0.000 |
+<!-- /table -->
+
+Table A42. Median local width (px) of the predicted roads and the 3 m test labels at the thresholds 0.1 to 0.5 (post-hoc analysis), as in Table A39, mean ± SD over the 12 combinations of run and target of each arm. Skeleton pixels gives the mean number of skeleton pixels within 5 m of a centerline at thresholds 0.1 and 0.5 over these 12 combinations.
+
+<!-- table: e_a9_width_low: width -->
+| Group | Lanes | Skeleton pixels at 0.1 | Skeleton pixels at 0.5 | Label | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| BCE only | 1 | 170,400 | 7,986 | 4.7 ± 0.2 | 13.6 ± 1.7 | 8.9 ± 0.9 | 5.9 ± 0.8 | 3.7 ± 0.8 | 2.4 ± 0.9 |
+| BCE only | 2 | 968,823 | 97,529 | 4.7 ± 0.2 | 14.3 ± 1.4 | 9.6 ± 1.0 | 6.5 ± 0.7 | 4.1 ± 0.7 | 2.5 ± 0.9 |
+| BCE only | 3 or more | 137,202 | 10,532 | 4.7 ± 0.2 | 18.1 ± 3.6 | 11.6 ± 1.5 | 7.2 ± 0.8 | 4.2 ± 1.0 | 2.6 ± 1.1 |
+| BCE only | All | 1,276,426 | 116,046 | 4.7 ± 0.2 | 14.4 ± 1.7 | 9.6 ± 1.1 | 6.5 ± 0.7 | 4.2 ± 0.7 | 2.4 ± 0.9 |
+| BCE + Dice | 1 | 118,384 | 82,418 | 4.7 ± 0.2 | 12.4 ± 2.1 | 10.6 ± 2.0 | 10.0 ± 1.8 | 9.0 ± 1.7 | 8.3 ± 1.7 |
+| BCE + Dice | 2 | 815,907 | 683,497 | 4.7 ± 0.2 | 12.9 ± 2.6 | 11.3 ± 2.3 | 10.4 ± 2.2 | 9.7 ± 2.1 | 8.8 ± 1.9 |
+| BCE + Dice | 3 or more | 137,705 | 134,988 | 4.7 ± 0.2 | 16.2 ± 5.4 | 14.0 ± 4.3 | 12.8 ± 3.8 | 11.6 ± 3.4 | 10.7 ± 2.8 |
+| BCE + Dice | All | 1,071,996 | 900,903 | 4.7 ± 0.2 | 13.1 ± 2.7 | 11.4 ± 2.4 | 10.5 ± 2.3 | 9.8 ± 2.0 | 9.0 ± 2.1 |
+<!-- /table -->
+
 ## Appendix B: Track B
 
 ### B.1 E-B1, E-B2, and E-B4
@@ -1583,11 +1675,15 @@ The deviations follow `docs/preregistration.md`.
 3. The control of H3a was added after the E-B1 results. Its subsection of the preregistration precedes its first run. The tile mIoU over labeled layers and its exploratory test of H3b were added after the control results.
 4. The check of the OpenDRIVE export in CARLA was added after the preregistration of E-B6 and enters no hypothesis test.
 
+### C.6 Deviations of E-A9 from the Preregistered Protocol
+
+1. The widths at the thresholds 0.1 to 0.5 (Table A42) were added after the preregistered results and enter no test.
+
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). The width analysis of E-A1 took 3.6 min for the lane counts and 7.0 min for the widths on the CPU, after a stopped first run of 1.8 min (Appendix A.12). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000.
+E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). The width analysis of E-A1 took 3.6 min for the lane counts and 7.0 min for the widths on the CPU, after a stopped first run of 1.8 min (Appendix A.12). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000. E-A9 used 12.43 GPU-hours (Table D1). Its first attempt failed after 31 min with a Windows paging-file error and a GPU out-of-memory error while other workloads used the memory. The process then hung in the GPU driver for 9.4 h, which Table D1 does not count. Vegas seed 0 resumed from its checkpoints at steps 14,000 and 15,000, and Paris seed 0 restarted from step 0. Other workloads shared the machine, so the full runs of E-A9 took 39 to 85 min. The widths of E-A9 took 5.4 min on the CPU, and the post-hoc widths took 11.6 min.
 
-Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment.
+Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 to E-A9 per experiment.
 
 <!-- table: phase3: compute -->
 | Experiment | Stages | GPU-hours | CPU hours |
@@ -1602,7 +1698,8 @@ Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7, and E-A8 per experiment
 | E-A7 | 2 | 2.20 | 0.00 |
 | E-A8 | 3 | 12.09 | 0.00 |
 | E-A3 M7 wider grid | 1 | 0.00 | 0.88 |
-| Total | 21 | 39.05 | 1.75 |
+| E-A9 | 6 | 12.43 | 0.28 |
+| Total | 27 | 51.48 | 2.03 |
 <!-- /table -->
 
 Table D2. GPU-hours and CPU hours of Track B per experiment.

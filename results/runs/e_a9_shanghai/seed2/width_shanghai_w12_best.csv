@@ -1,0 +1,21 @@
+target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+shanghai_w12,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+shanghai_w12,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+shanghai_w12,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+shanghai_w12,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+shanghai_w12,prediction,0.5,1,9897,118904,1,3,3,2.71837
+shanghai_w12,prediction,0.5,2,75288,118904,1,3,3,2.72538
+shanghai_w12,prediction,0.5,3 or more,20332,118904,1,3,3,2.6677
+shanghai_w12,prediction,0.5,all,105517,118904,1,3,3,2.71361
+shanghai_w12,prediction,0.6,1,3329,33303,1,1.82843,3,1.95242
+shanghai_w12,prediction,0.6,2,22379,33303,1,1.82843,3,2.02547
+shanghai_w12,prediction,0.6,3 or more,5141,33303,1,1,3,1.69362
+shanghai_w12,prediction,0.6,all,30849,33303,1,1.82843,3,1.96229
+shanghai_w12,prediction,0.7,1,548,5334,1,1,1,1.05641
+shanghai_w12,prediction,0.7,2,4363,5334,1,1,1,1.16584
+shanghai_w12,prediction,0.7,3 or more,184,5334,1,1,1,1.05699
+shanghai_w12,prediction,0.7,all,5095,5334,1,1,1,1.15014
+shanghai_w12,prediction,0.8,1,0,0,,,,
+shanghai_w12,prediction,0.8,2,0,0,,,,
+shanghai_w12,prediction,0.8,3 or more,0,0,,,,
+shanghai_w12,prediction,0.8,all,0,0,,,,

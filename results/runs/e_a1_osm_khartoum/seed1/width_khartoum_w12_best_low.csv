@@ -1,0 +1,25 @@
+target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+khartoum_w12,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+khartoum_w12,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+khartoum_w12,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+khartoum_w12,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+khartoum_w12,prediction,0.1,1,73152,500141,9,11,13,10.8999
+khartoum_w12,prediction,0.1,2,329907,500141,9,11,13.1421,11.5012
+khartoum_w12,prediction,0.1,3 or more,12938,500141,11,13,15,13.8843
+khartoum_w12,prediction,0.1,all,415997,500141,9,11,13.1421,11.4696
+khartoum_w12,prediction,0.2,1,61407,420344,7,9,11,9.41538
+khartoum_w12,prediction,0.2,2,288460,420344,7.24621,9.19804,11.1655,9.93541
+khartoum_w12,prediction,0.2,3 or more,13004,420344,9,11,13,11.635
+khartoum_w12,prediction,0.2,all,362871,420344,7.24621,9.19804,11.1655,9.90831
+khartoum_w12,prediction,0.3,1,56577,388094,7,9,10.6619,8.54099
+khartoum_w12,prediction,0.3,2,269783,388094,7,9,11,9.04944
+khartoum_w12,prediction,0.3,3 or more,13235,388094,9,9.77033,11.1655,10.4233
+khartoum_w12,prediction,0.3,all,339595,388094,7,9,11,9.01828
+khartoum_w12,prediction,0.4,1,52463,360548,6.2111,7.24621,9,7.8232
+khartoum_w12,prediction,0.4,2,253523,360548,7,7.94427,9.19804,8.32429
+khartoum_w12,prediction,0.4,3 or more,13038,360548,7.94427,9,11,9.54897
+khartoum_w12,prediction,0.4,all,319024,360548,7,7.94427,9.19804,8.29194
+khartoum_w12,prediction,0.5,1,48337,335497,5,7,9,7.13198
+khartoum_w12,prediction,0.5,2,238562,335497,6.2111,7,9,7.62407
+khartoum_w12,prediction,0.5,3 or more,12901,335497,7,9,9.77033,8.75611
+khartoum_w12,prediction,0.5,all,299800,335497,6.2111,7,9,7.59344

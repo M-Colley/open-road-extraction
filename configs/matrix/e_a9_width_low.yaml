@@ -1,0 +1,11 @@
+# E-A9, post hoc (Appendix A.13): the width of both arms at the thresholds 0.1 to 0.5. It was
+# added after the preregistered analysis showed that the BCE-only arm predicted few road pixels
+# above 0.5. The tag keeps its outputs apart from those of e_a9_width.
+# orx ablate --matrix e_a9_width_low --stage width measures, and orx report --matrix
+# e_a9_width_low tabulates.
+extends: e_a9_width
+width:
+  tag: _low
+  thresholds: [0.1, 0.2, 0.3, 0.4, 0.5]
+report:
+  compare: null
