@@ -43,7 +43,7 @@ train:
   progress_bar: null # null shows a bar only on a terminal
 eval:
   batch_size: 4
-  num_workers: 2 # validation and orx eval; Windows starts each worker in about 10 s
+  num_workers: 2 # validation, and orx eval of more than 1000 tiles; Windows starts each worker in about 10 s
   threshold: 0.5
   relaxed_tol_m: 2.0
   pad_multiple: 32

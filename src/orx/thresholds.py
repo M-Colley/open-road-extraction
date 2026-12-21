@@ -8,7 +8,9 @@ Holm-adjusted p is below `report.alpha`, by the sign of its effect size, and `no
 non-inferiority check `passes` or `fails`. The table `<matrix>: tests` of `docs/report.md` shows
 the differences and marks the changed outcomes. The table `<matrix>: thresholds` shows the tuned
 thresholds of the runs of each arm in `report.arms` and their validation IoU at 0.5 and at the
-tuned threshold (`threshold_val_<ckpt>.json`).
+tuned threshold (`threshold_val_<ckpt>.json`). It also shows half of the F1 score at the tuned
+threshold, IoU / (1 + IoU). This value is the best threshold of calibrated probabilities (Lipton
+et al., 2014, https://doi.org/10.1007/978-3-662-44851-9_15).
 """
 
 from __future__ import annotations
@@ -73,8 +75,9 @@ def join(m: DictConfig) -> pd.DataFrame:
 
 
 def load_thresholds(m: DictConfig) -> pd.DataFrame:
-    """One row per run of `report.arms`: the tuned threshold and the validation IoU at 0.5 and at
-    the tuned threshold. An arm lists its `runs` (experiments) and may set `seeds` and `ckpt`."""
+    """One row per run of `report.arms`: the tuned threshold, the validation IoU at 0.5 and at the
+    tuned threshold, and half of the F1 score there. An arm lists its `runs` (experiments) and may
+    set `seeds` and `ckpt`."""
     from orx.report import results_run_dir, run_name
 
     rows = []
@@ -86,6 +89,7 @@ def load_thresholds(m: DictConfig) -> pd.DataFrame:
                 )
                 got = json.loads(path.read_text())
                 row = {k: got[k] for k in ("threshold", "iou_at_default", "iou")}
+                row["half_f1"] = got["iou"] / (1 + got["iou"])
                 rows.append({"arm": arm, "run": name, "seed": seed, **row})
     return pd.DataFrame(rows)
 
@@ -117,12 +121,13 @@ def thresholds_table(t: pd.DataFrame) -> str:
     """Markdown body: one row per arm, mean ± SD over its runs, and the range of the thresholds."""
     from orx.width import _cell
 
-    head = ["Arm", "Runs", "Tuned threshold", "Range", "Validation IoU at 0.5"]
+    head = ["Arm", "Runs", "Tuned threshold", "Range", "Half of F1", "Validation IoU at 0.5"]
     head.append("Validation IoU at the tuned threshold")
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for arm, g in t.groupby("arm", sort=False):
         v = g["threshold"]
         cells = [arm, str(len(g)), _cell(v, 2), f"{v.min():.2f} to {v.max():.2f}"]
+        cells.append(_cell(g["half_f1"], 2))
         cells += [_cell(g[c], 3) for c in ("iou_at_default", "iou")]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)

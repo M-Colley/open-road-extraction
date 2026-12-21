@@ -29,8 +29,10 @@ import copy
 import json
 import logging
 import os
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
+from concurrent.futures.process import BrokenProcessPool
+from functools import cache, partial
 from itertools import product
 from pathlib import Path
 
@@ -65,6 +67,7 @@ GRAPH_GRID = {
 }
 GRAPH_FIXED = {"support": 0.1, "simplify_m": 1.0}
 THRESHOLDS = tuple(i / 100 for i in range(1, 100))
+SMALL_SET = 1000  # tiles that evaluation reads without loader processes
 
 
 def settings(cfg: DictConfig) -> dict:
@@ -122,6 +125,22 @@ def d4(predict):
     return run
 
 
+def batches(loader: DataLoader) -> Iterator[dict]:
+    """The batches of `loader`. Without loader processes, this process reads a tile with one torch
+    thread, as a loader process does. With 20 threads and other programs on the CPU, a tile took
+    1.9 s in place of 0.03 to 0.1 s, because the threads wait for each other."""
+    threads, it = torch.get_num_threads(), iter(loader)
+    while True:
+        torch.set_num_threads(1)
+        try:
+            batch = next(it)
+        except StopIteration:
+            return
+        finally:
+            torch.set_num_threads(threads)
+        yield batch
+
+
 @torch.inference_mode()
 def predict(module: RoadSegModule, loader: DataLoader, dev: torch.device, s: dict) -> dict:
     """Road probability of every tile as uint8 (255 is 1), cropped to the tile size."""
@@ -135,7 +154,7 @@ def predict(module: RoadSegModule, loader: DataLoader, dev: torch.device, s: dic
     f = d4(prob) if s["tta"] else prob
     sw = s["sliding_window"]
     out = {}
-    for batch in loader:
+    for batch in batches(loader):
         x = batch["image"].to(dev)
         if sw:
             from monai.inferers import sliding_window_inference
@@ -165,7 +184,8 @@ def cached_probs(
     loader = DataLoader(
         ds,
         batch_size=data_cfg.eval.batch_size,
-        num_workers=data_cfg.eval.num_workers,
+        # Starting a loader process takes longer than reading a small set in this process.
+        num_workers=data_cfg.eval.num_workers if len(ds) > SMALL_SET else 0,
         collate_fn=partial(pad_collate, ignore_index=ds.ignore_index),
     )
     probs = predict(module, loader, dev, s)
@@ -198,13 +218,22 @@ def tile_tasks(data_cfg: DictConfig, split: str, probs: dict, s: dict, apls: boo
     ]
 
 
+@cache
+def _pool(workers: int) -> ProcessPoolExecutor:
+    """One pool for all runs of a stage. Windows starts a worker in about 10 s, and in minutes when
+    other programs use the CPU."""
+    return ProcessPoolExecutor(workers)
+
+
 def _map(fn, tasks: list, workers: int | None) -> list:
     workers = workers or min(8, os.cpu_count() or 1)
-    # Starting worker processes takes seconds on Windows. Small sets run in this process.
-    if workers > 1 and len(tasks) >= 16:
-        with ProcessPoolExecutor(workers) as pool:
-            return list(pool.map(fn, tasks, chunksize=4))
-    return [fn(t) for t in tasks]
+    if workers < 2 or len(tasks) < 16:  # small sets run in this process
+        return [fn(t) for t in tasks]
+    try:
+        return list(_pool(workers).map(fn, tasks, chunksize=4))
+    except BrokenProcessPool:  # a worker ended, for example without memory
+        _pool.cache_clear()  # the next call starts a new pool
+        raise
 
 
 def evaluate(

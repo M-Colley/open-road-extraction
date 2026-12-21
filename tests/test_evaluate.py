@@ -1,5 +1,7 @@
 import copy
 import json
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
 import numpy as np
 import pytest
@@ -12,7 +14,7 @@ from omegaconf import OmegaConf
 from orx.config import load_config
 from orx.data.dataset import split_dataset
 from orx.data.synth_roads import make_dataset
-from orx.evaluate import d4, evaluate, settings
+from orx.evaluate import _map, _pool, batches, cached_probs, d4, evaluate, settings
 from orx.metrics import tile_metrics
 from orx.train import fit
 
@@ -63,6 +65,79 @@ def test_d4_matches_explicit_mean():
     got = d4(predict)(x)
     assert torch.allclose(got, expected, atol=1e-6)
     assert not torch.allclose(got, predict(x), atol=1e-3)
+
+
+@pytest.mark.parametrize(("small", "workers"), [(2, 0), (1, 3)])
+def test_small_sets_start_no_loader_process(env, monkeypatch, small, workers):
+    import orx.evaluate
+
+    cfg, run = copy.deepcopy(env[0]), env[1]
+    cfg.eval.num_workers = 3
+    seen = []
+
+    def loader(ds, **kwargs):
+        seen.append((len(ds), kwargs["num_workers"]))
+        return []
+
+    monkeypatch.setattr(orx.evaluate, "DataLoader", loader)
+    monkeypatch.setattr(orx.evaluate, "SMALL_SET", small)
+    dev = torch.device("cpu")
+    cached_probs(run, "loader", cfg, "test", "last", settings(cfg), True, dev)
+    assert seen == [(2, workers)]
+
+
+def test_batches_read_with_one_thread():
+    before = torch.get_num_threads()
+    torch.set_num_threads(3)
+    try:
+
+        class Threads(torch.utils.data.Dataset):
+            def __len__(self):
+                return 4
+
+            def __getitem__(self, i):
+                return torch.get_num_threads()
+
+        outside = []
+        for batch in batches(torch.utils.data.DataLoader(Threads(), batch_size=2)):
+            assert batch.tolist() == [1, 1]
+            outside.append(torch.get_num_threads())
+        assert outside == [3, 3]
+        assert torch.get_num_threads() == 3
+    finally:
+        torch.set_num_threads(before)
+
+
+def test_map_keeps_one_pool_and_replaces_a_broken_one(monkeypatch):
+    import orx.evaluate
+
+    started = []
+
+    class Pool(ThreadPoolExecutor):
+        def __init__(self, workers):
+            super().__init__(workers)
+            started.append(workers)
+
+        def map(self, fn, tasks, chunksize):
+            if len(started) == 1 and fn is str:
+                raise BrokenProcessPool
+            return super().map(fn, tasks)
+
+    monkeypatch.setattr(orx.evaluate, "ProcessPoolExecutor", Pool)
+    _pool.cache_clear()
+    try:
+        tasks = list(range(-16, 0))
+        assert _map(abs, tasks[1:], 2) == [abs(t) for t in tasks[1:]]
+        assert started == []  # few tasks run in this process
+        for _ in range(2):
+            assert _map(abs, tasks, 2) == [abs(t) for t in tasks]
+        assert started == [2]
+        with pytest.raises(BrokenProcessPool):
+            _map(str, tasks, 2)
+        assert _map(str, tasks, 2) == [str(t) for t in tasks]
+        assert started == [2, 2]
+    finally:
+        _pool.cache_clear()
 
 
 def test_evaluate_probs_and_settings(env):

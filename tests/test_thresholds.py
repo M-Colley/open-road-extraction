@@ -111,7 +111,9 @@ def test_report_fills_both_tables(results, tmp_path):
     tests, runs = thresholds.report(matrix(arms=arms), doc)
     assert len(tests) == 4 and list(runs["threshold"]) == [0.2, 0.4, 0.3]
     text = doc.read_text(encoding="utf-8")
-    assert "| A | 2 | 0.30 ± 0.14 | 0.20 to 0.40 | 0.100 ± 0.000 | 0.300 ± 0.000 |" in text
+    half_f1 = "0.23 ± 0.00"  # 0.3 / 1.3
+    cells = f"0.30 ± 0.14 | 0.20 to 0.40 | {half_f1} | 0.100 ± 0.000 | 0.300 ± 0.000"
+    assert f"| A | 2 | {cells} |" in text
     assert "| A, last | 1 | 0.30 ± 0.00 | 0.30 to 0.30 |" in text
     assert "chips and runs" in text
     assert (results / "tuned" / "tests.csv").is_file()
