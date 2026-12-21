@@ -133,13 +133,15 @@ def test_collect_copies_and_concatenates(env):
         d = src / "logs" / f"version_{v}"
         d.mkdir(parents=True)
         pd.DataFrame({"step": steps, "loss": [1.0, 0.5]}).to_csv(d / "metrics.csv", index=False)
-    for f in ("done.json", "config.yaml", "run.json", "eval_x_best.json"):
+    names = ("done.json", "config.yaml", "run.json", "eval_x_best.json")
+    names += ("threshold_val_best.json",)
+    for f in names:
         (src / f).write_text("{}")
     (env / "runs" / "r1" / "seed1").mkdir(parents=True)  # no done.json
     m = OmegaConf.create({"experiments": ["r1"], "seeds": [0, 1]})
     assert report.collect(m) == 1
     dst = report.results_run_dir("r1", 0)
-    for f in ("done.json", "config.yaml", "run.json", "eval_x_best.json", "metrics.csv"):
+    for f in (*names, "metrics.csv"):
         assert (dst / f).is_file()
     metrics = pd.read_csv(dst / "metrics.csv")
     assert metrics.step.tolist() == [0, 1, 2, 3]

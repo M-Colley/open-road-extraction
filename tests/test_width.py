@@ -770,3 +770,150 @@ def test_table_nan_cells():
     assert rows["OSM", "2"] == ["9.0 ± 1.4", "9.0 ± 1.4", "9.0 ± 1.4", "none"]
     assert rows["DeepGlobe", "2"] == ["21.0 ± 1.4"] * 4
     assert "nan" not in width.table(width.aggregate(df, ["group"]), m)
+
+
+def _tune(run, value: float) -> None:
+    (run / "threshold_val_best.json").write_text(json.dumps({"threshold": value}))
+
+
+def test_measure_tuned_threshold(tmp_path, monkeypatch):
+    run, lines, calls, _ = _measure_setup(tmp_path, monkeypatch)
+    cfg = OmegaConf.create({"name": "x"})
+    wc = _wc(thresholds="tuned", tag="_tuned")
+    with pytest.raises(FileNotFoundError, match="threshold_val_best"):
+        width.measure(cfg, 0, "t", wc, lines, workers=1)
+
+    def measured() -> set:
+        out = width.measure(cfg, 0, "t", wc, lines, workers=1)
+        return set(pd.read_csv(out)["threshold"].dropna())
+
+    _tune(run, 0.7)
+    assert measured() == {0.7}
+    assert measured() == {0.7}
+    assert calls == [2]
+    _tune(run, 0.9)
+    assert measured() == {0.9}
+    assert calls == [2, 2]
+    stored = json.loads((run / "width_t_best_tuned.json").read_text())
+    assert stored["tuned"] == [0.9]
+    assert stored["width"]["thresholds"] == "tuned"
+
+
+def test_measure_numeric_key_is_unchanged(tmp_path, monkeypatch):
+    # Outputs written before the tuned thresholds existed stay valid.
+    run, lines, _, _ = _measure_setup(tmp_path, monkeypatch)
+    _tune(run, 0.7)
+    width.measure(OmegaConf.create({"name": "x"}), 0, "t", _wc(), lines, workers=1)
+    stored = json.loads((run / "width_t_best.json").read_text())
+    assert stored == {
+        "width": {
+            "label": "human_fixed",
+            "thresholds": [0.5, 0.7, 0.9],
+            "max_dist_m": 5.0,
+            "lanes": [1, 2, 3],
+        },
+        "probs": {"n": 2},
+    }
+
+
+def test_load_runs_tuned(tmp_path, monkeypatch):
+    from orx import config, report
+
+    cfg = OmegaConf.create({"eval": {"targets": ["t"]}})
+    monkeypatch.setattr(config, "load_config", lambda exp: cfg)
+    monkeypatch.setattr(report, "run_name", lambda exp: exp)
+    monkeypatch.setattr(
+        report, "results_run_dir", lambda name, seed: tmp_path / name / f"seed{seed}"
+    )
+    for seed, threshold in enumerate((0.31, 0.62)):
+        folder = tmp_path / "x_a" / f"seed{seed}"
+        folder.mkdir(parents=True)
+        rows = [["label", np.nan], ["prediction", threshold]]
+        df = pd.DataFrame(rows, columns=["source", "threshold"])
+        df.to_csv(folder / "width_t_best.csv", index=False)
+    m = OmegaConf.create(
+        {
+            "seeds": [0, 1],
+            "width": {"ckpt": "best", "targets": ["t"], "thresholds": "tuned"},
+            "report": {"groups": {"a": ["x_a"]}},
+        }
+    )
+    assert width.load_runs(m)["column"].tolist() == ["label", "tuned"] * 2
+
+
+def test_table_tuned():
+    m = OmegaConf.create(
+        {
+            "width": {"thresholds": "tuned", "lanes": [1, 2, 3]},
+            "report": {"groups": {"osm": ["a"], "deepglobe": ["b"]}},
+        }
+    )
+    df = _units()
+    df = df[df["column"].isin(["label", "0.5"])].replace({"column": {"0.5": "tuned"}})
+    lines = width.table(width.aggregate(df, ["group"]), m).splitlines()
+    head = [c.strip() for c in lines[0].strip("|").split("|")]
+    assert head == [
+        "Group",
+        "Lanes",
+        "Skeleton pixels at the tuned threshold",
+        "Label",
+        "Tuned threshold",
+    ]
+    assert lines[1] == "|" + "---|" * 5
+    cells = [c.strip() for c in lines[2].strip("|").split("|")]
+    assert cells[2:] == ["200", "9.0 ± 1.4", "9.0 ± 1.4"]
+
+
+def test_compare_unpaired(tmp_path, monkeypatch):
+    from scipy import stats
+
+    m = _cmp_matrix()
+    m.report.compare.paired = False
+    lost = ("dice", "paris_w12", 1)
+    df = _cmp_setup(tmp_path, monkeypatch, drop_iou={("bce", "vegas", 2)}, nan_width={lost})
+    tests, _ = width.compare(m, df)
+    assert {"runs_a", "runs_b", "dropped", "d"} <= set(tests.columns)
+    assert not {"pairs", "dz"} & set(tests.columns)
+    samples = {
+        "width": [
+            [v for k, v in WIDTH.items() if k[0] == g and k != lost] for g in ("bce", "dice")
+        ],
+        "iou": [
+            [v for k, v in IOU.items() if k[0] == g and k != ("bce", "vegas", 2)]
+            for g in ("bce", "dice")
+        ],
+    }
+    for r in tests.itertuples():
+        a, b = samples[r.outcome]
+        res = stats.ttest_ind(a, b, equal_var=False)
+        ci = res.confidence_interval(0.95)
+        assert (r.runs_a, r.runs_b, r.dropped) == (len(a), len(b), 1)
+        assert r.mean_diff == pytest.approx(np.mean(a) - np.mean(b))
+        assert r.t == pytest.approx(res.statistic)
+        assert r.df == pytest.approx(res.df)
+        assert r.p == pytest.approx(res.pvalue)
+        assert (r.ci_low, r.ci_high) == pytest.approx((ci.low, ci.high))
+        pooled = np.sqrt((np.var(a, ddof=1) + np.var(b, ddof=1)) / 2)
+        assert r.d == pytest.approx((np.mean(a) - np.mean(b)) / pooled)
+
+
+def test_compare_tagged_ckpt(tmp_path, monkeypatch):
+    m = _cmp_matrix()
+    m.report.compare.ckpt = "best_tuned"
+    df = _cmp_setup(tmp_path, monkeypatch)
+    for (g, t, s), v in IOU.items():
+        path = tmp_path / f"x_{g}" / f"seed{s}" / f"eval_{t}_best_tuned.json"
+        path.write_text(json.dumps({"iou": v / 2}))
+    _, values = width.compare(m, df)
+    got = values[values["outcome"] == "iou"]["value"]
+    assert sorted(got) == pytest.approx(sorted(v / 2 for v in IOU.values()))
+
+
+def test_compare_table_unpaired():
+    tests = _tests_frame().drop(columns=["pairs", "dz"])
+    tests = tests.assign(runs_a=3, runs_b=3, df=3.456, d=1.02)
+    lines = width.compare_table(tests, _cmp_matrix()).split("\n")
+    head = [c.strip() for c in lines[0].strip("|").split("|")]
+    assert (head[1], head[6], head[-1]) == ("Runs", "df", "d")
+    cells = [c.strip() for c in lines[2].strip("|").split("|")]
+    assert (cells[1], cells[6], cells[-1]) == ("3 vs 3", "3.5", "1.02")

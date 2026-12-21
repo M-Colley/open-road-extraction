@@ -1,0 +1,9 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): the tests of E-A7 at
+# the tuned threshold of each run. The outputs of the other arms come from e_a3_tuned and
+# e_a5_tuned.
+extends: e_a7
+threshold: {ckpt: best, tag: tuned}
+eval_targets: [test]
+report:
+  ckpt: best_tuned
+  targets: [test]

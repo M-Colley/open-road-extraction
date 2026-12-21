@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import math
@@ -10,7 +11,7 @@ from omegaconf import OmegaConf
 from orx.config import load_config
 from orx.data.synth_roads import make_dataset
 from orx.evaluate import evaluate
-from orx.train import fit, run_dir
+from orx.train import finished, fit, run_dir
 
 OVERRIDES = [
     "train.max_steps=4",
@@ -201,3 +202,14 @@ def test_init_from_missing_checkpoint_raises(env):
     init = {"exp": "does_not_exist", "ckpt": "best"}
     with pytest.raises(FileNotFoundError):
         fit(_variant(cfg, "smoke_init_missing", init_from=init), 0)
+
+
+def test_finished(env):
+    cfg, _ = env
+    assert finished(cfg, 0)
+    assert not finished(cfg, 7)  # no run
+    longer = copy.deepcopy(cfg)
+    longer.train.max_steps = cfg.train.max_steps + 1
+    assert not finished(longer, 0)
+    with pytest.raises(RuntimeError, match="different config"):
+        finished(OmegaConf.merge(cfg, {"optim": {"lr": 0.123}}), 0)

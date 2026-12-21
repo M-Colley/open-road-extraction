@@ -44,11 +44,11 @@ def results_run_dir(name: str, seed: int) -> Path:
 def collect(m: DictConfig) -> int:
     """Copy outputs of finished runs into `results/runs`. Returns the number of runs copied.
 
-    The E-A6 outputs (`missing_*`) and the width measurements (`width_*`) are copied, but not the
-    graphs and candidates, which derive from SpaceNet imagery and OSM. The M7 grid searches of an
-    experiment (`m7_*`, or `m7w_*` for the tag `m7w`) go to `results/runs/<name>/`. For a run
-    with M5 targets, the settings and the tau_high table of its label set (from the run's saved
-    `config.yaml`) go to the run as `pseudo.json`.
+    The E-A6 outputs (`missing_*`), the width measurements (`width_*`), and the tuned thresholds
+    (`threshold_*`) are copied, but not the graphs and candidates, which derive from SpaceNet
+    imagery and OSM. The M7 grid searches of an experiment (`m7_*`, or `m7w_*` for the tag `m7w`)
+    go to `results/runs/<name>/`. For a run with M5 targets, the settings and the tau_high table
+    of its label set (from the run's saved `config.yaml`) go to the run as `pseudo.json`.
     """
     n = 0
     for exp, seed in runs(m):
@@ -60,7 +60,7 @@ def collect(m: DictConfig) -> int:
         dst.mkdir(parents=True, exist_ok=True)
         files = [*(src / c for c in COPY), *sorted(src.glob("eval_*"))]
         files += sorted(src.glob("missing_*")) + sorted(src.glob("lanes_*"))
-        files += sorted(src.glob("width_*"))
+        files += sorted(src.glob("width_*")) + sorted(src.glob("threshold_*"))
         saved = OmegaConf.load(src / "config.yaml") if (src / "config.yaml").is_file() else None
         if isinstance(saved, DictConfig) and saved.get("pseudo"):
             from orx.config import data_root
@@ -252,6 +252,8 @@ TITLES = {
     "osm": "OSM",
     "bce": "BCE only",
     "dice": "BCE + Dice",
+    "control": "Control labels",
+    "training": "Training labels",
     "tile_iou_mean": "Mean tile IoU",
     "precision": "Pixel precision",
     "recall": "Pixel recall",
@@ -416,9 +418,10 @@ def fill_report(
 def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Collect and analyze a matrix. Phase 3 and Track B matrices (`report.kind: phase3`,
     `track_b`, or `t1`) use `orx.analysis`, E-A6 (`report.kind: missing`) uses
-    `orx.conflate`, E-B6 (`report.kind: lanes`) uses `orx.lanes`, and the width analysis
-    (`report.kind: width`) uses `orx.width`. A matrix with a
-    `zeroshot` section (E-B5) also fills the table of `orx.zeroshot`."""
+    `orx.conflate`, E-B6 (`report.kind: lanes`) uses `orx.lanes`, and the analyses of the width
+    (`report.kind: width`) and of the label offsets (`report.kind: offsets`) use `orx.width` and
+    `orx.offsets`. `report.kind: thresholds` joins the tests of other matrices (`orx.thresholds`).
+    A matrix with a `zeroshot` section (E-B5) also fills the table of `orx.zeroshot`."""
     m = load_matrix(name)
     if copy:
         log.info("collected %d runs into %s", collect(m), results_dir() / "runs")
@@ -439,6 +442,14 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
         from orx import width
 
         return width.report(m)
+    if m.report.get("kind") == "offsets":
+        from orx import offsets
+
+        return offsets.report(m)
+    if m.report.get("kind") == "thresholds":
+        from orx import thresholds
+
+        return thresholds.report(m)
     if m.report.get("kind") == "lanes":
         from orx import lanes
 

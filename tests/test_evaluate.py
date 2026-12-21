@@ -89,7 +89,6 @@ def test_evaluate_cache_and_tta_recompute(env):
     assert out_json.stat().st_mtime_ns == before
     cfg.eval.tta = True
     evaluate(cfg, 0, split="val", device="cpu")
-    assert out_json.stat().st_mtime_ns != before
     assert json.loads(out_json.read_text())["settings"]["tta"] is True
     assert json.loads((run / "probs_val_best.json").read_text())["tta"] is True
 

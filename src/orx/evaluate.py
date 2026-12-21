@@ -15,6 +15,10 @@ are cached in the run directory as `eval_<split or target>_<ckpt>`, with `_<tag>
 a tag is given (for example `m7`). Each output stores the settings that produced it, and a change
 of settings recomputes it.
 
+`tune_threshold` picks the threshold of a run with the highest pooled IoU on its validation tiles.
+The histograms of the 8-bit probabilities on road and background pixels give the IoU at every
+threshold in one pass.
+
 `tune_graph` is M7. It picks the post-processing thresholds of `GRAPH_GRID` with the highest
 mean validation APLS over the seeds of a configuration.
 """
@@ -38,7 +42,7 @@ from torch.utils.data import DataLoader
 
 from orx.config import data_root, load_data_config
 from orx.data.dataset import pad_collate, split_dataset
-from orx.metrics import summarize, tile_metrics
+from orx.metrics import iou_curve, summarize, tile_histogram, tile_metrics
 from orx.paths import runs_dir
 from orx.train import RoadSegModule, run_dir
 
@@ -60,6 +64,7 @@ GRAPH_GRID = {
     "angle_deg": (20.0, 30.0, 45.0),
 }
 GRAPH_FIXED = {"support": 0.1, "simplify_m": 1.0}
+THRESHOLDS = tuple(i / 100 for i in range(1, 100))
 
 
 def settings(cfg: DictConfig) -> dict:
@@ -258,6 +263,49 @@ def evaluate(
     }
     out_json.write_text(json.dumps(summary, indent=2))
     return summary
+
+
+def tune_threshold(
+    cfg: DictConfig,
+    seed: int,
+    split: str = "val",
+    ckpt: str = "best",
+    force: bool = False,
+    device: str | None = None,
+    workers: int | None = None,
+) -> float:
+    """The threshold in `THRESHOLDS` with the highest pooled IoU on `split` of the run's own data.
+
+    Ties go to the lowest threshold. Writes `threshold_<split>_<ckpt>.json` in the run directory
+    with the threshold, its IoU, the IoU at `eval.threshold`, and the IoU at every threshold.
+    """
+    if cfg.get("task"):
+        raise ValueError(f"{cfg.name}: only Track A runs have a road threshold")
+    run = run_dir(cfg, seed)
+    out_json = run / f"threshold_{split}_{ckpt}.json"
+    s = settings(cfg)
+    key = {k: s[k] for k in INFERENCE_KEYS} | {"thresholds": list(THRESHOLDS)}
+    if out_json.is_file() and not force:
+        old = json.loads(out_json.read_text())
+        if old["key"] == key:
+            return old["threshold"]
+    dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    probs = cached_probs(run, f"{split}_{ckpt}", cfg, split, ckpt, s, force, dev)
+    tasks = tile_tasks(cfg, split, probs, s, apls=False)
+    road, background = np.sum(_map(tile_histogram, tasks, workers), axis=0)
+    iou = iou_curve(road, background, THRESHOLDS)
+    best = int(np.argmax(iou))
+    out = {
+        "threshold": THRESHOLDS[best],
+        "iou": float(iou[best]),
+        "iou_at_default": float(iou_curve(road, background, [s["threshold"]])[0]),
+        "n_tiles": len(tasks),
+        "curve": [float(x) for x in iou],
+        "key": key,
+    }
+    out_json.write_text(json.dumps(out, indent=2))
+    log.info("%s seed %d %s: threshold %.2f", cfg.name, seed, ckpt, out["threshold"])
+    return out["threshold"]
 
 
 def tune_graph(

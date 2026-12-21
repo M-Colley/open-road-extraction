@@ -512,6 +512,8 @@ def test_train_and_eval_skip_zeroshot_experiments(monkeypatch):
     monkeypatch.setattr(ablate, "load_matrix", lambda name: m)
     monkeypatch.setattr(ablate, "load_config", lambda exp: cfgs[exp])
     monkeypatch.setattr(ablate, "free_cuda_memory", lambda: None)
+    monkeypatch.setattr(ablate, "isolated", lambda fn, *args: fn(*args))
+    monkeypatch.setattr(orx.train, "finished", lambda cfg, seed: False)
     monkeypatch.setattr(orx.train, "fit", lambda cfg, seed, **k: fit_calls.append(cfg.name))
     monkeypatch.setattr(
         orx.evaluate, "evaluate", lambda cfg, seed, **k: eval_calls.append(cfg.name)

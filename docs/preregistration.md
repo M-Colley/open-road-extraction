@@ -497,3 +497,51 @@ E-A9 is exploratory and has no hypothesis. The loss of E-A1 sums the binary cros
 A difference near zero leaves the extra width unexplained by the Dice term. The pairs share the LOCO configuration and the seed, and the 12 differences are treated as independent.
 
 E-A1 used 7.5 GPU-hours for 15 runs and their evaluations, so E-A9 needs about 6 GPU-hours. A virtual machine shared the GPU on 2026-12-20, so the runs may take longer. The project has used 71.7 of the 250 GPU-hours.
+
+## Additions after E-A9 (2026-12-21)
+
+The three subsections below were added on 2026-12-21, after the E-A9 results in Appendix A.13 of `docs/report.md` and before the analyses they describe ran. The analyses use existing runs and train no model. They are exploratory, and every earlier decision stays as reported.
+
+### Thresholds tuned on validation data
+
+Track A compared every arm at the probability threshold 0.5. E-A9 showed that the loss sets the level of the probabilities. On Vegas, the highest probability of the BCE-only runs averaged 0.518. A comparison at 0.5 therefore mixes two properties of an arm: how well its probabilities separate road from background, and how high they are. This analysis repeats the comparisons at a threshold that each run tunes on its validation tiles.
+
+1. The tuned threshold of a run is the value among 0.01, 0.02, ..., 0.99 with the highest pooled IoU on the validation tiles of the run. The same tiles and labels selected its checkpoint. A tie goes to the lowest value. The test tiles play no part in the choice (`orx.evaluate.tune_threshold`).
+2. Each run is evaluated again on its test targets with this threshold. The checkpoint, the inference, and the metrics stay the same.
+3. The first analysis repeats the paired comparison of E-A9 (`configs/matrix/e_a9_tuned.yaml`). The pairs follow E-A9. The outcomes are the pooled IoU against the 3 m test labels and the median local width within 5 m of a centerline, both at the tuned threshold. Paired t-tests compare the arms over the 12 pairs, with Holm correction over the two tests at α = 0.05.
+4. The checkpoints of E-A9 were selected by the validation IoU at threshold 0.5, which stayed at or below 0.161 in the BCE-only runs. The sensitivity check `configs/matrix/e_a9_tuned_last.yaml` repeats item 3 with the checkpoints of step 20,000 of both arms.
+5. The second analysis repeats the tests of E-A1, E-A3, E-A5, E-A7, and E-A8 at the tuned thresholds (`configs/matrix/<name>_tuned.yaml`). The comparisons, metrics, Holm families, and decision rules stay the same, at the chip level and at the run level. The report names every decision that differs from the decision at 0.5 (`configs/matrix/tuned.yaml` joins the tests at both thresholds). The comparisons with M7 are left out, because M7 has its own tuned settings.
+6. The threshold maximizes the pooled IoU. APLS, relaxed completeness, correctness, F1, and clDice are read at this threshold, and their own optimum may lie at another one.
+7. The report gives the tuned thresholds per arm, mean ± SD over the runs.
+
+For calibrated probabilities, the threshold that maximizes the F1 score equals half of the highest F1 score (Lipton et al., 2014, https://doi.org/10.1007/978-3-662-44851-9_15). The pooled IoU rises with the pooled F1 score, so both have the same optimum. We therefore expect tuned thresholds well below 0.5 for the BCE-only arm.
+
+At this date we know the widths and skeleton counts of both E-A9 arms at the thresholds 0.1 to 0.5 (Table A42 of the report) and every metric at 0.5. The IoU of these runs at another threshold has not been computed.
+
+### Label source and predicted width
+
+Appendix A.13 leaves the offsets between the OSM lines and the imagery as a candidate cause of the extra width. E-A7 trained B0 on human labels. Its arm Human labels (`p3_b0_human`) and B0 (`p3_b0`) share the loss, the recipe, and the training chips, except 12 chips without human labels. Both label sets draw 3 m lines. The difference in predicted width is therefore the effect of the label source.
+
+1. The width analysis of Appendix A.12 runs on the probability maps of the Phase 3 test chips for seeds 0, 1, and 2 of both arms, with thresholds 0.5, 0.6, 0.7, and 0.8, centerlines within 5 m, and the lane bins 1, 2, and 3 or more (`configs/matrix/e_a7_width.yaml`).
+2. The primary outcome is the median local width of a run at threshold 0.5 over the skeleton pixels within 5 m of a centerline. Welch's t-test compares the three runs of each arm (`scipy.stats.ttest_ind` with `equal_var=False`, two-sided, α = 0.05). The report gives the difference with its 95% CI and d, the difference divided by the root of the mean variance of the two arms.
+3. A sensitivity check repeats the test at the tuned threshold of each run (`configs/matrix/e_a7_width_tuned.yaml`). Each of the two tests is its own family.
+4. The difference covers every error of the OSM labels: offsets, missing roads, and extra roads. This comparison cannot separate them.
+
+The direction at 0.5 is known. The pooled predicted width, the road area divided by the skeleton length, was 9.87 px for B0 and 6.43 px for Human labels on these test chips.
+
+### Offsets of the OSM lines
+
+This analysis asks whether the offsets of the OSM lines suffice to explain the widths of the BCE-only arm. The BCE is lowest when the prediction equals the probability of a training label given the imagery. The imagery shows the road center and hides the offset of the OSM line. If a model cannot infer this offset, its best prediction at a distance from the road center is the share of the training pixels at this distance that carry a label. The share falls with the distance, so it implies a road width at every threshold.
+
+1. The profile of the OSM labels is the share of road pixels in `osm_now_fixed` at each distance from the nearest SpaceNet centerline, in whole px up to 40 px. It covers the valid pixels of the training chips with centerlines, separately for the four LOCO configurations (`configs/matrix/e_a9_offsets.yaml`, `orx.offsets`).
+2. The implied width at a threshold is twice the distance at which the profile first falls below the threshold, with linear interpolation between whole px.
+3. The implied widths at 0.1, 0.2, 0.3, 0.4, and 0.5 are compared with the median local widths of the BCE-only runs at the same thresholds on the held-out city, the per-city values behind Table A42. The arm with the Dice term is shown next to them.
+4. Missing OSM roads lower the profile at every distance. The full width at half maximum (FWHM), the width at half of the value at the center, depends less on them. The report gives the FWHM of the OSM labels and of the mean predicted probability around the centerlines of the test chips.
+5. The same estimator measures the human labels of the training chips as a control. Their lines are 5 px wide, so their widths should lie near 5 px at every threshold.
+6. The comparison is descriptive. The report gives the mean absolute difference between implied and measured widths over the five thresholds and the four configurations.
+
+Implied widths close to the measured widths support the offsets as a sufficient explanation. Implied widths well below the measured widths leave a part of the extra width to the model. The configuration that holds out Vegas trains without the city with the smallest median offset, 1.09 m against 1.75 to 3.17 m elsewhere (`docs/data_card.md`). Its implied widths should therefore be the largest.
+
+At this date we know the median offsets and the distance classes of the data card and the measured widths of Table A42. The profiles have not been computed.
+
+The inference on the validation tiles and on the remaining test targets needs about 2 GPU-hours. The other steps run on the CPU. The project has used 84.1 of the 250 GPU-hours.

@@ -1,0 +1,12 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): the paired tests of
+# E-A9 at the tuned threshold of each run.
+# orx ablate --matrix e_a9_tuned --stage threshold tunes and evaluates, --stage width measures the
+# widths at the tuned thresholds, and orx report --matrix e_a9_tuned analyzes.
+extends: e_a9_width
+threshold: {ckpt: best, tag: tuned}
+eval_targets: [vegas, paris, shanghai, khartoum]
+width:
+  targets: [vegas, paris, shanghai, khartoum]
+  thresholds: tuned
+report:
+  compare: {threshold: tuned, ckpt: best_tuned}

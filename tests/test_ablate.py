@@ -1,3 +1,14 @@
+import atexit
+import logging
+import multiprocessing
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures.process import BrokenProcessPool
+from operator import truediv
+
+import psutil
 import pytest
 from omegaconf import OmegaConf
 
@@ -51,6 +62,9 @@ def fakes(tmp_path, monkeypatch):
             raise RuntimeError("boom")
 
     monkeypatch.setattr(orx.train, "fit", fit)
+    monkeypatch.setattr(orx.train, "finished", lambda cfg, seed: False)
+    # The fakes live in this process, so the training step must run here.
+    monkeypatch.setattr(ablate, "isolated", lambda fn, *args: fn(*args))
     monkeypatch.setattr(orx.evaluate, "evaluate", evaluate)
     return write_matrix(tmp_path / "m.yaml"), calls
 
@@ -62,7 +76,7 @@ def test_run_records_failures_and_continues(fakes):
     assert calls["fit"] == [("a", 0), ("b", 0), ("a", 1), ("b", 1)]
     assert len(calls["eval"]) == 8
     assert calls["eval"][0] == ("a", 0, "t1", "cpu")
-    assert calls["free"] == 12  # after every fit and every evaluation, failed ones included
+    assert calls["free"] == 8  # after every evaluation, failed ones included
 
 
 def test_run_stage_selection(fakes):
@@ -142,3 +156,102 @@ def test_run_eval_targets_per_experiment(fakes, tmp_path, monkeypatch):
         ("b", 0, "tb"),
         ("b", 1, "tb"),
     ]
+
+
+def test_run_train_skips_finished_runs(fakes, monkeypatch):
+    import orx.train
+
+    path, calls = fakes
+    started = []
+    monkeypatch.setattr(orx.train, "finished", lambda cfg, seed: (cfg.name, seed) != ("b", 1))
+    monkeypatch.setattr(ablate, "isolated", lambda fn, *args: started.append(args))
+    assert ablate.run(path, stages=("train",)) == []
+    assert started == [("b", 1)]
+    assert calls["fit"] == []
+
+
+def test_run_train_other_config_is_a_failed_step(fakes, monkeypatch):
+    import orx.train
+
+    path, calls = fakes
+
+    def finished(cfg, seed):
+        if (cfg.name, seed) == ("b", 0):
+            raise RuntimeError("different config")
+        return False
+
+    monkeypatch.setattr(orx.train, "finished", finished)
+    assert ablate.run(path, stages=("train",)) == ["train a seed 0", "train b seed 0"]
+    assert calls["fit"] == [("a", 0), ("a", 1), ("b", 1)]
+
+
+def test_isolated_raises_the_child_exception():
+    with pytest.raises(ZeroDivisionError):
+        ablate.isolated(truediv, 1, 0)
+
+
+def test_isolated_child_that_dies():
+    with pytest.raises(BrokenProcessPool):
+        ablate.isolated(os._exit, 3)
+
+
+def test_isolated_runs_in_another_process(tmp_path):
+    out = tmp_path / "pid"
+    code = f"import os, pathlib; pathlib.Path({str(out)!r}).write_text(str(os.getpid()))"
+    ablate.isolated(exec, code)
+    assert int(out.read_text()) != os.getpid()
+
+
+def test_isolated_does_not_wait_for_a_hanging_exit(caplog, monkeypatch):
+    monkeypatch.setattr(ablate, "stuck", [])  # restored after the test
+    before = set(multiprocessing.active_children())
+    try:
+        with caplog.at_level(logging.ERROR, logger="orx.ablate"):
+            ablate.isolated(atexit.register, time.sleep, 60, grace_s=0.5)
+        hanging = set(multiprocessing.active_children()) - before
+        assert len(hanging) == 1
+        assert "does not exit" in caplog.text
+        assert {p.pid for p in ablate.stuck} == {p.pid for p in hanging}
+    finally:
+        for p in set(multiprocessing.active_children()) - before:
+            p.kill()
+            p.join(10)
+
+
+def _wait_for(condition, timeout_s: float) -> bool:
+    end = time.monotonic() + timeout_s
+    while not (ok := condition()) and time.monotonic() < end:
+        time.sleep(0.1)
+    return ok
+
+
+def _gone(p: psutil.Process) -> bool:
+    try:
+        return not p.is_running() or p.status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
+def test_isolated_child_ends_with_its_parent(tmp_path):
+    marker = tmp_path / "pids"
+    # The worker writes its pid and that of its parent once it runs the function.
+    child = (
+        "import os, pathlib, time; "
+        f"p = pathlib.Path({str(marker)!r}); t = p.with_suffix('.tmp'); "
+        "t.write_text(f'{os.getpid()} {os.getppid()}'); t.replace(p); time.sleep(120)"
+    )
+    code = f"from orx.ablate import isolated; isolated(exec, {child!r})"
+    parent = subprocess.Popen([sys.executable, "-c", code])
+    procs = []
+    try:
+        assert _wait_for(marker.is_file, 90), "the worker did not start"
+        worker, owner = (psutil.Process(int(x)) for x in marker.read_text().split())
+        procs = [worker, owner]
+        owner.kill()
+        assert _wait_for(lambda: _gone(worker), 20), "the worker outlived its parent"
+    finally:
+        for p in procs:
+            if not _gone(p):
+                p.kill()
+        parent.kill()
+        parent.wait(10)

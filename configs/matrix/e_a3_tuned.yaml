@@ -1,0 +1,15 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): the tests of E-A3 at
+# the threshold with the highest pooled IoU of each run on its own validation chips.
+# orx ablate --matrix e_a3_tuned --stage threshold tunes and evaluates on the cached
+# probabilities, and orx report --matrix e_a3_tuned analyzes.
+extends: e_a3
+m7: null
+threshold: {ckpt: best, tag: tuned}
+eval_targets: [test]
+report:
+  ckpt: best_tuned
+  targets: [test]
+  select: null
+  exploratory:
+    - {a: B0+M1, b: B0, metrics: [iou, apls]}
+  figures: null

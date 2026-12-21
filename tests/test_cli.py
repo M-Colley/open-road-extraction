@@ -162,3 +162,46 @@ def test_expandable_segments_keeps_user_setting(no_alloc_conf, key):
     use_expandable_segments()
     assert os.environ[key] == "max_split_size_mb:128"
     assert not (set(ALLOC_KEYS) - {key}) & set(os.environ)
+
+
+def test_free_cuda_memory_logs_a_dead_gpu(monkeypatch, caplog):
+    import torch
+
+    from orx import envinfo
+
+    def empty_cache():
+        raise RuntimeError("CUDA error: unspecified launch failure")
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "empty_cache", empty_cache)
+    with caplog.at_level("ERROR", logger="orx.envinfo"):
+        envinfo.free_cuda_memory()
+    assert "unspecified launch failure" in caplog.text
+
+
+@pytest.mark.parametrize("failed", [[], ["train a seed 0"]])
+def test_cmd_ablate_stuck_processes(monkeypatch, failed):
+    from argparse import Namespace
+
+    from orx import ablate, cli
+
+    class Exited(Exception):
+        pass
+
+    def exit_now(code):
+        raise Exited(code)
+
+    def process(alive: bool):
+        return Namespace(is_alive=lambda: alive)
+
+    monkeypatch.setattr(ablate, "run", lambda *a, **k: failed)
+    monkeypatch.setattr(cli.os, "_exit", exit_now)
+    args = Namespace(matrix="m", stage="train", device=None)
+    code = int(bool(failed))
+    for stuck in ([], [process(False)]):
+        monkeypatch.setattr(ablate, "stuck", stuck)
+        assert cli.cmd_ablate(args) == code
+    monkeypatch.setattr(ablate, "stuck", [process(False), process(True)])
+    with pytest.raises(Exited) as e:
+        cli.cmd_ablate(args)
+    assert e.value.args == (code,)

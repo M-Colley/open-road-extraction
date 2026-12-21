@@ -1,0 +1,19 @@
+# Exploratory (docs/preregistration.md, "Label source and predicted width"): the local width of the
+# roads predicted after training on human labels (E-A7) and on OSM labels (B0). Both arms trained
+# on 3 m lines with the same loss, and on the same chips except 12 without human labels.
+# orx ablate --matrix e_a7_width --stage width measures on the cached probabilities, and
+# orx report --matrix e_a7_width analyzes.
+experiments: [p3_b0, p3_b0_human]
+seeds: [0, 1, 2]
+width:
+  targets: [test]
+  ckpt: best
+  label: human_fixed # the 3 m test labels
+  thresholds: [0.5, 0.6, 0.7, 0.8]
+  max_dist_m: 5.0
+  lanes: [1, 2, 3]
+  levels: [0.7, 0.8, 0.9]
+report:
+  kind: width
+  groups: {Human labels: [p3_b0_human], B0: [p3_b0]}
+  compare: {a: Human labels, b: B0, threshold: 0.5, paired: false, alpha: 0.05}

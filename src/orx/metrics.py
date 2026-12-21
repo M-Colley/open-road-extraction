@@ -139,6 +139,27 @@ def tile_metrics(task: dict) -> dict:
     return out
 
 
+def first_above(level: float) -> int:
+    """The smallest 8-bit value above `level`, as in `prob > level * 255`."""
+    return int(np.floor(level * 255)) + 1
+
+
+def tile_histogram(task: dict) -> np.ndarray:
+    """Worker: the counts of each 8-bit probability on the road pixels (first row) and on the
+    background pixels (second row) of one tile. `task` holds the keys of `tile_metrics`."""
+    mask, _ = _read_label(task["mask"])
+    road = mask == 1
+    parts = (road, ~road & (mask != task["ignore"]))
+    return np.stack([np.bincount(task["prob"][p], minlength=256) for p in parts])
+
+
+def iou_curve(road: np.ndarray, background: np.ndarray, thresholds) -> np.ndarray:
+    """The pooled IoU at each threshold from the summed histograms of `tile_histogram`."""
+    first = [first_above(float(t)) for t in thresholds]
+    above = [np.append(np.cumsum(h[::-1])[::-1], 0)[first] for h in (road, background)]
+    return above[0] / (np.sum(road) + above[1])
+
+
 def _read_label(path) -> tuple[np.ndarray, object]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", NotGeoreferencedWarning)

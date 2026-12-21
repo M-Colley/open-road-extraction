@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import gc
 import importlib.metadata as md
+import logging
 import os
 import platform
 import shutil
@@ -17,6 +18,7 @@ import torch
 
 from orx.paths import data_dir, repo_root, runs_dir
 
+log = logging.getLogger(__name__)
 PACKAGES = (
     "torch",
     "torchvision",
@@ -114,7 +116,8 @@ def collect_env() -> dict:
     import pyproj
     import rasterio
 
-    cuda = torch.cuda.is_available()
+    # An empty CUDA_VISIBLE_DEVICES on Windows hides the GPUs from device_count only.
+    cuda = torch.cuda.is_available() and torch.cuda.device_count() > 0
     return {
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -167,11 +170,16 @@ def free_cuda_memory() -> None:
     """Collect reference cycles and return cached CUDA blocks to the driver.
 
     Lightning modules sit in reference cycles. Their GPU memory stays allocated after a run or an
-    evaluation returns, until the cyclic garbage collector runs.
+    evaluation returns, until the cyclic garbage collector runs. A failed CUDA call can leave an
+    error that every later CUDA call of the process raises again. That error is logged here, so the
+    caller can record its failed step and continue.
     """
     gc.collect()
     if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+        try:
+            torch.cuda.empty_cache()
+        except RuntimeError as e:  # torch.AcceleratorError is a RuntimeError
+            log.error("this process can no longer use the GPU: %s", e)
 
 
 def _sync(dev: torch.device) -> None:

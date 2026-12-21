@@ -1,0 +1,32 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): every repeated test
+# at the threshold 0.5 and at the tuned thresholds, and the tuned thresholds of every arm.
+# orx report --matrix tuned reads the results of the matrices below and runs no test.
+experiments: []
+seeds: [0, 1, 2]
+report:
+  kind: thresholds
+  alpha: 0.05
+  pairs: # experiment: [tests at 0.5, tests at the tuned thresholds]
+    E-A1: [e_a1, e_a1_tuned]
+    E-A3: [e_a3, e_a3_tuned]
+    E-A5: [e_a5, e_a5_tuned]
+    E-A7: [e_a7, e_a7_tuned]
+    E-A8: [e_a8, e_a8_tuned]
+  arms:
+    OSM (E-A1): {runs: &osm [e_a1_osm_vegas, e_a1_osm_paris, e_a1_osm_shanghai, e_a1_osm_khartoum]}
+    OSM (E-A1), step 20,000: {runs: *osm, ckpt: last}
+    DeepGlobe (E-A1): {runs: [e_a1_deepglobe]}
+    BCE only (E-A9): {runs: &bce [e_a9_vegas, e_a9_paris, e_a9_shanghai, e_a9_khartoum]}
+    BCE only (E-A9), step 20,000: {runs: *bce, ckpt: last}
+    B0: {runs: [p3_b0], seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8]}
+    B0+M1: {runs: [p3_b0_convnext]}
+    B0+RS: {runs: [p3_b0_satlas]}
+    B0+M2: {runs: [p3_b0_m2]}
+    B0+M3: {runs: [p3_b0_m3]}
+    B0+M4: {runs: [p3_b0_m4]}
+    B0+M5: {runs: [p3_b0_m5], seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8]}
+    B0+M6: {runs: [p3_b0_m6]}
+    1% human labels: {runs: [p3_b0_m5_ft01]}
+    5% human labels: {runs: [p3_b0_m5_ft05]}
+    10% human labels: {runs: [p3_b0_m5_ft10]}
+    Human labels: {runs: [p3_b0_human]}

@@ -1,0 +1,10 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): the tests of E-A1 at
+# the threshold with the highest pooled IoU of each run on its own validation tiles.
+# orx ablate --matrix e_a1_tuned --stage threshold tunes and evaluates, and orx report --matrix
+# e_a1_tuned analyzes. The outputs carry the tag tuned.
+extends: e_a1
+threshold: {ckpt: best, tag: tuned}
+eval_targets: [vegas, paris, shanghai, khartoum, massachusetts]
+report:
+  ckpt: best_tuned
+  targets: [vegas, paris, shanghai, khartoum, massachusetts]

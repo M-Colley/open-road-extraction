@@ -1,0 +1,7 @@
+# Sensitivity check of e_a9_tuned with the checkpoints of step 20,000. The best checkpoints were
+# selected by the validation IoU at threshold 0.5, which few pixels of the BCE-only arm passed.
+extends: e_a9_tuned
+threshold: {ckpt: last}
+width: {ckpt: last}
+report:
+  compare: {ckpt: last_tuned}

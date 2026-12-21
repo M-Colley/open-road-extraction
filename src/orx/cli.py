@@ -70,13 +70,17 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
 
 def cmd_ablate(args: argparse.Namespace) -> int:
-    from orx.ablate import STAGES, run
+    from orx.ablate import STAGES, run, stuck
 
     stages = STAGES if args.stage == "all" else (args.stage,)
     failed = run(args.matrix, stages=stages, device=args.device)
     for f in failed:
         print(f"failed: {f}")
-    return 1 if failed else 0
+    code = 1 if failed else 0
+    if any(p.is_alive() for p in stuck):  # a normal exit would wait for these processes
+        sys.stdout.flush()
+        os._exit(code)
+    return code
 
 
 def cmd_vectorize(args: argparse.Namespace) -> int:
@@ -298,8 +302,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
     p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
     stages = [
-        *("train", "eval", "zeroshot", "m7", "missing", "width", "lanes", "export", "carla"),
-        "all",
+        *("train", "eval", "zeroshot", "threshold", "m7", "missing", "width", "lanes", "export"),
+        *("carla", "all"),
     ]
     p.add_argument("--stage", default="all", choices=stages)
     p.add_argument("--device", default=None, help="evaluation device")
@@ -328,8 +332,8 @@ def use_expandable_segments() -> None:
         os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def setup() -> None:
+    """Process settings of every command: the CUDA allocator, logging, and warning filters."""
     use_expandable_segments()
     logging.basicConfig(
         level=logging.INFO,
@@ -338,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     logging.getLogger("rasterio").setLevel(logging.WARNING)
     warnings.filterwarnings("ignore", message=".*does not have many workers.*")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    setup()
     return args.func(args)
 
 

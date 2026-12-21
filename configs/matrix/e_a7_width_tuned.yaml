@@ -1,0 +1,6 @@
+# The width comparison of e_a7_width at the tuned threshold of each run, which the threshold stage
+# of e_a3_tuned and e_a7_tuned writes. The tag keeps its outputs apart from those of e_a7_width.
+extends: e_a7_width
+width: {thresholds: tuned, tag: _tuned}
+report:
+  compare: {threshold: tuned}

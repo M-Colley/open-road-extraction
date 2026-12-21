@@ -1,0 +1,15 @@
+# Exploratory (docs/preregistration.md, "Offsets of the OSM lines"): the spread of the OSM training
+# labels and of the predictions of E-A9 and E-A1 around the road centers, by the held-out city.
+# orx ablate --matrix e_a9_offsets --stage offsets reads the cached probabilities, and
+# orx report --matrix e_a9_offsets compares the profiles with the widths of e_a9_width_low.
+extends: e_a9_width_low
+width: null
+offsets:
+  targets: [vegas_w12, paris_w12, shanghai_w12, khartoum_w12]
+  ckpt: best
+  control: human_fixed # 3 m lines on the centerlines
+  max_px: 40 # 24 m
+  thresholds: [0.1, 0.2, 0.3, 0.4, 0.5]
+report:
+  kind: offsets
+  measured: e_a9_width_low # the median local widths at the thresholds

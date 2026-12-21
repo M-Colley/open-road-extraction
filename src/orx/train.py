@@ -134,18 +134,25 @@ def resolve_precision(precision: str, accelerator: str) -> str:
     return "bf16-mixed" if gpu and torch.cuda.is_bf16_supported() else "32-true"
 
 
+def finished(cfg: DictConfig, seed: int) -> bool:
+    """Whether the run has trained to `train.max_steps`. A run of another config raises."""
+    run = run_dir(cfg, seed)
+    meta, done = run / "run.json", run / "done.json"
+    if meta.exists() and json.loads(meta.read_text())["config_hash"] != config_hash(cfg):
+        raise RuntimeError(f"{run} holds a run with a different config. Use --force to retrain.")
+    return done.exists() and json.loads(done.read_text())["max_steps"] >= cfg.train.max_steps
+
+
 def fit(cfg: DictConfig, seed: int, force: bool = False) -> Path:
     run = run_dir(cfg, seed)
     if force and run.exists():
         shutil.rmtree(run)
+    if finished(cfg, seed):
+        log.info("skip: %s is complete", run)
+        return run
     h = config_hash(cfg)
     meta_path, done_path = run / "run.json", run / "done.json"
     old = json.loads(meta_path.read_text()) if meta_path.exists() else {}
-    if old and old["config_hash"] != h:
-        raise RuntimeError(f"{run} holds a run with a different config. Use --force to retrain.")
-    if done_path.exists() and json.loads(done_path.read_text())["max_steps"] >= cfg.train.max_steps:
-        log.info("skip: %s is complete", run)
-        return run
     if cfg.get("pseudo"):
         # M5: train on the targets built from the teacher run with the same seed. The config hash
         # above covers the teacher and the settings, and the manifest covers the label paths.

@@ -6,10 +6,11 @@ local width of the predicted roads of every run of a matrix with a `width` secti
 cached probability maps (`probs_<target>_<ckpt>.npz`) of each target in `width.targets` that the
 run evaluates, so it needs no inference. At each threshold in `width.thresholds`, the skeleton of
 the predicted mask on valid pixels gives one width per skeleton pixel: a skeleton pixel at distance
-d px from the background lies on a road 2d - 1 px wide. A skeleton pixel within `max_dist_m` of a
-SpaceNet centerline takes the lane count (`lane_number`) of the nearest centerline, binned by
-`width.lanes`, whose last bin holds that count and more. The same estimator measures the test
-label set `width.label` as a reference.
+d px from the background lies on a road 2d - 1 px wide. With `width.thresholds: tuned`, each run has
+one threshold, the one that `orx.evaluate.tune_threshold` chose for it. A skeleton pixel within
+`max_dist_m` of a SpaceNet centerline takes the lane count (`lane_number`) of the nearest
+centerline, binned by `width.lanes`, whose last bin holds that count and more. The same estimator
+measures the test label set `width.label` as a reference.
 
 Each run writes `width_<target>_<ckpt>.csv` with the skeleton pixel count and the quartiles and
 mean of the width per source, threshold, and lane bin, `width_<target>_<ckpt>_probs.csv` with the
@@ -32,6 +33,8 @@ import numpy as np
 import pandas as pd
 import shapely
 from omegaconf import DictConfig, OmegaConf
+
+from orx.metrics import first_above
 
 log = logging.getLogger(__name__)
 
@@ -194,6 +197,23 @@ def histogram(results: list[dict], target: str) -> pd.DataFrame:
     return pd.DataFrame({"target": target, "value": np.arange(256), "pixels": hist})
 
 
+def column(t) -> str:
+    """The table column of a threshold: its value, or `tuned`."""
+    return "tuned" if t == "tuned" else f"{float(t):g}"
+
+
+def columns(wc: DictConfig) -> list[str]:
+    """The threshold columns of a `width` section."""
+    return ["tuned"] if wc.thresholds == "tuned" else [column(t) for t in wc.thresholds]
+
+
+def run_thresholds(wc: DictConfig, run: Path) -> list[float]:
+    """The thresholds of one run: `width.thresholds`, or the tuned threshold of the run."""
+    if wc.thresholds != "tuned":
+        return [float(t) for t in wc.thresholds]
+    return [json.loads((run / f"threshold_val_{wc.ckpt}.json").read_text())["threshold"]]
+
+
 def settings(wc: DictConfig) -> dict:
     """The settings of a `width` section that change a run's output."""
     keys = ("label", "thresholds", "max_dist_m", "lanes")
@@ -226,7 +246,10 @@ def measure(
     probs, meta = run / f"probs_{stem}.npz", run / f"probs_{stem}.json"
     if not (probs.is_file() and meta.is_file()):
         raise FileNotFoundError(f"{probs}: run `orx eval --target {target}` first")
+    thresholds = run_thresholds(wc, run)
     key = {"width": settings(wc), "probs": json.loads(meta.read_text())}
+    if wc.thresholds == "tuned":
+        key["tuned"] = thresholds
     done = out_csv.is_file() and out_hist.is_file() and out_json.is_file() and not force
     if done and json.loads(out_json.read_text()) == key:
         log.info("skip: %s exists", out_csv)
@@ -243,7 +266,7 @@ def measure(
         "probs": str(probs),
         "ignore": int(data_cfg.data.ignore_index),
         "bins": [int(b) for b in wc.lanes],
-        "thresholds": [float(t) for t in wc.thresholds],
+        "thresholds": thresholds,
         "max_dist_px": float(wc.max_dist_m) / float(data_cfg.data.gsd_m),
     }
     tasks = []
@@ -304,14 +327,9 @@ def load_runs(m: DictConfig, suffix: str = "") -> pd.DataFrame:
                     frames.append(df)
     df = pd.concat(frames, ignore_index=True)
     if "source" in df:
-        labels = df["threshold"].map(lambda t: f"{t:g}")
+        labels = "tuned" if wc.get("thresholds") == "tuned" else df["threshold"].map(column)
         df["column"] = np.where(df["source"] == "label", "label", labels)
     return df
-
-
-def first_above(level: float) -> int:
-    """The smallest 8-bit value above `level`, as in `orx.metrics` (`prob > level * 255`)."""
-    return int(np.floor(level * 255)) + 1
 
 
 def shares(hist: pd.DataFrame, levels) -> pd.DataFrame:
@@ -329,6 +347,10 @@ def shares(hist: pd.DataFrame, levels) -> pd.DataFrame:
         row["highest"] = nonzero[-1] / 255 if len(nonzero) else np.nan
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def _at(col: str) -> str:
+    return "the tuned threshold" if col == "tuned" else col
 
 
 def _cell(values: pd.Series, digits: int) -> str:
@@ -378,16 +400,17 @@ def table(agg: pd.DataFrame, m: DictConfig) -> str:
     none, and reads `none` when no unit has any."""
     from orx.report import TITLES
 
-    wc = m.width
-    cols = [f"{float(t):g}" for t in wc.thresholds]
-    counts = [f"Skeleton pixels at {c}" for c in (cols[0], cols[-1])]
-    head = ["Group", "Lanes", *counts, "Label", *cols]
+    wc, cols = m.width, columns(m.width)
+    ends = list(dict.fromkeys((cols[0], cols[-1])))
+    names = {c: "Tuned threshold" if c == "tuned" else c for c in cols}
+    counts = [f"Skeleton pixels at {_at(c)}" for c in ends]
+    head = ["Group", "Lanes", *counts, "Label", *names.values()]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     idx = agg.set_index(["group", "column", "lanes"]).sort_index()
     for group in m.report.groups:
         for lanes in [*bin_names(wc.lanes), "all"]:
             cells = [TITLES.get(group, group), "All" if lanes == "all" else lanes]
-            for c in (cols[0], cols[-1]):
+            for c in ends:
                 cells.append(f"{idx.loc[(group, c, lanes), 'pixels_mean']:,.0f}")
             for c in ["label", *cols]:
                 r = idx.loc[(group, c, lanes)]
@@ -402,19 +425,23 @@ def table(agg: pd.DataFrame, m: DictConfig) -> str:
 
 
 def compare(m: DictConfig, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Paired t-tests of `report.compare` (E-A9, docs/preregistration.md): group `a` minus group
-    `b`, with the runs paired by target and seed, and Holm correction over the outcomes.
+    """t-tests of `report.compare` (docs/preregistration.md): group `a` minus group `b`, with Holm
+    correction over the outcomes. The runs are paired by target and seed (E-A9), or independent
+    with `paired: false` (E-A7, Welch's t-test).
 
     The outcome `width` is the median local width of a run at `compare.threshold` in the lane bin
     `all`, from `df` (`load_runs`). Each entry of `compare.metrics` maps an evaluation metric to
-    its targets and reads `eval_<target>_<ckpt>.json` of the runs in `results/runs`. A pair that
-    lacks a value of either group is dropped and counted. Returns the tests and the values."""
+    its targets and reads `eval_<target>_<ckpt>.json` of the runs in `results/runs`, with
+    `compare.ckpt` (default `width.ckpt`, or `<ckpt>_<tag>` for tagged outputs). A pair that lacks
+    a value of either group is dropped and counted, and so is a run without a value when the runs
+    are independent. Returns the tests and the values."""
     from orx.config import load_config
     from orx.report import results_run_dir, run_name
     from orx.stats import holm, run_test
 
     c = m.report.compare
-    sel = df[(df["column"] == f"{float(c.threshold):g}") & (df["lanes"] == "all")]
+    paired, ckpt = bool(c.get("paired", True)), c.get("ckpt") or m.width.ckpt
+    sel = df[(df["column"] == column(c.threshold)) & (df["lanes"] == "all")]
     keys = ["outcome", "group", "run", "target", "seed"]
     rows = [("width", r.group, r.run, r.target, int(r.seed), r.median) for r in sel.itertuples()]
     for metric, targets in (c.get("metrics") or {}).items():
@@ -423,7 +450,7 @@ def compare(m: DictConfig, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame
                 name, own = run_name(exp), load_config(exp).eval.targets
                 for target in (t for t in targets if t in own):
                     for seed in (int(s) for s in m.seeds):
-                        path = results_run_dir(name, seed) / f"eval_{target}_{m.width.ckpt}.json"
+                        path = results_run_dir(name, seed) / f"eval_{target}_{ckpt}.json"
                         value = json.loads(path.read_text())[metric] if path.is_file() else np.nan
                         rows.append((str(metric), group, name, target, seed, value))
     values = pd.DataFrame(rows, columns=[*keys, "value"])
@@ -431,22 +458,29 @@ def compare(m: DictConfig, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame
     tests = []
     for outcome in dict.fromkeys(values["outcome"]):
         pairs = wide.loc[outcome].reindex(columns=[c.a, c.b])
-        ok = pairs.notna().all(axis=1)
-        a, b = pairs.loc[ok, c.a].to_numpy(float), pairs.loc[ok, c.b].to_numpy(float)
-        d = a - b
-        sd = d.std(ddof=1) if d.size > 1 else np.nan
-        res = run_test(a, b, paired=True)
+        if paired:
+            ok = pairs.notna().all(axis=1)
+            a, b = pairs.loc[ok, c.a].to_numpy(float), pairs.loc[ok, c.b].to_numpy(float)
+            counts = {"pairs": int(ok.sum()), "dropped": int((~ok).sum())}
+        else:
+            a, b = (pairs[g].dropna().to_numpy(float) for g in (c.a, c.b))
+            dropped = int(pairs.isna().sum().sum())
+            counts = {"runs_a": a.size, "runs_b": b.size, "dropped": dropped}
+        res = run_test(a, b, paired=paired)
+        if paired:
+            sd = (a - b).std(ddof=1) if a.size > 1 else np.nan
+        else:
+            sd = np.sqrt((res["sd_a"] ** 2 + res["sd_b"] ** 2) / 2)
         tests.append(
             {
                 "outcome": outcome,
                 "a": c.a,
                 "b": c.b,
-                "pairs": int(ok.sum()),
-                "dropped": int((~ok).sum()),
+                **counts,
                 "mean_a": a.mean() if a.size else np.nan,
                 "mean_b": b.mean() if b.size else np.nan,
                 **{k: res[k] for k in ("mean_diff", "ci_low", "ci_high", "t", "df", "p")},
-                "dz": d.mean() / sd if sd and np.isfinite(sd) else np.nan,
+                "dz" if paired else "d": res["mean_diff"] / sd if sd > 0 else np.nan,
             }
         )
     out = pd.DataFrame(tests)
@@ -457,24 +491,28 @@ def compare(m: DictConfig, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame
 def _outcome(outcome: str, m: DictConfig) -> tuple[str, int]:
     """Display name and decimals of a comparison outcome."""
     if outcome == "width":
-        return f"Median width at {float(m.report.compare.threshold):g} (px)", 2
+        return f"Median width at {_at(column(m.report.compare.threshold))} (px)", 2
     return {"iou": "Pooled IoU"}.get(outcome, outcome), 3
 
 
 def compare_table(tests: pd.DataFrame, m: DictConfig) -> str:
     """Markdown body: one row per outcome with the group means, the mean difference with its
-    95% CI, t, df, the Holm-adjusted p, and d_z."""
+    95% CI, t, df, the Holm-adjusted p, and d_z of paired or d of independent runs."""
     from orx.report import TITLES, _p
 
     c = m.report.compare
     a, b = TITLES.get(c.a, c.a), TITLES.get(c.b, c.b)
-    head = ["Outcome", "Pairs", a, b, "Difference [95% CI]", "t", "df", "p (Holm)", "d_z"]
+    paired = "pairs" in tests
+    n, d = ("Pairs", "d_z") if paired else ("Runs", "d")
+    head = ["Outcome", n, a, b, "Difference [95% CI]", "t", "df", "p (Holm)", d]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in tests.itertuples():
         name, k = _outcome(r.outcome, m)
-        cells = [name, str(r.pairs), f"{r.mean_a:.{k}f}", f"{r.mean_b:.{k}f}"]
+        n = str(r.pairs) if paired else f"{r.runs_a} vs {r.runs_b}"
+        cells = [name, n, f"{r.mean_a:.{k}f}", f"{r.mean_b:.{k}f}"]
         cells.append(f"{r.mean_diff:.{k}f} [{r.ci_low:.{k}f}, {r.ci_high:.{k}f}]")
-        cells += [f"{r.t:.2f}", f"{r.df:.0f}", _p(r.p_holm), f"{r.dz:.2f}"]
+        df = f"{r.df:.{0 if paired else 1}f}"
+        cells += [f"{r.t:.2f}", df, _p(r.p_holm), f"{r.dz if paired else r.d:.2f}"]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 

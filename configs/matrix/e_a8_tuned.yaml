@@ -1,0 +1,8 @@
+# Exploratory (docs/preregistration.md, "Thresholds tuned on validation data"): the test of E-A8 at
+# the tuned threshold of each run.
+extends: e_a8
+threshold: {ckpt: best, tag: tuned}
+eval_targets: [test]
+report:
+  ckpt: best_tuned
+  targets: [test]
