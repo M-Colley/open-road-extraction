@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 
 import pandas as pd
 import pytest
@@ -53,6 +55,21 @@ def test_parse_ablate():
     assert build_parser().parse_args(["ablate", "--matrix", "e_a1"]).stage == "all"
     with pytest.raises(SystemExit):
         build_parser().parse_args(["ablate", "--matrix", "e_a1", "--stage", "bogus"])
+
+
+def test_ablate_accepts_every_stage_of_the_runner():
+    from orx.ablate import STAGES
+
+    commands = next(a for a in build_parser()._actions if a.dest == "command").choices
+    stage = next(a for a in commands["ablate"]._actions if a.dest == "stage")
+    assert stage.choices == [*STAGES, "all"]
+
+
+def test_workers_get_one_blas_thread():
+    env = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"}
+    code = "import os, orx; print(os.environ['OPENBLAS_NUM_THREADS'])"
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    assert out.stdout.strip() == "1", out.stderr
 
 
 def test_parse_report():
