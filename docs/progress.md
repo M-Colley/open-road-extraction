@@ -631,6 +631,8 @@ On 2026-12-20 the user approved BCE-only runs of the OSM arm of E-A1 to test whe
 | Report text | `docs/report.md`, edited with the scratch script `patch_e_a9_report.py` | Appendix A.13 holds the results and Table A42. The Discussion sentence on the width now cites A.13. The abstract and the conclusion count 123 training runs. Section 3.3 gives 84.1 GPU-hours. Appendix C.6 lists the post-hoc analysis, and Appendix D the failed first attempt. The main text has 11,998 words, the abstract 150, and the conclusion 149. `CLAUDE.md` names the E-A9 commands and `width.tag`. |
 | Prose check | `uvx mechcheck@0.3.0 check docs/report.md --max-per-rule 500 --enable STY022` | 0 errors, 0 warnings, and 31 notes. Against the committed report, it adds five notes. Two POL007 notes miss the effect size `d_z`, because the pattern of mechcheck 0.3.0 accepts `d =` without a subscript. The other three flag `BCE only` (the arm name) beside `BCE-only` (the modifier), `does` beside `Does`, and `Windows` beside `windows`. |
 | Tests | `ruff check --fix`, `ruff format`, `pytest`, and `orx smoke` on the CPU | `ruff check --fix` and `ruff format` changed nothing in 107 files. The full suite passed with 713 tests in 4 min 42 s, and `orx smoke` passed all six checks in 119 s. |
+| CI of 07b7816 | GitHub Actions run 50894224987 | Passed. |
+| Upstream fix | M-Colley/mechcheck#28 | POL007 now reads Cohen's d with the subscripts z, s, av, and rm as an effect size, in the forms that LaTeX and Markdown leave after their markup is removed. Without the fix, 7 of the 8 new Python cases fail. With it, 1090 Python tests and 473 browser checks pass, and the 10 checks of the pull request passed. |
 
 ### Decisions and deviations
 
