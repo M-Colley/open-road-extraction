@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import rasterio
 
-from orx.figures import chip_grid, failure_chips, metric_bars, quantile_chips
+from orx.figures import chip_grid, failure_chips, metric_bars, profile_lines, quantile_chips
 
 
 def _arms() -> pd.DataFrame:
@@ -26,6 +26,19 @@ def _arms() -> pd.DataFrame:
 
 def test_metric_bars(tmp_path):
     out = metric_bars(_arms(), tmp_path / "sub" / "bars.png", reference="a")
+    first = [f.read_bytes() for f in (out, out.with_suffix(".pdf"))]
+    metric_bars(_arms(), out, reference="a")
+    assert [f.read_bytes() for f in (out, out.with_suffix(".pdf"))] == first  # no timestamp
+
+
+def test_profile_lines(tmp_path):
+    base = pd.DataFrame({"distance_px": [0, 1, 2], "share": [0.4, 0.2, 0.0]})
+    parts = [
+        base.assign(target=t, source=s, seed=pd.array([seed] * 3, "Int64"))
+        for t in ("vegas_w12", "paris_w12")
+        for s, seed in (("control", pd.NA), ("training", pd.NA), ("bce", 0), ("bce", 1))
+    ]
+    out = profile_lines(pd.concat(parts, ignore_index=True), tmp_path / "sub" / "profiles.png")
     assert out.stat().st_size > 0
     assert out.with_suffix(".pdf").stat().st_size > 0
 

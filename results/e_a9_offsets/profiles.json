@@ -1,0 +1,142 @@
+{
+  "offsets": {
+    "targets": [
+      "vegas_w12",
+      "paris_w12",
+      "shanghai_w12",
+      "khartoum_w12"
+    ],
+    "ckpt": "best",
+    "control": "human_fixed",
+    "max_px": 40,
+    "thresholds": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ]
+  },
+  "probs": {
+    "e_a9_vegas/seed0/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_paris/seed0/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_shanghai/seed0/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_khartoum/seed0/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_vegas/seed0/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_paris/seed0/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_shanghai/seed0/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_khartoum/seed0/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_vegas/seed1/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_paris/seed1/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_shanghai/seed1/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_khartoum/seed1/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_vegas/seed1/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_paris/seed1/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_shanghai/seed1/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_khartoum/seed1/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_vegas/seed2/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_paris/seed2/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_shanghai/seed2/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a9_khartoum/seed2/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_vegas/seed2/vegas_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_paris/seed2/paris_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_shanghai/seed2/shanghai_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    },
+    "e_a1_osm_khartoum/seed2/khartoum_w12": {
+      "pad_multiple": 32,
+      "tta": false,
+      "sliding_window": null
+    }
+  }
+}

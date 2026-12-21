@@ -14,11 +14,11 @@ cached map `probs_<target>_<ckpt>.npz`. `results/<matrix>/profiles.csv` holds al
 `profiles.json` holds the settings that produced them.
 
 The width of a profile at a level is twice the distance at which the profile falls below it.
-`orx report` (`report.kind: offsets`) writes `results/<matrix>/spread.csv` and fills the table
-`<matrix>: spread` of `docs/report.md`: the value at the center, the full width at half of this
-value (FWHM), and the width at every threshold in `offsets.thresholds`. At a threshold, a label set
-has the width of its profile, and a run has the median local width that `orx.width` measured
-(`results/<report.measured>/width_units.csv`).
+`orx report` (`report.kind: offsets`) writes `results/<matrix>/spread.csv`, draws the profiles, and
+fills the table `<matrix>: spread` of `docs/report.md`: the value at the center, the full width at
+half of this value (FWHM), and the width at every threshold in `offsets.thresholds`. At a threshold,
+a label set has the width of its profile, and a run has the median local width that `orx.width`
+measured (`results/<report.measured>/width_units.csv`).
 """
 
 from __future__ import annotations
@@ -159,43 +159,49 @@ def run(m: DictConfig, force: bool = False, workers: int | None = None) -> Path:
     return out
 
 
-def spread(m: DictConfig) -> pd.DataFrame:
-    """One row per target and label set, and per target, group, and seed: the value of the profile
-    at the center (`center`), its FWHM (`fwhm`), and the width at each threshold (`w<threshold>`,
-    see the module docstring)."""
+def curves(m: DictConfig) -> pd.DataFrame:
+    """The profiles by held-out target: the label sets of its training chips (`control` and
+    `training`) and the runs of each group in `report.groups`, as the source."""
     from orx.config import load_config
     from orx.paths import results_dir
     from orx.report import run_name
 
     df = pd.read_csv(results_dir() / m.name / "profiles.csv")
+    df = df.sort_values(["source", "distance_px"], kind="stable")
+    parts = []
+    for k, (group, exps) in enumerate(m.report.groups.items()):
+        for exp in exps:
+            own = df[df["run"] == run_name(exp)]
+            for target in (t for t in m.offsets.targets if t in load_config(exp).eval.targets):
+                if k == 0:  # the groups train on the same labels
+                    parts.append(own[own["target"] == "train"].assign(target=target))
+                runs = own[(own["target"] == target) & own["seed"].isin(list(m.seeds))]
+                parts.append(runs.assign(source=group))
+    return pd.concat(parts, ignore_index=True).astype({"seed": "Int64"})
+
+
+def spread(m: DictConfig) -> pd.DataFrame:
+    """One row per target and label set, and per target, group, and seed: the value of the profile
+    at the center (`center`), its FWHM (`fwhm`), and the width at each threshold (`w<threshold>`,
+    see the module docstring)."""
+    from orx.paths import results_dir
+
     local = pd.read_csv(results_dir() / m.report.measured / "width_units.csv")
     local = local[(local["source"] == "prediction") & (local["lanes"] == "all")]
     local = local.set_index(["run", "seed", "target", "threshold"])["median"]
     levels = [float(t) for t in m.offsets.thresholds]
-    shares = {
-        key: g.sort_values("distance_px")["share"].to_numpy()
-        for key, g in df.groupby(["run", "target", "source", df["seed"].fillna(-1)])
-    }
-
-    def row(target: str, source: str, share, widths) -> dict:
-        fwhm = width_at(share, share[0] / 2)
-        named = {f"w{t:g}": w for t, w in zip(levels, widths, strict=True)}
-        return {"target": target, "source": source, "center": share[0], "fwhm": fwhm, **named}
-
     rows = []
-    for k, (group, exps) in enumerate(m.report.groups.items()):
-        for exp in exps:
-            name = run_name(exp)
-            for target in (t for t in m.offsets.targets if t in load_config(exp).eval.targets):
-                if k == 0:  # the groups train on the same labels
-                    for source in ("control", "training"):
-                        share = shares[name, "train", source, -1]
-                        widths = [width_at(share, t) for t in levels]
-                        rows.append(row(target, source, share, widths))
-                for seed in (int(s) for s in m.seeds):
-                    share = shares[name, target, "prediction", seed]
-                    widths = [local[name, seed, target, t] for t in levels]
-                    rows.append(row(target, group, share, widths) | {"seed": seed})
+    keys = ["target", "run", "source", "seed"]
+    for (target, run, source, seed), g in curves(m).groupby(keys, sort=False, dropna=False):
+        share = g["share"].to_numpy()
+        if pd.isna(seed):  # a label set
+            widths = [width_at(share, t) for t in levels]
+        else:
+            widths = [local[run, seed, target, t] for t in levels]
+        row = {"target": target, "source": source, "center": share[0]}
+        row |= {"fwhm": width_at(share, share[0] / 2)}
+        rows.append(row | {f"w{t:g}": w for t, w in zip(levels, widths, strict=True)})
+        rows[-1]["seed"] = seed
     return pd.DataFrame(rows).astype({"seed": "Int64"})
 
 
@@ -224,14 +230,16 @@ def table(sp: pd.DataFrame, m: DictConfig) -> str:
 
 
 def report(m: DictConfig, doc=None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Write `results/<name>/spread.csv` and fill the table `<name>: spread` of the report.
-    Returns the spread and its mean per source."""
+    """Write `results/<name>/spread.csv`, draw `figures/profiles.png` there, and fill the table
+    `<name>: spread` of the report. Returns the spread and its mean per source."""
     from orx.data.card import fill
+    from orx.figures import profile_lines
     from orx.paths import repo_root, results_dir
 
     sp = spread(m)
     path = results_dir() / m.name / "spread.csv"
     sp.to_csv(path, index=False, lineterminator="\n", float_format="%.6g")
+    profile_lines(curves(m), path.parent / "figures" / "profiles.png")
     doc = doc or repo_root() / "docs" / "report.md"
     if doc.is_file():
         text = doc.read_text(encoding="utf-8")

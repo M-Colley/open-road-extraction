@@ -1,4 +1,5 @@
-"""Report figures: metric bars with confidence intervals and qualitative chip grids.
+"""Report figures: metric bars with confidence intervals, profiles around the road centers, and
+qualitative chip grids.
 
 All figures use the Okabe-Ito palette. The chip selections are deterministic: `quantile_chips`
 spreads the chips evenly over the sorted differences of two arms, and `failure_chips` takes the
@@ -18,6 +19,18 @@ PRED = "#0072B2"
 BAR = "#0072B2"
 REF = "#555555"
 GRID = "#DDDDDD"
+
+
+def _save(fig, out: Path) -> Path:
+    """Save as PNG and PDF without a creation date, so an unchanged figure gives equal files."""
+    import matplotlib.pyplot as plt
+
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=200)
+    fig.savefig(out.with_suffix(".pdf"), metadata={"CreationDate": None})
+    plt.close(fig)
+    return out
 
 
 def metric_bars(
@@ -79,12 +92,46 @@ def metric_bars(
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
     fig.tight_layout()
-    out = Path(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=200)
-    fig.savefig(out.with_suffix(".pdf"))
-    plt.close(fig)
-    return out
+    return _save(fig, out)
+
+
+def profile_lines(df: pd.DataFrame, out: Path, max_px: int = 20) -> Path:
+    """One panel per target of `orx.offsets.curves`: each profile divided by its value at the
+    centerline and averaged over the seeds, saved as PNG and PDF."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from orx.report import TITLES
+
+    styles = {"control": (REF, "--"), "training": ("#D55E00", "-")}
+    colors = iter((PRED, "#009E73"))
+    styles |= {s: (next(colors), "-") for s in df["source"].unique() if s not in styles}
+    targets = list(dict.fromkeys(df["target"]))
+    size = (1.9 * len(targets), 2.3)
+    fig, axes = plt.subplots(
+        1, len(targets), figsize=size, sharey=True, squeeze=False, layout="constrained"
+    )
+    for ax, target in zip(axes[0], targets, strict=True):
+        for source, (color, line) in styles.items():
+            d = df[(df["target"] == target) & (df["source"] == source)]
+            share = d.pivot_table(index="distance_px", columns="seed", values="share", dropna=False)
+            y = (share / share.iloc[0]).mean(axis=1)
+            ax.plot(y.index, y, color=color, linestyle=line, linewidth=2, label=TITLES.get(source))
+        ax.set_title(f"{TITLES.get(target, target).split(',')[0]} held out", fontsize=9)
+        ax.set_xlim(0, max_px)
+        ax.set_ylim(0, 1.05)
+        ax.set_yticks([0, 0.5, 1])
+        ax.tick_params(labelsize=7)
+        ax.grid(True, color=GRID, linewidth=0.5)
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[0][0].set_ylabel("Share of the value at the center", fontsize=8)
+    fig.supxlabel("Distance from the centerline (px)", fontsize=8)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    place = {"loc": "outside upper center", "ncols": len(labels)}
+    fig.legend(handles, labels, fontsize=8, frameon=False, **place)
+    return _save(fig, out)
 
 
 def quantile_chips(diff: pd.Series, n: int = 8) -> list[str]:

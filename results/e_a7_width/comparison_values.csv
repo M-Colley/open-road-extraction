@@ -1,0 +1,7 @@
+outcome,group,run,target,seed,value
+width,Human labels,p3_b0_human,test,0,5.32456
+width,Human labels,p3_b0_human,test,1,5
+width,Human labels,p3_b0_human,test,2,5
+width,B0,p3_b0,test,0,7
+width,B0,p3_b0,test,1,7.94427
+width,B0,p3_b0,test,2,7.94427
