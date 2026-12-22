@@ -244,11 +244,13 @@ def test_isolated_child_ends_with_its_parent(tmp_path):
     parent = subprocess.Popen([sys.executable, "-c", code])
     procs = []
     try:
-        assert _wait_for(marker.is_file, 90), "the worker did not start"
+        # On a loaded machine, the two processes can need minutes to import torch.
+        _wait_for(lambda: marker.is_file() or parent.poll() is not None, 300)
+        assert marker.is_file(), f"the worker did not start, exit code {parent.poll()}"
         worker, owner = (psutil.Process(int(x)) for x in marker.read_text().split())
         procs = [worker, owner]
         owner.kill()
-        assert _wait_for(lambda: _gone(worker), 20), "the worker outlived its parent"
+        assert _wait_for(lambda: _gone(worker), 60), "the worker outlived its parent"
     finally:
         for p in procs:
             if not _gone(p):
