@@ -1,0 +1,9 @@
+target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+vegas,prediction,0.52,1,120914,2272581,7,10.6619,13,11.0356
+vegas,prediction,0.52,2,1532812,2272581,9,11,13.5602,12.0229
+vegas,prediction,0.52,3 or more,294022,2272581,11.1655,15,21,16.6169
+vegas,prediction,0.52,all,1947748,2272581,9,11.6491,15,12.6551

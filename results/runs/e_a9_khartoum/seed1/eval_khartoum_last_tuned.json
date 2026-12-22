@@ -1,0 +1,30 @@
+{
+  "name": "e_a9_khartoum",
+  "seed": 1,
+  "target": "khartoum",
+  "split": "test",
+  "ckpt": "last",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.21,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 248,
+  "iou": 0.1937058699869195,
+  "precision": 0.39333640878774395,
+  "recall": 0.27623445866784363,
+  "tile_iou_mean": 0.1690341100217899,
+  "completeness": 0.24038888454266238,
+  "correctness": 0.6459513945559855,
+  "relaxed_f1": 0.35038356908251994,
+  "quality": 0.20664636958457688,
+  "cldice": 0.36693200120619596,
+  "pred_width_px": 10.071466551413323,
+  "label_width_px": 5.124269114280809,
+  "relaxed_f1_tile_mean": 0.30567320713037904,
+  "cldice_tile_mean": 0.30550780206527356
+}

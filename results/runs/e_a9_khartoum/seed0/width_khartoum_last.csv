@@ -1,0 +1,9 @@
+target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+khartoum,prediction,0.2,1,38989,303013,6.2111,9,9.19804,8.39975
+khartoum,prediction,0.2,2,228015,303013,7,9,11,9.10753
+khartoum,prediction,0.2,3 or more,12756,303013,9,11,13,11.4117
+khartoum,prediction,0.2,all,279760,303013,7,9,11,9.11395

@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 2,
+  "target": "shanghai",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.45,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 997,
+  "iou": 0.23999780671806395,
+  "precision": 0.31087633873014986,
+  "recall": 0.5128227174967146,
+  "tile_iou_mean": 0.24531659791861235,
+  "completeness": 0.4414490404547985,
+  "correctness": 0.6717162256168892,
+  "relaxed_f1": 0.5327663237336373,
+  "quality": 0.3600886427404143,
+  "cldice": 0.5528878027752572,
+  "pred_width_px": 13.832979654438645,
+  "label_width_px": 5.4121831636906785,
+  "relaxed_f1_tile_mean": 0.5130558327177485,
+  "cldice_tile_mean": 0.5168382802546557
+}

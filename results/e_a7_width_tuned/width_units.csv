@@ -1,0 +1,49 @@
+group,run,seed,target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+Human labels,p3_b0_human,0,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+Human labels,p3_b0_human,0,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+Human labels,p3_b0_human,0,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+Human labels,p3_b0_human,0,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+Human labels,p3_b0_human,0,test,prediction,0.57,1,253453,2489943,5,5,5.32456,5.29172
+Human labels,p3_b0_human,0,test,prediction,0.57,2,1000419,2489943,5,5,6.2111,5.56929
+Human labels,p3_b0_human,0,test,prediction,0.57,3 or more,159675,2489943,5,5.32456,7,5.9343
+Human labels,p3_b0_human,0,test,prediction,0.57,all,2156146,2489943,5,5,6.2111,5.47603
+Human labels,p3_b0_human,1,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+Human labels,p3_b0_human,1,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+Human labels,p3_b0_human,1,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+Human labels,p3_b0_human,1,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+Human labels,p3_b0_human,1,test,prediction,0.39,1,247855,2554677,5,5,5.32456,5.26877
+Human labels,p3_b0_human,1,test,prediction,0.39,2,995649,2554677,5,5,6.2111,5.5489
+Human labels,p3_b0_human,1,test,prediction,0.39,3 or more,160051,2554677,5,6.2111,7,5.98746
+Human labels,p3_b0_human,1,test,prediction,0.39,all,2187962,2554677,5,5,6.2111,5.46703
+Human labels,p3_b0_human,2,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+Human labels,p3_b0_human,2,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+Human labels,p3_b0_human,2,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+Human labels,p3_b0_human,2,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+Human labels,p3_b0_human,2,test,prediction,0.49,1,247117,2543590,5,5,5.32456,5.19095
+Human labels,p3_b0_human,2,test,prediction,0.49,2,996931,2543590,5,5,6.2111,5.48061
+Human labels,p3_b0_human,2,test,prediction,0.49,3 or more,161324,2543590,5,5.32456,7,5.93146
+Human labels,p3_b0_human,2,test,prediction,0.49,all,2178631,2543590,5,5,6.2111,5.41288
+B0,p3_b0,0,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+B0,p3_b0,0,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+B0,p3_b0,0,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+B0,p3_b0,0,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+B0,p3_b0,0,test,prediction,0.39,1,142650,1809999,7,7,9,7.5535
+B0,p3_b0,0,test,prediction,0.39,2,786960,1809999,7,7,9,7.91484
+B0,p3_b0,0,test,prediction,0.39,3 or more,152825,1809999,7,9,11,9.66302
+B0,p3_b0,0,test,prediction,0.39,all,1590094,1809999,7,7.94427,9.77033,8.84236
+B0,p3_b0,1,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+B0,p3_b0,1,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+B0,p3_b0,1,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+B0,p3_b0,1,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+B0,p3_b0,1,test,prediction,0.49,1,136218,1833920,7,7,9,7.77193
+B0,p3_b0,1,test,prediction,0.49,2,786845,1833920,7,7.24621,9,8.25333
+B0,p3_b0,1,test,prediction,0.49,3 or more,156381,1833920,7,9,12.4164,10.6672
+B0,p3_b0,1,test,prediction,0.49,all,1596255,1833920,7,9,10.6619,9.29747
+B0,p3_b0,2,test,label,,1,335625,2686852,3.47214,4.65685,5,4.37975
+B0,p3_b0,2,test,label,,2,1154426,2686852,3.47214,4.65685,5,4.44318
+B0,p3_b0,2,test,label,,3 or more,168042,2686852,4.65685,5,5,4.58437
+B0,p3_b0,2,test,label,,all,2686852,2686852,3.47214,4.65685,5,4.37624
+B0,p3_b0,2,test,prediction,0.44,1,135447,1779134,7,7,9,7.6468
+B0,p3_b0,2,test,prediction,0.44,2,778658,1779134,7,7.48528,9,8.28682
+B0,p3_b0,2,test,prediction,0.44,3 or more,154531,1779134,7,9,11,10.0134
+B0,p3_b0,2,test,prediction,0.44,all,1568866,1779134,7,9,11,9.40622

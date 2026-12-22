@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_paris",
+  "seed": 2,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.46,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 49,
+  "iou": 0.28688050898457657,
+  "precision": 0.7004123276808443,
+  "recall": 0.32700669103154956,
+  "tile_iou_mean": 0.24311413033820656,
+  "completeness": 0.3306081681573948,
+  "correctness": 0.6884087980857722,
+  "relaxed_f1": 0.4466924088960862,
+  "quality": 0.2806400480223604,
+  "cldice": 0.5333035106345774,
+  "pred_width_px": 11.891234478755186,
+  "label_width_px": 11.73384102342495,
+  "relaxed_f1_tile_mean": 0.3819997209584815,
+  "cldice_tile_mean": 0.4480911173164798
+}

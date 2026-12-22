@@ -1,0 +1,193 @@
+group,run,seed,target,source,threshold,lanes,pixels,skeleton,q25,median,q75,mean
+bce,e_a9_vegas,0,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+bce,e_a9_vegas,0,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+bce,e_a9_vegas,0,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+bce,e_a9_vegas,0,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+bce,e_a9_vegas,0,vegas,prediction,0.18,1,196872,2817080,9,11,13.1421,11.6945
+bce,e_a9_vegas,0,vegas,prediction,0.18,2,1903507,2817080,11,11.6491,13.4222,12.3143
+bce,e_a9_vegas,0,vegas,prediction,0.18,3 or more,355043,2817080,11.6491,15,19.5913,16.4446
+bce,e_a9_vegas,0,vegas,prediction,0.18,all,2455422,2817080,11,12.4164,15,12.8618
+bce,e_a9_vegas,1,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+bce,e_a9_vegas,1,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+bce,e_a9_vegas,1,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+bce,e_a9_vegas,1,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+bce,e_a9_vegas,1,vegas,prediction,0.18,1,220426,3027188,9,11,13,11.5826
+bce,e_a9_vegas,1,vegas,prediction,0.18,2,1982369,3027188,10.3137,11,13,12.0125
+bce,e_a9_vegas,1,vegas,prediction,0.18,3 or more,348789,3027188,11.1655,15,21,16.9995
+bce,e_a9_vegas,1,vegas,prediction,0.18,all,2551584,3027188,10.3137,11.1655,13.5602,12.657
+bce,e_a9_vegas,2,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+bce,e_a9_vegas,2,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+bce,e_a9_vegas,2,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+bce,e_a9_vegas,2,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+bce,e_a9_vegas,2,vegas,prediction,0.18,1,204442,2957075,9,11,13.5602,12.1359
+bce,e_a9_vegas,2,vegas,prediction,0.18,2,1948836,2957075,10.6619,11.1655,13.1421,12.3041
+bce,e_a9_vegas,2,vegas,prediction,0.18,3 or more,367060,2957075,13,15.4924,23,18.0885
+bce,e_a9_vegas,2,vegas,prediction,0.18,all,2520338,2957075,10.6619,11.6491,15,13.1329
+bce,e_a9_paris,0,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+bce,e_a9_paris,0,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+bce,e_a9_paris,0,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+bce,e_a9_paris,0,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+bce,e_a9_paris,0,paris,prediction,0.23,1,22327,240068,5.32456,7.48528,9.19804,7.695
+bce,e_a9_paris,0,paris,prediction,0.23,2,188785,240068,7.24621,9,9.77033,8.51045
+bce,e_a9_paris,0,paris,prediction,0.23,3 or more,3821,240068,7.94427,9.77033,11.6491,10.1205
+bce,e_a9_paris,0,paris,prediction,0.23,all,214933,240068,7,9,9.77033,8.45436
+bce,e_a9_paris,1,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+bce,e_a9_paris,1,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+bce,e_a9_paris,1,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+bce,e_a9_paris,1,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+bce,e_a9_paris,1,paris,prediction,0.21,1,23208,258491,5.32456,7.48528,9,7.64934
+bce,e_a9_paris,1,paris,prediction,0.21,2,197798,258491,7,7.94427,9,8.20212
+bce,e_a9_paris,1,paris,prediction,0.21,3 or more,3871,258491,7.24621,9,10.6619,9.57731
+bce,e_a9_paris,1,paris,prediction,0.21,all,224877,258491,7,7.94427,9,8.16875
+bce,e_a9_paris,2,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+bce,e_a9_paris,2,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+bce,e_a9_paris,2,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+bce,e_a9_paris,2,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+bce,e_a9_paris,2,paris,prediction,0.24,1,24787,256435,5.32456,7.48528,9.77033,8.0167
+bce,e_a9_paris,2,paris,prediction,0.24,2,196984,256435,7,9,10.3137,8.75764
+bce,e_a9_paris,2,paris,prediction,0.24,3 or more,3666,256435,7.30598,9,11.1655,10.2047
+bce,e_a9_paris,2,paris,prediction,0.24,all,225437,256435,7,9,10.3137,8.6997
+bce,e_a9_shanghai,0,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+bce,e_a9_shanghai,0,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+bce,e_a9_shanghai,0,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+bce,e_a9_shanghai,0,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+bce,e_a9_shanghai,0,shanghai,prediction,0.21,1,106338,1058606,5,7,9,6.84815
+bce,e_a9_shanghai,0,shanghai,prediction,0.21,2,579589,1058606,5.32456,7.24621,9,7.8227
+bce,e_a9_shanghai,0,shanghai,prediction,0.21,3 or more,162477,1058606,7.24621,9.19804,11.8062,10.3493
+bce,e_a9_shanghai,0,shanghai,prediction,0.21,all,848404,1058606,5.32456,7.48528,9.19804,8.18442
+bce,e_a9_shanghai,1,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+bce,e_a9_shanghai,1,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+bce,e_a9_shanghai,1,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+bce,e_a9_shanghai,1,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+bce,e_a9_shanghai,1,shanghai,prediction,0.24,1,125246,1212971,5,7,9,7.19264
+bce,e_a9_shanghai,1,shanghai,prediction,0.24,2,660911,1212971,6.2111,7.48528,9.19804,7.88811
+bce,e_a9_shanghai,1,shanghai,prediction,0.24,3 or more,157206,1212971,7,9,11.6491,10.1095
+bce,e_a9_shanghai,1,shanghai,prediction,0.24,all,943363,1212971,6.2111,7.94427,9.77033,8.16596
+bce,e_a9_shanghai,2,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+bce,e_a9_shanghai,2,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+bce,e_a9_shanghai,2,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+bce,e_a9_shanghai,2,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+bce,e_a9_shanghai,2,shanghai,prediction,0.23,1,201785,1762774,5.32456,7.94427,10.3137,8.49592
+bce,e_a9_shanghai,2,shanghai,prediction,0.23,2,859596,1762774,7,9,11,9.83203
+bce,e_a9_shanghai,2,shanghai,prediction,0.23,3 or more,216458,1762774,9.19804,12.4164,17.1108,14.8228
+bce,e_a9_shanghai,2,shanghai,prediction,0.23,all,1277839,1762774,7,9,11.8062,10.4664
+bce,e_a9_khartoum,0,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+bce,e_a9_khartoum,0,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+bce,e_a9_khartoum,0,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+bce,e_a9_khartoum,0,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+bce,e_a9_khartoum,0,khartoum,prediction,0.21,1,36646,285252,6.2111,9,9.77033,8.36961
+bce,e_a9_khartoum,0,khartoum,prediction,0.21,2,213058,285252,7,9,11,9.49492
+bce,e_a9_khartoum,0,khartoum,prediction,0.21,3 or more,12738,285252,9,11,13.1421,12.0262
+bce,e_a9_khartoum,0,khartoum,prediction,0.21,all,262442,285252,7,9,11,9.46065
+bce,e_a9_khartoum,1,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+bce,e_a9_khartoum,1,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+bce,e_a9_khartoum,1,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+bce,e_a9_khartoum,1,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+bce,e_a9_khartoum,1,khartoum,prediction,0.23,1,58525,396838,7,9,10.3137,8.34456
+bce,e_a9_khartoum,1,khartoum,prediction,0.23,2,281701,396838,7,9,11,8.90202
+bce,e_a9_khartoum,1,khartoum,prediction,0.23,3 or more,12769,396838,9,9.77033,12.4164,10.8112
+bce,e_a9_khartoum,1,khartoum,prediction,0.23,all,352995,396838,7,9,11,8.87865
+bce,e_a9_khartoum,2,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+bce,e_a9_khartoum,2,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+bce,e_a9_khartoum,2,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+bce,e_a9_khartoum,2,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+bce,e_a9_khartoum,2,khartoum,prediction,0.25,1,74170,496019,5.32456,7.94427,9.77033,8.13176
+bce,e_a9_khartoum,2,khartoum,prediction,0.25,2,348680,496019,7,9,10.6619,8.68022
+bce,e_a9_khartoum,2,khartoum,prediction,0.25,3 or more,12884,496019,9,10.6619,12.4164,11.0562
+bce,e_a9_khartoum,2,khartoum,prediction,0.25,all,435734,496019,7,9,10.6619,8.65711
+dice,e_a1_osm_vegas,0,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+dice,e_a1_osm_vegas,0,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+dice,e_a1_osm_vegas,0,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+dice,e_a1_osm_vegas,0,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+dice,e_a1_osm_vegas,0,vegas,prediction,0.56,1,174357,2725933,7.24621,10.6619,13,10.892
+dice,e_a1_osm_vegas,0,vegas,prediction,0.56,2,1827090,2725933,9.19804,11,13.1421,12.0346
+dice,e_a1_osm_vegas,0,vegas,prediction,0.56,3 or more,314614,2725933,11,14.2315,19,15.4237
+dice,e_a1_osm_vegas,0,vegas,prediction,0.56,all,2316061,2725933,9.19804,11.1655,14.2315,12.409
+dice,e_a1_osm_vegas,1,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+dice,e_a1_osm_vegas,1,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+dice,e_a1_osm_vegas,1,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+dice,e_a1_osm_vegas,1,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+dice,e_a1_osm_vegas,1,vegas,prediction,0.52,1,120914,2272581,7,10.6619,13,11.0356
+dice,e_a1_osm_vegas,1,vegas,prediction,0.52,2,1532812,2272581,9,11,13.5602,12.0229
+dice,e_a1_osm_vegas,1,vegas,prediction,0.52,3 or more,294022,2272581,11.1655,15,21,16.6169
+dice,e_a1_osm_vegas,1,vegas,prediction,0.52,all,1947748,2272581,9,11.6491,15,12.6551
+dice,e_a1_osm_vegas,2,vegas,label,,1,426927,3563055,4.65685,5,5,4.65386
+dice,e_a1_osm_vegas,2,vegas,label,,2,2652806,3563055,4.65685,5,5,4.65453
+dice,e_a1_osm_vegas,2,vegas,label,,3 or more,483322,3563055,4.65685,5,5,4.7073
+dice,e_a1_osm_vegas,2,vegas,label,,all,3563055,3563055,4.65685,5,5,4.66161
+dice,e_a1_osm_vegas,2,vegas,prediction,0.48,1,124951,2315521,7.48528,11,13,11.251
+dice,e_a1_osm_vegas,2,vegas,prediction,0.48,2,1605708,2315521,10.3137,11.6491,13.1421,12.2514
+dice,e_a1_osm_vegas,2,vegas,prediction,0.48,3 or more,341480,2315521,12.4164,15.4924,22.4094,17.5301
+dice,e_a1_osm_vegas,2,vegas,prediction,0.48,all,2072139,2315521,10.3137,11.8062,15,13.061
+dice,e_a1_osm_paris,0,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+dice,e_a1_osm_paris,0,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+dice,e_a1_osm_paris,0,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+dice,e_a1_osm_paris,0,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+dice,e_a1_osm_paris,0,paris,prediction,0.43,1,16584,195203,7.24621,9,10.6619,8.89968
+dice,e_a1_osm_paris,0,paris,prediction,0.43,2,161653,195203,7.24621,9,10.6619,8.88023
+dice,e_a1_osm_paris,0,paris,prediction,0.43,3 or more,3499,195203,9,10.6619,12.4164,10.6927
+dice,e_a1_osm_paris,0,paris,prediction,0.43,all,181736,195203,7.24621,9,10.6619,8.9169
+dice,e_a1_osm_paris,1,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+dice,e_a1_osm_paris,1,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+dice,e_a1_osm_paris,1,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+dice,e_a1_osm_paris,1,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+dice,e_a1_osm_paris,1,paris,prediction,0.49,1,14525,172810,6.2111,9,10.6619,8.24661
+dice,e_a1_osm_paris,1,paris,prediction,0.49,2,144004,172810,6.2111,7.94427,9.77033,8.27472
+dice,e_a1_osm_paris,1,paris,prediction,0.49,3 or more,3587,172810,7.24621,9.77033,11.8062,9.87914
+dice,e_a1_osm_paris,1,paris,prediction,0.49,all,162116,172810,6.2111,9,9.77033,8.3077
+dice,e_a1_osm_paris,2,paris,label,,1,71701,361379,3.47214,4.65685,4.65685,4.2467
+dice,e_a1_osm_paris,2,paris,label,,2,284938,361379,3.47214,4.65685,4.65685,4.22122
+dice,e_a1_osm_paris,2,paris,label,,3 or more,4740,361379,3.47214,4.65685,4.65685,4.10285
+dice,e_a1_osm_paris,2,paris,label,,all,361379,361379,3.47214,4.65685,4.65685,4.22472
+dice,e_a1_osm_paris,2,paris,prediction,0.46,1,16333,183491,6.2111,9,10.3137,8.24678
+dice,e_a1_osm_paris,2,paris,prediction,0.46,2,147963,183491,6.2111,7.94427,9.77033,8.18384
+dice,e_a1_osm_paris,2,paris,prediction,0.46,3 or more,3438,183491,7,9,11,9.08961
+dice,e_a1_osm_paris,2,paris,prediction,0.46,all,167734,183491,6.2111,7.94427,9.77033,8.20853
+dice,e_a1_osm_shanghai,0,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+dice,e_a1_osm_shanghai,0,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+dice,e_a1_osm_shanghai,0,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+dice,e_a1_osm_shanghai,0,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+dice,e_a1_osm_shanghai,0,shanghai,prediction,0.43,1,147463,1445080,5,7,9,7.34812
+dice,e_a1_osm_shanghai,0,shanghai,prediction,0.43,2,746931,1445080,7,7.94427,9.19804,8.10083
+dice,e_a1_osm_shanghai,0,shanghai,prediction,0.43,3 or more,192773,1445080,7.48528,9,11,10.0704
+dice,e_a1_osm_shanghai,0,shanghai,prediction,0.43,all,1087167,1445080,7,7.94427,9.77033,8.34797
+dice,e_a1_osm_shanghai,1,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+dice,e_a1_osm_shanghai,1,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+dice,e_a1_osm_shanghai,1,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+dice,e_a1_osm_shanghai,1,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+dice,e_a1_osm_shanghai,1,shanghai,prediction,0.47,1,140347,1553301,5.32456,7.24621,9,8.19323
+dice,e_a1_osm_shanghai,1,shanghai,prediction,0.47,2,753604,1553301,7,7.94427,9.77033,9.29773
+dice,e_a1_osm_shanghai,1,shanghai,prediction,0.47,3 or more,226455,1553301,9,11,15.4924,13.6066
+dice,e_a1_osm_shanghai,1,shanghai,prediction,0.47,all,1120406,1553301,7,9,11,10.0303
+dice,e_a1_osm_shanghai,2,shanghai,label,,1,793453,3176088,3.47214,4.65685,5,4.24224
+dice,e_a1_osm_shanghai,2,shanghai,label,,2,2080295,3176088,3.47214,4.65685,4.65685,4.28315
+dice,e_a1_osm_shanghai,2,shanghai,label,,3 or more,302340,3176088,3.47214,4.65685,5,4.33603
+dice,e_a1_osm_shanghai,2,shanghai,label,,all,3176088,3176088,3.47214,4.65685,4.65685,4.27797
+dice,e_a1_osm_shanghai,2,shanghai,prediction,0.45,1,113594,1231212,5.32456,7.24621,9.19804,8.03485
+dice,e_a1_osm_shanghai,2,shanghai,prediction,0.45,2,637247,1231212,7,9,10.3137,8.86527
+dice,e_a1_osm_shanghai,2,shanghai,prediction,0.45,3 or more,202766,1231212,9,10.6619,13.4222,12.2237
+dice,e_a1_osm_shanghai,2,shanghai,prediction,0.45,all,953607,1231212,7,9,11,9.48046
+dice,e_a1_osm_khartoum,0,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+dice,e_a1_osm_khartoum,0,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+dice,e_a1_osm_khartoum,0,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+dice,e_a1_osm_khartoum,0,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+dice,e_a1_osm_khartoum,0,khartoum,prediction,0.33,1,33997,267131,7,7.94427,9,8.12728
+dice,e_a1_osm_khartoum,0,khartoum,prediction,0.33,2,200801,267131,7,9,9,8.43555
+dice,e_a1_osm_khartoum,0,khartoum,prediction,0.33,3 or more,12565,267131,7,9,9,8.74767
+dice,e_a1_osm_khartoum,0,khartoum,prediction,0.33,all,247363,267131,7,9,9,8.40904
+dice,e_a1_osm_khartoum,1,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+dice,e_a1_osm_khartoum,1,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+dice,e_a1_osm_khartoum,1,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+dice,e_a1_osm_khartoum,1,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+dice,e_a1_osm_khartoum,1,khartoum,prediction,0.39,1,52812,363773,6.2111,7.24621,9,7.90563
+dice,e_a1_osm_khartoum,1,khartoum,prediction,0.39,2,255523,363773,7,9,9.19804,8.40795
+dice,e_a1_osm_khartoum,1,khartoum,prediction,0.39,3 or more,13041,363773,7.94427,9,11,9.64865
+dice,e_a1_osm_khartoum,1,khartoum,prediction,0.39,all,321376,363773,7,9,9.19804,8.37575
+dice,e_a1_osm_khartoum,2,khartoum,label,,1,239396,984251,3.47214,4.65685,5,4.38231
+dice,e_a1_osm_khartoum,2,khartoum,label,,2,730801,984251,3.47214,4.65685,5,4.30783
+dice,e_a1_osm_khartoum,2,khartoum,label,,3 or more,14054,984251,3.47214,4.65685,5,4.2734
+dice,e_a1_osm_khartoum,2,khartoum,label,,all,984251,984251,3.47214,4.65685,5,4.32545
+dice,e_a1_osm_khartoum,2,khartoum,prediction,0.44,1,50255,354227,7,7.94427,9,8.11135
+dice,e_a1_osm_khartoum,2,khartoum,prediction,0.44,2,252823,354227,7,9,9.77033,8.77471
+dice,e_a1_osm_khartoum,2,khartoum,prediction,0.44,3 or more,12825,354227,7.94427,9,11,9.67594
+dice,e_a1_osm_khartoum,2,khartoum,prediction,0.44,all,315903,354227,7,9,9.77033,8.70577

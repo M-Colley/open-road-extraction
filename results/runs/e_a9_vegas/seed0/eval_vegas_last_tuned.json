@@ -1,0 +1,30 @@
+{
+  "name": "e_a9_vegas",
+  "seed": 0,
+  "target": "vegas",
+  "split": "test",
+  "ckpt": "last",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.18,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 939,
+  "iou": 0.26895014023095803,
+  "precision": 0.31294222225378543,
+  "recall": 0.6567354063583795,
+  "tile_iou_mean": 0.26690617723501475,
+  "completeness": 0.4952415834164783,
+  "correctness": 0.620998507690445,
+  "relaxed_f1": 0.5510360839000303,
+  "quality": 0.3776818424235664,
+  "cldice": 0.561249012821214,
+  "pred_width_px": 13.719717328056637,
+  "label_width_px": 5.122202155173019,
+  "relaxed_f1_tile_mean": 0.551933643241981,
+  "cldice_tile_mean": 0.5488476692788085
+}

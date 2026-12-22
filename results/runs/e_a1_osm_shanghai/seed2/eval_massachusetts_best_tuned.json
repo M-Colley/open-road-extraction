@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_shanghai",
+  "seed": 2,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.45,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 49,
+  "iou": 0.4107847775437041,
+  "precision": 0.6618385943558578,
+  "recall": 0.5199066040617588,
+  "tile_iou_mean": 0.3742249477737251,
+  "completeness": 0.5080695002731416,
+  "correctness": 0.703963894969701,
+  "relaxed_f1": 0.5901860224831992,
+  "quality": 0.41510469516391857,
+  "cldice": 0.6976164850176135,
+  "pred_width_px": 13.038818905084739,
+  "label_width_px": 11.73384102342495,
+  "relaxed_f1_tile_mean": 0.5475109185138184,
+  "cldice_tile_mean": 0.6393835887593355
+}

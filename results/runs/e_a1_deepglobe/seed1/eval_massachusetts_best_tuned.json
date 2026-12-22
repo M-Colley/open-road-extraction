@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_deepglobe",
+  "seed": 1,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.4,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 49,
+  "iou": 0.49979867829460745,
+  "precision": 0.6083818709922152,
+  "recall": 0.7368647543318821,
+  "tile_iou_mean": 0.48714368921475715,
+  "completeness": 0.690563160941564,
+  "correctness": 0.7262283676841464,
+  "relaxed_f1": 0.7079468602411232,
+  "quality": 0.5460192295747067,
+  "cldice": 0.8044191158562746,
+  "pred_width_px": 15.158232889816507,
+  "label_width_px": 11.73384102342495,
+  "relaxed_f1_tile_mean": 0.6979814355860573,
+  "cldice_tile_mean": 0.7772872729673065
+}

@@ -1,0 +1,7 @@
+kind,hypothesis,a,b,runs_a,runs_b,metric,test,margin,n_chips,n_dropped,n_blocks,n_pairs,mean_diff,median_diff,r_rb,w,p,ci_low,ci_high,p_holm,favors_a,favors_b,noninferior,exceeds
+test,,Human labels,B0,3,3,iou,superiority,,967,73,221,894,0.163396,0.146458,0.988642,2127,5.34691e-140,0.150262,0.177441,3.20815e-139,True,False,,
+test,,Human labels,B0,3,3,apls,superiority,,967,86,221,881,0.195406,0.171904,0.928696,13077,1.6697e-122,0.176359,0.215866,6.67881e-122,True,False,,
+test,,Human labels,B0+M5,3,3,iou,superiority,,967,81,221,886,0.152986,0.136385,0.979153,3895,3.31614e-137,0.139517,0.167446,1.65807e-136,True,False,,
+test,,Human labels,B0+M5,3,3,apls,superiority,,967,86,221,881,0.184719,0.154102,0.910693,16417,5.18744e-118,0.166066,0.204489,1.03749e-117,True,False,,
+test,,Human labels,10% human labels,3,3,iou,superiority,,967,76,221,891,0.0619246,0.0509078,0.921291,14706,1.06944e-121,0.0564963,0.0677769,3.20833e-121,True,False,,
+test,,Human labels,10% human labels,3,3,apls,superiority,,967,86,221,881,0.09606,0.0744196,0.84858,27835,1.0136e-102,0.0867114,0.105973,1.0136e-102,True,False,,

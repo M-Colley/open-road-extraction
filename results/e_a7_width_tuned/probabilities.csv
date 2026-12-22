@@ -1,0 +1,7 @@
+group,run,seed,target,above_0.7,above_0.8,above_0.9,highest
+Human labels,p3_b0_human,0,test,0.894444,0.816264,0.672467,0.996078
+Human labels,p3_b0_human,1,test,0.897722,0.814278,0.660246,1
+Human labels,p3_b0_human,2,test,0.888788,0.795014,0.62666,0.996078
+B0,p3_b0,0,test,0.74119,0.531958,0.289706,0.976471
+B0,p3_b0,1,test,0.742266,0.495265,0.235442,0.976471
+B0,p3_b0,2,test,0.718808,0.473597,0.236287,0.976471

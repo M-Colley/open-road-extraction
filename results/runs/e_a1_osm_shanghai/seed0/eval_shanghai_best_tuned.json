@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_shanghai",
+  "seed": 0,
+  "target": "shanghai",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.43,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 997,
+  "iou": 0.18507088672968558,
+  "precision": 0.35047567553091197,
+  "recall": 0.2816845912957683,
+  "tile_iou_mean": 0.15748488748483278,
+  "completeness": 0.27185518789151936,
+  "correctness": 0.5833630110680493,
+  "relaxed_f1": 0.370876721696996,
+  "quality": 0.22308984800392662,
+  "cldice": 0.3649482341632334,
+  "pred_width_px": 9.647438986068922,
+  "label_width_px": 5.4121831636906785,
+  "relaxed_f1_tile_mean": 0.31583423783977005,
+  "cldice_tile_mean": 0.3017343770479972
+}

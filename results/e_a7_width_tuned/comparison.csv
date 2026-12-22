@@ -1,0 +1,2 @@
+outcome,a,b,runs_a,runs_b,dropped,mean_a,mean_b,mean_diff,ci_low,ci_high,t,df,p,d,p_holm
+width,Human labels,B0,3,3,0,5,8.64809,-3.64809,-5.16224,-2.13394,-10.3665,2,0.00917744,-8.46425,0.00917744

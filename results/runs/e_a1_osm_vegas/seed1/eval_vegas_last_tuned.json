@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_vegas",
+  "seed": 1,
+  "target": "vegas",
+  "split": "test",
+  "ckpt": "last",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.15,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 939,
+  "iou": 0.24221478608312796,
+  "precision": 0.28442683374020145,
+  "recall": 0.6200687338471843,
+  "tile_iou_mean": 0.2410039329889362,
+  "completeness": 0.4128246687182769,
+  "correctness": 0.5132401594797148,
+  "relaxed_f1": 0.45758826457628843,
+  "quality": 0.2948088009731845,
+  "cldice": 0.47776157904354766,
+  "pred_width_px": 14.090704973152075,
+  "label_width_px": 5.122202155173019,
+  "relaxed_f1_tile_mean": 0.4533264835995163,
+  "cldice_tile_mean": 0.4588817194483428
+}

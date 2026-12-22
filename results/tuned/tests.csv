@@ -1,0 +1,65 @@
+experiment,level,comparison,metric,test,mean_diff_default,ci_low_default,ci_high_default,p_holm_default,outcome_default,mean_diff_tuned,ci_low_tuned,ci_high_tuned,p_holm_tuned,outcome_tuned,changed
+E-A1,chips,OSM vs DeepGlobe,"IoU, Vegas",superiority,0.0432818,0.0398302,0.0464909,8.0798e-112,higher,0.0462147,0.0425781,0.0495643,8.43581e-114,higher,False
+E-A1,chips,OSM vs DeepGlobe,"IoU, Paris",superiority,-0.0604836,-0.0784431,-0.0443362,6.51459e-16,lower,-0.0581126,-0.0761731,-0.042024,1.01763e-14,lower,False
+E-A1,chips,OSM vs DeepGlobe,"IoU, Shanghai",superiority,-0.0910137,-0.10458,-0.0778864,1.55692e-73,lower,-0.0882612,-0.101669,-0.0752394,8.86808e-71,lower,False
+E-A1,chips,OSM vs DeepGlobe,"IoU, Khartoum",superiority,-0.0715312,-0.0934645,-0.0517178,2.00572e-18,lower,-0.064212,-0.0853064,-0.0450057,1.46841e-16,lower,False
+E-A1,chips,OSM vs DeepGlobe,"IoU, Massachusetts",superiority,-0.166332,-0.19401,-0.143677,7.10543e-15,lower,-0.155913,-0.183966,-0.132924,1.01763e-14,lower,False
+E-A1,runs,OSM vs DeepGlobe,"IoU, Vegas",superiority,0.0432818,0.0168392,0.0697244,0.0199414,higher,0.0462147,0.0174671,0.0749622,0.0259084,higher,False
+E-A1,runs,OSM vs DeepGlobe,"IoU, Paris",superiority,-0.0604836,-0.0810809,-0.0398862,0.00542059,lower,-0.0581126,-0.0784694,-0.0377559,0.00585783,lower,False
+E-A1,runs,OSM vs DeepGlobe,"IoU, Shanghai",superiority,-0.0910137,-0.109513,-0.0725146,0.00355848,lower,-0.0882612,-0.106332,-0.07019,0.00385411,lower,False
+E-A1,runs,OSM vs DeepGlobe,"IoU, Khartoum",superiority,-0.0715312,-0.105866,-0.0371963,0.0199414,lower,-0.064212,-0.0957374,-0.0326865,0.0259084,lower,False
+E-A1,runs,OSM vs DeepGlobe,"IoU, Massachusetts",superiority,-0.166332,-0.251744,-0.0809202,0.0199414,lower,-0.155913,-0.241485,-0.0703406,0.0259084,lower,False
+E-A3,chips,B0+RS vs B0,IoU,superiority,0.00559141,0.00185019,0.0103671,0.800772,none,0.00572018,0.00206787,0.0103473,0.675489,none,False
+E-A3,chips,B0+RS vs B0,APLS,superiority,-0.0342774,-0.0425962,-0.026416,3.00626e-34,lower,-0.0277833,-0.0356207,-0.0198338,2.10742e-26,lower,False
+E-A3,chips,B0+M2 vs B0,APLS,superiority,-0.0182196,-0.025257,-0.0114741,1.12872e-11,lower,-0.00651632,-0.0130871,4.64343e-05,0.00649926,lower,False
+E-A3,chips,B0+M3 vs B0,IoU,superiority,-0.0435238,-0.0536424,-0.0343255,2.16493e-54,lower,-0.0450534,-0.052415,-0.0381485,1.19048e-80,lower,False
+E-A3,chips,B0+M3 vs B0,Relaxed F1,superiority,-0.0155494,-0.0257265,-0.00449885,6.55093e-07,lower,-0.0492799,-0.059067,-0.039236,9.48267e-42,lower,False
+E-A3,chips,B0+M4 vs B0,IoU,superiority,-0.050815,-0.0594972,-0.042865,5.39109e-78,lower,-0.0503562,-0.0590928,-0.042641,1.31546e-79,lower,False
+E-A3,chips,B0+M4 vs B0,Relaxed F1,superiority,-0.0761221,-0.0909286,-0.0622938,1.03031e-48,lower,-0.0733641,-0.0881822,-0.0595213,1.21386e-44,lower,False
+E-A3,chips,B0+M5 vs B0,Completeness,superiority,0.0356444,0.0307309,0.0411233,7.33837e-70,higher,0.00650939,0.0024229,0.0110536,0.000579036,higher,False
+E-A3,chips,B0+M5 vs B0,Correctness,noninferiority,0.0437621,0.0352769,0.0528792,,passes,0.0641814,0.055139,0.0737294,,passes,False
+E-A3,chips,B0+M6 vs B0,IoU,superiority,0.00518824,0.00233995,0.00803688,3.5705e-13,higher,0.004422,0.00156983,0.00726634,2.2358e-12,higher,False
+E-A3,chips,B0+M6 vs B0,Relaxed F1,superiority,0.0123528,0.00605947,0.0186993,6.63604e-11,higher,0.0108648,0.00451465,0.0172269,2.74964e-09,higher,False
+E-A3,chips,B0+M6 vs B0,clDice,superiority,0.0187403,0.0127054,0.0250995,2.24545e-22,higher,0.0156434,0.00954502,0.0220251,1.40387e-17,higher,False
+E-A3,chips,B0+M6 vs B0,APLS,superiority,-0.00437139,-0.0092308,0.000426265,0.116319,none,-0.00518961,-0.0103235,-0.000168438,0.056054,none,False
+E-A3,runs,B0+RS vs B0,IoU,superiority,0.00553322,-0.00436063,0.0154271,0.906286,none,0.0054914,-0.00513991,0.0161227,1,none,False
+E-A3,runs,B0+RS vs B0,APLS,superiority,-0.0342774,-0.0472211,-0.0213337,0.0427146,lower,-0.0277833,-0.0396895,-0.0158771,0.0869326,none,True
+E-A3,runs,B0+M2 vs B0,APLS,superiority,-0.0182196,-0.0533478,0.0169086,0.906286,none,-0.00651632,-0.0402857,0.027253,1,none,False
+E-A3,runs,B0+M3 vs B0,IoU,superiority,-0.0433966,-0.0522447,-0.0345486,0.0044723,lower,-0.044789,-0.0562497,-0.0333282,0.00881275,lower,False
+E-A3,runs,B0+M3 vs B0,Relaxed F1,superiority,-0.015103,-0.0492219,0.0190159,0.906286,none,-0.0487108,-0.0793028,-0.0181188,0.11676,none,False
+E-A3,runs,B0+M4 vs B0,IoU,superiority,-0.0506203,-0.0684637,-0.0327768,0.030621,lower,-0.0503962,-0.066771,-0.0340214,0.0189605,lower,False
+E-A3,runs,B0+M4 vs B0,Relaxed F1,superiority,-0.0760167,-0.110891,-0.0411422,0.0659676,none,-0.0735107,-0.101545,-0.0454766,0.0396342,lower,True
+E-A3,runs,B0+M5 vs B0,Completeness,superiority,0.0356444,0.0154469,0.0558418,0.089447,none,0.00650939,-0.012824,0.0258428,1,none,False
+E-A3,runs,B0+M5 vs B0,Correctness,noninferiority,0.0441155,0.0187679,0.0694631,,passes,0.0681,0.0483233,0.0878767,,passes,False
+E-A3,runs,B0+M6 vs B0,IoU,superiority,0.00528427,-0.00612976,0.0166983,0.906286,none,0.004518,-0.00840663,0.0174426,1,none,False
+E-A3,runs,B0+M6 vs B0,Relaxed F1,superiority,0.0126983,-0.00630288,0.0316995,0.619575,none,0.0110413,-0.0070583,0.029141,0.775197,none,False
+E-A3,runs,B0+M6 vs B0,clDice,superiority,0.0190829,-0.00209852,0.0402644,0.425037,none,0.0158194,-0.00151196,0.0331508,0.417837,none,False
+E-A3,runs,B0+M6 vs B0,APLS,superiority,-0.00437139,-0.0175872,0.00884444,0.906286,none,-0.00518961,-0.0201089,0.00972972,1,none,False
+E-A5,chips,1% human labels vs B0+M5,IoU,superiority,0.0730513,0.0648546,0.0813188,1.72659e-102,higher,0.0717982,0.0625761,0.0815064,4.34039e-92,higher,False
+E-A5,chips,1% human labels vs B0+M5,APLS,superiority,0.0532453,0.040167,0.0670351,9.45764e-30,higher,0.0764908,0.0625246,0.0913511,1.93362e-53,higher,False
+E-A5,chips,5% human labels vs B0+M5,IoU,superiority,0.0846862,0.0749892,0.0944876,6.67117e-110,higher,0.084242,0.0737858,0.0952613,1.52456e-107,higher,False
+E-A5,chips,5% human labels vs B0+M5,APLS,superiority,0.0560061,0.0420587,0.0708866,2.77358e-29,higher,0.08552,0.0714157,0.101544,1.2916e-60,higher,False
+E-A5,chips,10% human labels vs B0+M5,IoU,superiority,0.0915026,0.082481,0.101616,6.11287e-121,higher,0.0908145,0.0805679,0.102056,3.96325e-121,higher,False
+E-A5,chips,10% human labels vs B0+M5,APLS,superiority,0.0598322,0.0465175,0.0749291,9.08899e-34,higher,0.0886589,0.0748018,0.104755,8.6322e-68,higher,False
+E-A5,runs,1% human labels vs B0+M5,IoU,superiority,0.0732194,0.0629305,0.0835084,0.000195256,higher,0.0718816,0.0623135,0.0814497,0.000164718,higher,False
+E-A5,runs,1% human labels vs B0+M5,APLS,superiority,0.0532453,0.0268607,0.07963,0.00936446,higher,0.0764908,0.0552271,0.0977545,0.00273773,higher,False
+E-A5,runs,5% human labels vs B0+M5,IoU,superiority,0.0850112,0.0740587,0.0959636,0.000164631,higher,0.0842828,0.0734409,0.0951248,0.000164718,higher,False
+E-A5,runs,5% human labels vs B0+M5,APLS,superiority,0.0560061,0.034151,0.0778612,0.00883294,higher,0.08552,0.0671033,0.103937,0.00261989,higher,False
+E-A5,runs,10% human labels vs B0+M5,IoU,superiority,0.0920337,0.0817951,0.102272,0.000187235,higher,0.0909163,0.0811889,0.100644,8.24092e-05,higher,False
+E-A5,runs,10% human labels vs B0+M5,APLS,superiority,0.0598322,0.0474351,0.0722293,0.000658985,higher,0.0886589,0.074883,0.102435,0.00110262,higher,False
+E-A7,chips,Human labels vs B0,IoU,superiority,0.165078,0.151532,0.179591,4.1073e-139,higher,0.163396,0.150262,0.177441,3.20815e-139,higher,False
+E-A7,chips,Human labels vs B0,APLS,superiority,0.199763,0.18025,0.220637,1.17657e-122,higher,0.195406,0.176359,0.215866,6.67881e-122,higher,False
+E-A7,chips,Human labels vs B0+M5,IoU,superiority,0.154008,0.142167,0.166709,8.28137e-138,higher,0.152986,0.139517,0.167446,1.65807e-136,higher,False
+E-A7,chips,Human labels vs B0+M5,APLS,superiority,0.167922,0.149975,0.186903,2.86354e-110,higher,0.184719,0.166066,0.204489,1.03749e-117,higher,False
+E-A7,chips,Human labels vs 10% human labels,IoU,superiority,0.062884,0.0571894,0.0689734,1.40464e-119,higher,0.0619246,0.0564963,0.0677769,3.20833e-121,higher,False
+E-A7,chips,Human labels vs 10% human labels,APLS,superiority,0.108089,0.0984877,0.118563,7.03455e-111,higher,0.09606,0.0867114,0.105973,1.0136e-102,higher,False
+E-A7,runs,Human labels vs B0,IoU,superiority,0.165689,0.156839,0.174538,3.13109e-05,higher,0.163821,0.153701,0.173941,5.83927e-05,higher,False
+E-A7,runs,Human labels vs B0,APLS,superiority,0.199763,0.185785,0.213742,0.00026413,higher,0.195406,0.180805,0.210008,5.4488e-05,higher,False
+E-A7,runs,Human labels vs B0+M5,IoU,superiority,0.154373,0.144498,0.164249,4.62403e-05,higher,0.152974,0.144067,0.16188,5.86382e-05,higher,False
+E-A7,runs,Human labels vs B0+M5,APLS,superiority,0.167922,0.15741,0.178433,0.000195975,higher,0.184719,0.169425,0.200013,0.000141728,higher,False
+E-A7,runs,Human labels vs 10% human labels,IoU,superiority,0.0620108,0.0553856,0.0686361,5.34365e-05,higher,0.0611753,0.054433,0.0679177,5.86382e-05,higher,False
+E-A7,runs,Human labels vs 10% human labels,APLS,superiority,0.108089,0.0945921,0.121587,0.000477611,higher,0.09606,0.0805097,0.11161,0.000141728,higher,False
+E-A8,chips,B0+M5 vs B0,Completeness,superiority,0.0386505,0.0336093,0.0433761,9.40783e-89,higher,0.0088189,0.0050525,0.0124872,1.26451e-10,higher,False
+E-A8,chips,B0+M5 vs B0,Correctness,noninferiority,0.0385446,0.0308583,0.0464603,,passes,0.0598484,0.0515036,0.0681411,,passes,False
+E-A8,runs,B0+M5 vs B0,Completeness,superiority,0.0386505,0.0255618,0.0517392,7.04018e-05,higher,0.0088189,-0.000106881,0.0177447,0.0521165,none,True
+E-A8,runs,B0+M5 vs B0,Correctness,noninferiority,0.0402541,0.0145735,0.0659348,,passes,0.0649566,0.0386223,0.0912909,,passes,False

@@ -1,0 +1,30 @@
+{
+  "name": "e_a9_paris",
+  "seed": 0,
+  "target": "paris",
+  "split": "test",
+  "ckpt": "last",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.21,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 235,
+  "iou": 0.3074749893638917,
+  "precision": 0.4318575647880784,
+  "recall": 0.5163372299706286,
+  "tile_iou_mean": 0.19896166222049172,
+  "completeness": 0.476461000777577,
+  "correctness": 0.7605348570188682,
+  "relaxed_f1": 0.5858794058485371,
+  "quality": 0.4099372828412286,
+  "cldice": 0.5783999933908349,
+  "pred_width_px": 10.961612527009557,
+  "label_width_px": 5.612276861688144,
+  "relaxed_f1_tile_mean": 0.38467504247915046,
+  "cldice_tile_mean": 0.3692679911526188
+}

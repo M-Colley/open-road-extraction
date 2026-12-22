@@ -1,0 +1,34 @@
+{
+  "name": "p3_b0_m5_ft05",
+  "seed": 1,
+  "target": "test",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.34,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": {
+      "apls": true
+    }
+  },
+  "n_tiles": 967,
+  "iou": 0.3663917730077595,
+  "precision": 0.5015331218088781,
+  "recall": 0.576225179827733,
+  "tile_iou_mean": 0.33721447293077866,
+  "completeness": 0.6242238128486423,
+  "correctness": 0.7457298291027805,
+  "relaxed_f1": 0.6795884225898648,
+  "quality": 0.5120782436452795,
+  "cldice": 0.6310086852153497,
+  "pred_width_px": 7.383389853180959,
+  "label_width_px": 5.29248987290703,
+  "relaxed_f1_tile_mean": 0.6128025662053956,
+  "cldice_tile_mean": 0.5646592534471513,
+  "apls_tile_mean": 0.40154289902378465,
+  "apls_n": 881
+}

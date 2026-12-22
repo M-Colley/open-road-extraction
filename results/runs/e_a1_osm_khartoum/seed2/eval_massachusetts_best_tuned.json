@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_khartoum",
+  "seed": 2,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.44,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 49,
+  "iou": 0.4033445727203369,
+  "precision": 0.6250579364580519,
+  "recall": 0.5320795952861206,
+  "tile_iou_mean": 0.3722927963349898,
+  "completeness": 0.47362756528900013,
+  "correctness": 0.6329587764847311,
+  "relaxed_f1": 0.5418225635321756,
+  "quality": 0.36830065253647243,
+  "cldice": 0.6772353728619296,
+  "pred_width_px": 13.63597304081167,
+  "label_width_px": 11.73384102342495,
+  "relaxed_f1_tile_mean": 0.5074857570957779,
+  "cldice_tile_mean": 0.6278633539513693
+}

@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_vegas",
+  "seed": 1,
+  "target": "massachusetts",
+  "split": "test",
+  "ckpt": "best",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.52,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 49,
+  "iou": 0.3558310350760188,
+  "precision": 0.598096236819537,
+  "recall": 0.4676501007142974,
+  "tile_iou_mean": 0.28639636751925096,
+  "completeness": 0.386301336355557,
+  "correctness": 0.626732735029522,
+  "relaxed_f1": 0.4779852917457236,
+  "quality": 0.3101561572000824,
+  "cldice": 0.6189704635809843,
+  "pred_width_px": 15.25925594438975,
+  "label_width_px": 11.73384102342495,
+  "relaxed_f1_tile_mean": 0.3859466526035488,
+  "cldice_tile_mean": 0.4960279501947127
+}

@@ -22,6 +22,7 @@ Phase 2, Phase 3, and Phase 5 runs have trained weights. None are released yet. 
 3. Weights derived from DINOv3 carry the DINOv3 License.
 4. E-B5 trains no weights. The masks of its zero-shot model enter no label and no released file. The repository keeps only their metrics, and `docs/report.md` acknowledges the use of the model as its license requires.
 5. The license status of weights trained on CC BY-SA imagery and ODbL labels needs legal review before release.
+6. Released Track A weights come with the tuned threshold of their run (`threshold_val_best.json`). The mean tuned threshold of an arm lies between 0.22 and 0.88, so 0.5 does not suit every model (`docs/report.md`, Appendix A.14).
 
 ## Release classes
 

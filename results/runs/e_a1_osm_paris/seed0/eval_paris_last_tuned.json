@@ -1,0 +1,30 @@
+{
+  "name": "e_a1_osm_paris",
+  "seed": 0,
+  "target": "paris",
+  "split": "test",
+  "ckpt": "last",
+  "tag": "tuned",
+  "settings": {
+    "threshold": 0.22,
+    "relaxed_tol_m": 2.0,
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null,
+    "graph": null
+  },
+  "n_tiles": 235,
+  "iou": 0.29564400145781455,
+  "precision": 0.40936609826032894,
+  "recall": 0.5155581983463822,
+  "tile_iou_mean": 0.18712968394242,
+  "completeness": 0.44639837954059314,
+  "correctness": 0.748885481443621,
+  "relaxed_f1": 0.5593671533432081,
+  "quality": 0.38467578434566146,
+  "cldice": 0.5627750162711519,
+  "pred_width_px": 12.088271762690367,
+  "label_width_px": 5.612276861688144,
+  "relaxed_f1_tile_mean": 0.3601315906380227,
+  "cldice_tile_mean": 0.35130205823829896
+}

@@ -1,0 +1,20 @@
+{
+  "width": {
+    "label": "human_fixed",
+    "thresholds": "tuned",
+    "max_dist_m": 5.0,
+    "lanes": [
+      1,
+      2,
+      3
+    ]
+  },
+  "probs": {
+    "pad_multiple": 32,
+    "tta": false,
+    "sliding_window": null
+  },
+  "tuned": [
+    0.49
+  ]
+}

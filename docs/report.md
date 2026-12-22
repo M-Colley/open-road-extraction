@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Road maps support humanitarian response, routing, and traffic simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and trained 123 models on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and six new models per arm replicated this support. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of road length absent from OSM. A layered head exceeded a flat head by at least 0.27 mIoU, mostly through partial labels.
+Road maps support humanitarian response, routing, and simulation. OpenStreetMap (OSM) lacks many roads and maps lanes only as tags. Bonafilia et al. (2019) reported that OSM-trained road segmentation models generalize better than models trained on human labels, but released no code or weights. We reimplemented this method openly, preregistered ten hypotheses, and trained 123 models on SpaceNet and 8 cm Dutch imagery. Our OSM-trained model exceeded a DeepGlobe-trained model on one of five targets. Of six training components, only self-training supported its hypothesis, and six new models per arm replicated this. At tuned thresholds, it mainly raised correctness. Human labels of the same chips raised IoU by 0.165, and fine-tuning on 10% of them closed 64% of this difference. The final model recovered 74% of deleted road length and 21% of length absent from OSM. A layered head exceeded a flat head by over 0.27 mIoU, mostly through partial labels.
 
 ## 1 Introduction
 
@@ -20,7 +20,7 @@ We built an open reimplementation and ran two tracks of experiments. Track A rep
 - RQ2: Which components from 2021 to 2026 improve road extraction under OSM supervision, measured against human labels?
 - RQ3: Does imagery to layered road features (drivable surface, lane lines, crosswalks, stop lines, arrows) yield more accurate lane-level geometry than the OSM to SUMO path?
 
-The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and a preregistered replication confirmed this support. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
+The OSM advantage held on one of five targets, so H1 was not supported. Of the six training components, only self-training supported its hypothesis, and a preregistered replication confirmed it at the threshold 0.5. Fine-tuning on few human labels gave the largest gains of Track A. The recall of roads absent from OSM was about a quarter of the recall of deleted OSM roads. The layered head outperformed the flat head, mostly through its use of partial labels. This work contributes (1) an open reimplementation of Bonafilia et al. (2019) with code, configurations, per-run results, and a preregistration under the Apache-2.0 license and (2) preregistered tests of ten hypotheses with a post-hoc re-analysis at the level of training runs. It further contributes (3) evidence that OSM deletion experiments overstate the recall of roads missing from OSM and (4) a pipeline from aerial imagery to layered road features and OpenDRIVE with a synthetic scene generator.
 
 ## 2 Related Work
 
@@ -36,7 +36,7 @@ Map data can replace manual labels at the cost of label noise. Mnih and Hinton (
 
 ### 2.3 Pretrained Encoders, Topology Losses, and Self-Training
 
-Pretrained encoders now serve many dense prediction tasks. ConvNeXt modernized the convolutional encoder (Liu et al., 2022). DINOv2 learns general visual features by self-supervision (Oquab et al., 2024), and DINOv3 releases such models for natural and aerial images (Siméoni et al., 2025). SatlasPretrain pretrains encoders on a large remote sensing dataset with many label types (Bastani et al., 2023), and the Dense Prediction Transformer (DPT) decodes the features of vision transformers (Ranftl et al., 2021). For thin structures, clDice compares the soft skeletons of prediction and target to preserve connectivity (Shit et al., 2021). Self-training lets a teacher label unlabeled images for a student, which improved ImageNet classification (Xie et al., 2020). Promptable segmentation started with the first SAM (Kirillov et al., 2023), and SAM 3 segments every instance of a concept given as a noun phrase (Carion et al., 2025). These components were developed and evaluated with human labels. Their effect under OSM supervision, measured against human labels, remains untested.
+Pretrained encoders now serve many dense prediction tasks. ConvNeXt modernized the convolutional encoder (Liu et al., 2022). DINOv2 learns general visual features by self-supervision (Oquab et al., 2024), and DINOv3 releases such models for natural and aerial images (Siméoni et al., 2025). SatlasPretrain pretrains encoders on a large remote sensing dataset with many label types (Bastani et al., 2023), and the Dense Prediction Transformer (DPT) decodes the features of vision transformers (Ranftl et al., 2021). For thin structures, clDice compares the soft skeletons of prediction and target to preserve connectivity (Shit et al., 2021). Self-training lets a teacher label unlabeled images for a student, which improved ImageNet classification (Xie et al., 2020). Promptable segmentation started with the first SAM (Kirillov et al., 2023), and SAM 3 segments every instance of a concept given as a noun phrase (Carion et al., 2025). Their effect under OSM supervision remains untested.
 
 ### 2.4 Lane-Level Maps from Aerial Imagery
 
@@ -76,9 +76,9 @@ E-B6 measures lane counts and lane widths at stations every 5 m along the OSM wa
 
 ### 3.3 Training
 
-Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, E-A2 and E-A4 ran one seed, and E-A8 ran B0 and B0+M5 with six new seeds. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of the 2,783 B0 training chips that have human labels.
+Each Track A model trained for 20,000 steps of batch 8 on random crops of 512 px. The loss was BCE plus soft Dice, and Adam ran at a learning rate of 2 × 10⁻⁴, reduced by a factor of 0.2 on plateau. Augmentation used flips, transposition, small affine transforms, and color jitter, and training used bf16 mixed precision. We validated every 1,000 steps, selected the checkpoint on the validation split, and evaluated it once on the test split. Inference used a single pass at a threshold of 0.5. E-A1, E-A3, E-A5, and E-A7 ran three seeds per configuration, E-A2 and E-A4 ran one seed, and E-A8 ran B0 and B0+M5 with six new seeds. E-A5 fine-tuned each seed of B0+M5 for another 2,000 steps at 0.1 times its learning rate. E-A7 trained B0 on the human labels of 2,783 of its training chips.
 
-Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 84.1 of the agreed 250 GPU-hours: 7.8 for E-A1, 51.48 for E-A2 to E-A5 and E-A7 to E-A9, and 24.83 for Track B (Appendix D).
+Track B runs followed the same schedule on crops of 512 px. Half of the real crops were centered on marking pixels, so that rare layers enter training. Validation selected the checkpoint by the mean IoU of the five layers on the real validation blocks. Every Track B arm ran three seeds, except the four E-B3 variants with one seed each. All runs trained on one NVIDIA GeForce RTX 5080 with 16 GB. The experiments used 87.4 of the agreed 250 GPU-hours: 7.8 for E-A1, 54.71 for the rest of Track A, and 24.83 for Track B (Appendix D).
 
 ### 3.4 Measurements
 
@@ -90,13 +90,13 @@ Track B scores each tile with the pixel IoU of each layer. The tile mIoU average
 
 ### 3.5 Annotation
 
-T1 requires manual labels. The first annotator labels all 80 tiles in Label Studio, and a second annotator labels 16 of them. Both follow `docs/annotation_guide.md` and the protocol in the preregistration. The Dutch tiles start from pre-annotations of the automatic labels, and no model output enters the labels. Agreement per layer is the pixel IoU and Cohen's κ over the pixels that both annotators label. The annotation of T1 was pending on 2026-12-12, so every T1 table is empty.
+T1 requires manual labels. The first annotator labels all 80 tiles in Label Studio, and a second annotator labels 16 of them. Both follow `docs/annotation_guide.md` and the protocol in the preregistration. The Dutch tiles start from pre-annotations of the automatic labels, and no model output enters the labels. Agreement per layer is the pixel IoU and Cohen's κ over the pixels that both annotators label.
 
 ### 3.6 Analysis
 
 We averaged each chip or tile metric over the seeds of a configuration. Paired comparisons used the Wilcoxon signed-rank test (Wilcoxon, 1945) across chips or tiles, with Holm correction (Holm, 1979) within each preregistered family. The matched-pairs rank-biserial correlation r (Kerby, 2014) serves as effect size. The 95% CIs of mean differences are BCa bootstrap intervals (Efron, 1987) with 10,000 resamples of spatial groups. The groups are zoom 15 tiles in Track A, groups of 3 × 3 blocks in T2, and single tiles in T1. H2d and H3a are non-inferiority tests with a margin of 0.02 in correctness and in tile mIoU. H3c requires a drop of at least 0.10 in line F1 at 3 px. Exploratory tests report unadjusted p-values.
 
-A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom. E-A8 repeated the run-level test of H2d with six new runs per arm.
+A post-hoc re-analysis repeated each test and exploratory comparison of E-A1, E-A3, E-A5, E-A7, E-B1 to E-B4, and the post-hoc control with the training runs as the unit. The chip-level tests average each chip over the runs, so their CIs omit the variation between runs. In the re-analysis, the value of a run is its mean over the chips of the chip-level test. Welch's t-test (Welch, 1947) compares the run values of two arms and gives the 95% CI, and a paired t-test compares two post-processing variants of the same runs. The Holm families, margins, and decision rules stay as preregistered. With three runs per arm, these tests have 2 to 4 degrees of freedom. An exploratory analysis repeated the Track A tests at thresholds that each run tuned on its validation tiles (Appendix A.14).
 
 The preregistration (`docs/preregistration.md`) fixed the hypotheses, arms, metrics, and tests before the first run of each experiment. The commits are a47027c for E-A1, c21f674 for E-A2 to E-A5, 82d10fd for E-A6, 0d7753f for E-B1 to E-B4, 19ef2c0 for the T1 protocol, 0a06c2b for E-B6, and 08bed3d for E-B5. The post-hoc control of H3a was registered in 402feed after the E-B1 results and before its first run. The run-level re-analysis and E-A7 were registered in 59fc50a after the other results and before either ran. E-A8 was registered in 1726441 before its first run. Appendix C lists the deviations that affect the results, and `docs/progress.md` records every decision and deviation per phase.
 
@@ -139,7 +139,7 @@ The skeleton metrics favored the DeepGlobe arm on all five test targets in the e
 
 ### 4.2 Encoders and Ablation (E-A2, E-A3)
 
-Self-training was the only component that supported its hypothesis at the chip level (Tables 4 and 5). B0+M5 raised completeness by 0.036 [0.031, 0.041], and its correctness rose by 0.044 [0.035, 0.053], which passes the non-inferiority check of H2d. B0+M5 also reached a higher test APLS than B0 with every seed, 0.330 to 0.339 against 0.296 to 0.308. With the training runs as the unit, the completeness gain missed the Holm-adjusted threshold (Section 4.11).
+Self-training was the only component that supported its hypothesis at the chip level (Tables 4 and 5). B0+M5 raised completeness by 0.036 [0.031, 0.041], and its correctness rose by 0.044 [0.035, 0.053], which passes the non-inferiority check of H2d. B0+M5 also reached a higher test APLS than B0 with every seed, 0.330 to 0.339 against 0.296 to 0.308. Across training runs, the completeness gain was not significant (Section 4.11).
 
 However, H2a, H2b, H2c, and H2e were not supported. The Satlas encoder (B0+RS) lowered APLS by 0.034 [-0.043, -0.026], and we found no statistically significant difference in IoU between B0+RS and B0 (Holm p = .801, r = 0.01). The clDice loss (B0+M2) lowered APLS by 0.018 [-0.025, -0.011]. The noise-aware targets (B0+M3) and the date-matched labels (B0+M4) lowered IoU by 0.044 and 0.051 and relaxed F1 by 0.016 and 0.076. The training recipe (B0+M6) raised IoU by 0.005, relaxed F1 by 0.012, and clDice by 0.019. We found no statistically significant difference in APLS between B0+M6 and B0 (Holm p = .116, r = -0.08), so H2e failed on one of its four metrics.
 
@@ -397,19 +397,21 @@ Table 15. Outcome of each hypothesis of E-B1, E-B2, and E-B4 with the training r
 
 ### 4.12 Replication of Self-Training (E-A8)
 
-H2d held in six new runs per arm (Table A25). B0+M5 exceeded B0 in tile completeness by 0.039 [0.026, 0.052] (t(9.7) = 6.61, p < .001, d = 3.82). This p also passes 0.05/12, the strictest Holm threshold of E-A3. Correctness rose by 0.040 [0.015, 0.066] and passed the non-inferiority check. The SDs of the runs were 0.009 and 0.011 (E-A3: 0.005 and 0.010). At the chip level, the gain was 0.039 [0.034, 0.043] (r = 0.79, p < .001; Table A26). Pooled over nine runs per arm, the gain was 0.038 [0.029, 0.047] (exploratory, Table A27).
+H2d held in six new runs per arm (Table A25). B0+M5 exceeded B0 in tile completeness by 0.039 [0.026, 0.052] (t(9.7) = 6.61, p < .001, d = 3.82). Correctness rose by 0.040 [0.015, 0.066] and passed the non-inferiority check. At the chip level, the gain was 0.039 [0.034, 0.043] (r = 0.79, p < .001; Table A26). Pooled over nine runs per arm, the gain was 0.038 [0.029, 0.047] (exploratory, Table A27).
+
+The size of this gain depends on the probability threshold. At thresholds tuned on validation data, we found no statistically significant difference in completeness (0.009 [-0.000, 0.018], t(6.9) = 2.35, p = .052, d = 1.35), and correctness rose by 0.065 [0.039, 0.091] (exploratory, Appendix A.14).
 
 ## 5 Discussion
 
 ### 5.1 Why Did the OSM Arm Fall Short of the Original Results?
 
-Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Our OSM configurations may hold too few map labels for the effect that Kaiser et al. (2017) reported. E-A7 measured the shortfall of OSM labels at this scale. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200.
+Data scale seems the most likely reason. Each of our OSM configurations trained on 350 to 438 km² of valid imagery. The OSM model of Bonafilia et al. (2019) trained on about 1.8 million tiles of 2048 px, which is about 1,150 times the pixel count of the 6,226 DeepGlobe training tiles. Our DeepGlobe arm trained on 1,305 km², three to four times as much imagery as each OSM configuration. Our OSM configurations may hold too few map labels for the effect that Kaiser et al. (2017) reported. On the same training chips, human labels raised IoU by 0.165 and APLS by 0.200 (E-A7).
 
-A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. Without the Dice term, the OSM roads narrowed at threshold 0.5, mainly because fewer pixels passed it (exploratory, Appendix A.13). The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
+A second explanation is the width of roads and labels. Both arms predicted wider roads than the test labels, which measure 5.1 to 5.6 px. The OSM arm predicted 8.8 to 13.9 px after training on 5 px lines, and the DeepGlobe arm 13.4 to 18.5 px. OSM labels caused most of the extra width of B0: with human labels, its median predicted width fell from 7.6 to 5.1 px (exploratory, Appendix A.15). The OSM advantage on Vegas appeared only in the pixel metrics, where the narrower OSM predictions gained precision. Bonafilia et al. (2019) followed Singh et al. (2018), who dilated the centerlines to about 12 m. With 12 m labels, the DeepGlobe arm led on all four SpaceNet cities by 0.094 to 0.229 in tile IoU (exploratory, Appendix A.9). Label width thus does not explain the original order. A test of RQ1 at the original scale needs the original training set or an open set of comparable size.
 
 ### 5.2 Which Post-2019 Components Help under OSM Supervision?
 
-Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d). Its completeness gain held across six new runs per arm (E-A8). Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060 at both levels of analysis. With 10% of the human labels, fine-tuning closed 64% of the IoU difference and 46% of the APLS difference between B0 and the model trained on all human labels (E-A7). Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
+Under OSM supervision, the two interventions that added labels improved the model. Self-training added confident predictions to the OSM target and raised completeness and APLS (H2d), also in six new runs per arm (E-A8). At tuned thresholds, its gain lay mostly in correctness (Appendix A.14). Fine-tuning added human labels of 1% to 10% of the training chips and raised APLS by 0.053 to 0.060 at both levels of analysis. With 10% of the human labels, fine-tuning closed 64% of the IoU difference and 46% of the APLS difference between B0 and the model trained on all human labels (E-A7). Changes to the OSM labels themselves did not help. Noise-aware widths and date-matched labels lowered IoU and relaxed F1 (H2c). Date-matched OSM has a higher omission than current OSM in all six AOIs, so it removes roads that the human labels contain.
 
 Newer pretrained encoders did not improve on the ImageNet ResNet-34. No encoder of the pilot reached the validation APLS of B0, and the Satlas encoder lowered APLS (H2a). A potential explanation is that label noise limits what a stronger encoder can learn. Another explanation is our budget of 20,000 steps of batch 8, which may be too short for ViT encoders with DPT heads. The clDice loss also lowered APLS at the chip level (H2b). Shit et al. (2021) designed this loss to preserve connectivity. One potential explanation is that clDice enforces the connectivity of the OSM label skeletons, which also contain the omissions and offsets of OSM. The most important implication for practitioners is therefore to improve the labels: one round of self-training and a small set of human labels from the target region.
 
@@ -429,7 +431,7 @@ Synthetic scenes alone transferred poorly to real imagery. S layered reached a t
 
 ### 5.6 What Do Three Training Runs Support?
 
-Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support with three runs per arm, and E-A8 restored the support of H2d. The effects that held were large relative to the SDs of the runs: H3a, H2d in E-A8, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
+Three runs per arm support only effects that are large relative to the spread between runs. The chip-level tests ask whether the trained models differ on new chips of the same regions. The run-level tests ask whether the training procedures differ. At the chip level, B0+M6 raised IoU by 0.005 with a Holm-adjusted p below .001, while the IoU of the three B0 runs had an SD of 0.005 on the same chips. At the run level, H2d and H3b lost their support with three runs per arm, and E-A8 restored it for H2d at threshold 0.5. The effects that held were large relative to the SDs of the runs: H3a, H2d in E-A8, fine-tuning, training on human labels, M7, and the IoU losses of the noise-aware and date-matched labels. We therefore recommend reporting both levels and choosing the number of runs for the smallest effect of interest.
 
 ## 6 Limitations
 
@@ -443,7 +445,7 @@ Finally, nobody reviewed the E-A6 candidates, so their unmatched length mixes fa
 
 ## 7 Conclusion
 
-We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019) and ran 123 training runs and preregistered ten hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level. H3a held across training runs, and H2d held in a preregistered replication. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165 over OSM labels, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads was 3.5 to 3.9 times the recall of roads absent from OSM. The layered head gained mostly from partial labels. The next steps are the annotation of T1, which tests H3d, and more training runs for H3b.
+We reimplemented the OSM-supervised road extraction of Bonafilia et al. (2019), ran 123 training runs, and preregistered ten hypotheses. The OSM-trained model exceeded the DeepGlobe-trained model on one of five targets, so H1 was not supported at our data scale. Self-training (H2d), the layered head (H3a), and synthetic pretraining (H3b) were supported at the chip level. H3a held across training runs, and H2d held in a preregistered replication. At tuned thresholds, self-training mainly raised correctness. The other five training components and the resolution effect (H3c) were not supported. Human labels of the same chips raised IoU by 0.165, and fine-tuning on 10% of them closed 64% of this difference. The recall of deleted OSM roads was 3.5 to 3.9 times the recall of roads absent from OSM. The layered head gained mostly from partial labels. The next steps are annotating T1, which tests H3d, and more training runs for H3b.
 
 ## Open Science
 
@@ -461,6 +463,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - Bastani, F., He, S., Abbar, S., Alizadeh, M., Balakrishnan, H., Chawla, S., Madden, S., & DeWitt, D. (2018). RoadTracer: Automatic extraction of road networks from aerial images. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 4720–4728). https://doi.org/10.1109/CVPR.2018.00496
 - Bastani, F., Wolters, P., Gupta, R., Ferdinando, J., & Kembhavi, A. (2023). SatlasPretrain: A large-scale dataset for remote sensing image understanding. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 16726–16736). https://doi.org/10.1109/ICCV51070.2023.01538
 - Batra, A., Singh, S., Pang, G., Basu, S., Jawahar, C. V., & Paluri, M. (2019). Improved road connectivity by joint learning of orientation and segmentation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 10377–10385). https://doi.org/10.1109/CVPR.2019.01063
+- Bertels, J., Robben, D., Vandermeulen, D., & Suetens, P. (2021). Theoretical analysis and experimental validation of volume bias of soft Dice optimized segmentation maps in the context of inherent uncertainty. Medical Image Analysis, 67, 101833. https://doi.org/10.1016/j.media.2020.101833
 - Bonafilia, D., Yang, D., Gill, J., & Basu, S. (2019). Building high resolution maps for humanitarian aid and development with weakly- and semi-supervised learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. https://openaccess.thecvf.com/content_CVPRW_2019/papers/cv4gc/Bonafilia_Building_High_Resolution_Maps_for_Humanitarian_Aid_and_Development_with_CVPRW_2019_paper.pdf
 - Büchner, M., Zürn, J., Todoran, I.-G., Valada, A., & Burgard, W. (2023). Learning and aggregating lane graphs for urban automated driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 13415–13424). https://doi.org/10.1109/CVPR52729.2023.01289
 - Carion, N., Gustafson, L., Hu, Y.-T., Debnath, S., Hu, R., Suris, D., et al. (2025). SAM 3: Segment anything with concepts. arXiv:2511.16719. https://arxiv.org/abs/2511.16719
@@ -478,6 +481,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licens
 - Kaiser, P., Wegner, J. D., Lucchi, A., Jaggi, M., Hofmann, T., & Schindler, K. (2017). Learning aerial image segmentation from online maps. IEEE Transactions on Geoscience and Remote Sensing, 55(11), 6054–6068. https://doi.org/10.1109/TGRS.2017.2719738
 - Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. Comprehensive Psychology, 3, 11.IT.3.1. https://doi.org/10.2466/11.IT.3.1
 - Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C., Gustafson, L., et al. (2023). Segment anything. In Proceedings of the IEEE/CVF International Conference on Computer Vision (pp. 3992–4003). https://doi.org/10.1109/ICCV51070.2023.00371
+- Lipton, Z. C., Elkan, C., & Naryanaswamy, B. (2014). Optimal thresholding of classifiers to maximize F1 measure. In Machine Learning and Knowledge Discovery in Databases (pp. 225–239). Springer. https://doi.org/10.1007/978-3-662-44851-9_15
 - Liu, W., Qiao, S., Gao, K., He, H., Chapman, M. A., Xu, L., & Li, J. (2024). Advancements in road lane mapping: Comparative fine-tuning analysis of deep learning-based semantic segmentation methods using aerial imagery. arXiv:2410.05717. https://arxiv.org/abs/2410.05717
 - Liu, Z., Mao, H., Wu, C.-Y., Feichtenhofer, C., Darrell, T., & Xie, S. (2022). A ConvNet for the 2020s. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 11966–11976). https://doi.org/10.1109/CVPR52688.2022.01167
 - Lopez, P. A., Behrisch, M., Bieker-Walz, L., Erdmann, J., Flötteröd, Y.-P., Hilbrich, R., et al. (2018). Microscopic traffic simulation using SUMO. In 21st International Conference on Intelligent Transportation Systems (pp. 2575–2582). https://doi.org/10.1109/ITSC.2018.8569938
@@ -1164,7 +1168,7 @@ Few pixels of the BCE-only arm passed 0.5. Its highest probability averaged 0.51
 
 We therefore added a post-hoc analysis of the widths at the thresholds 0.1 to 0.5 (Table A42). It enters no test. The BCE-only arm kept 794,862 skeleton pixels near centerlines at 0.3 and 1,041,320 at 0.2 (`results/e_a9_width_low/width.csv`). These counts bracket the 900,903 pixels of the Dice arm at 0.5. At 0.3 and 0.2, the median width of the BCE-only arm was 6.5 and 9.6 px, against 9.0 px for the Dice arm at 0.5. From 0.1 to 0.5, the BCE-only width fell from 14.4 to 2.4 px, and the width of the Dice arm fell from 13.1 to 9.0 px.
 
-The Dice term thus raised the probabilities of the predicted roads, so that more of their pixels passed 0.5. Removing it narrowed the roads at 0.5 mainly by lowering these probabilities. At similar skeleton counts, the BCE-only roads were 1.4 to 2.0 times as wide as the labels. Label misregistration remains a candidate cause of the extra width. A threshold tuned on validation data would test whether the BCE-only arm recovers the IoU.
+The Dice term thus raised the probabilities of the predicted roads, so that more of their pixels passed 0.5. Removing it narrowed the roads at 0.5 mainly by lowering these probabilities. At similar skeleton counts, the BCE-only roads were 1.4 to 2.0 times as wide as the labels. At thresholds tuned on validation data, the BCE-only arm recovered its IoU, and the widths of the two arms differed by -0.08 px [-0.52, 0.37] at the selected checkpoints and by -0.57 px [-0.92, -0.22] at step 20,000 (Appendix A.14). The errors of the OSM labels account for most of the extra width (Appendix A.15).
 
 Table A37. Paired comparison of BCE only and BCE + Dice, the OSM arm of E-A1, over 12 pairs of runs with the same city and seed. The difference is BCE only minus BCE + Dice, with its 95% CI. d_z divides the mean difference by the SD of the differences.
 
@@ -1244,6 +1248,194 @@ Table A42. Median local width (px) of the predicted roads and the 3 m test label
 | BCE + Dice | 2 | 815,907 | 683,497 | 4.7 ± 0.2 | 12.9 ± 2.6 | 11.3 ± 2.3 | 10.4 ± 2.2 | 9.7 ± 2.1 | 8.8 ± 1.9 |
 | BCE + Dice | 3 or more | 137,705 | 134,988 | 4.7 ± 0.2 | 16.2 ± 5.4 | 14.0 ± 4.3 | 12.8 ± 3.8 | 11.6 ± 3.4 | 10.7 ± 2.8 |
 | BCE + Dice | All | 1,071,996 | 900,903 | 4.7 ± 0.2 | 13.1 ± 2.7 | 11.4 ± 2.4 | 10.5 ± 2.3 | 9.8 ± 2.0 | 9.0 ± 2.1 |
+<!-- /table -->
+
+### A.14 Thresholds Tuned on Validation Data
+
+Track A compared every arm at the probability threshold 0.5. Such a comparison mixes two properties of an arm: how well its probabilities separate road from background, and how high they are. We therefore repeated the comparisons at a threshold that each run tunes on its validation tiles. We preregistered this analysis as exploratory after the E-A9 results and before its first run (`docs/preregistration.md`). The tuned threshold of a run is the value among 0.01, 0.02, ..., 0.99 with the highest pooled IoU on its validation tiles. These tiles also selected the checkpoint of the run. They carry the 3 m human labels, also for the arms trained on OSM, and those of the DeepGlobe arm carry its surface labels. The test tiles play no part. For calibrated probabilities, the threshold with the highest F1 score equals half of this score (Lipton et al., 2014). The pooled IoU rises with the pooled F1 score, so a run with a low IoU should have a tuned threshold well below 0.5.
+
+With tuned thresholds, the BCE-only arm recovered its IoU, and both arms predicted roads of similar width (Table A43). Its pooled IoU was 0.240, against 0.035 at 0.5 (Table A37). It exceeded the Dice arm by 0.017 [0.003, 0.031] (t(11) = 2.65, unadjusted p = .022, Holm p = .045, d_z = 0.77). The median local width was 9.38 px for the BCE-only arm and 9.46 px for the Dice arm. We found no statistically significant difference in width (-0.08 px [-0.52, 0.37], t(11) = -0.38, p = .714, d_z = -0.11). The sensitivity check with the checkpoints of step 20,000 found a small difference (Table A45). The BCE-only arm predicted narrower roads by 0.57 px (-0.57 [-0.92, -0.22], t(11) = -3.63, Holm p = .004, d_z = -1.05). Its IoU was higher by 0.018 [0.012, 0.024] (t(11) = 6.27, Holm p < .001, d_z = 1.81).
+
+The Dice term explains at most a small part of the extra width. The Dice arm exceeded the test labels (4.7 px) by 4.8 px with the selected checkpoints and by 5.4 px at step 20,000. The CIs exclude differences between the arms above 0.52 px and 0.92 px, respectively. The Dice term raises the probabilities of the predicted roads. The narrow roads and the low IoU of the BCE-only arm at 0.5 followed from its lower probabilities.
+
+The tuned thresholds of the BCE-only arm lay close to the values expected for calibrated probabilities (Table A46). Its runs tuned to 0.18 to 0.25, and each value differs from half of the F1 score of its run by at most 0.031. Without tuning, this arm lost most of its IoU: tuning raised its mean validation IoU from 0.110 to 0.266. With the Dice term, the threshold mattered little for the IoU. Over all rows of Table A46 with this term, tuning raised the validation IoU of a run by at most 0.018.
+
+At the selected checkpoints, every arm with the Dice term tuned to a mean threshold above half of its F1 score, between 0.36 and 0.88. Two causes may contribute. Training with the soft Dice loss may bias the predicted volume when the labels are uncertain (Bertels et al., 2021). The checkpoints were also selected by the validation IoU at 0.5, which favors checkpoints with high probabilities. The OSM arm of E-A1 points to the selection. At step 20,000, it tuned to 0.21, close to half of its F1 score (0.20), against 0.45 at its selected checkpoints. M3 and M5 had the highest thresholds, with means of 0.87 and 0.88. Both leave uncertain pixels out of the loss: M3 a band beside each road, and M5 the unlabeled pixels above a low teacher probability. A potential explanation is that the loss then no longer lowers the probabilities there.
+
+We repeated the tests of E-A1, E-A3, E-A5, E-A7, and E-A8 at the tuned thresholds (Table A47). One hypothesis decision changed. In E-A8, the completeness gain of H2d fell from 0.039 to 0.009 [-0.000, 0.018] at the run level (t(6.9) = 2.35, p = .052, d = 1.35), so the replication no longer supported H2d. Its correctness gain rose from 0.040 to 0.065 [0.039, 0.091]. At the chip level, H2d kept its support, with completeness gains of 0.009 [0.005, 0.012] in E-A8 and 0.007 [0.002, 0.011] in E-A3. The size of the completeness gain therefore depends on the threshold. Two further run-level tests of E-A3 crossed the significance level without changing a hypothesis decision. The Satlas encoder no longer lowered APLS (p = .043 at 0.5, p = .087 tuned), and the date-matched labels lowered relaxed F1 (p = .066 at 0.5, p = .040 tuned). The decision on H1 stayed the same. The OSM arm led on Vegas by 0.046 [0.043, 0.050] in tile IoU, and the DeepGlobe arm led on the other four targets.
+
+Table A43. Paired comparison of BCE only and BCE + Dice at the tuned threshold of each run, as in Table A37.
+
+<!-- table: e_a9_tuned: comparison -->
+| Outcome | Pairs | BCE only | BCE + Dice | Difference [95% CI] | t | df | p (Holm) | d_z |
+|---|---|---|---|---|---|---|---|---|
+| Median width at the tuned threshold (px) | 12 | 9.38 | 9.46 | -0.08 [-0.52, 0.37] | -0.38 | 11 | .714 | -0.11 |
+| Pooled IoU | 12 | 0.240 | 0.223 | 0.017 [0.003, 0.031] | 2.65 | 11 | .045 | 0.77 |
+<!-- /table -->
+
+Table A44. Median local width and pooled IoU against the 3 m test labels at the tuned threshold of each run per test city, mean ± SD over the three seeds.
+
+<!-- table: e_a9_tuned: comparison by target -->
+| Target | Median width at the tuned threshold (px), BCE only | Median width at the tuned threshold (px), BCE + Dice | Pooled IoU, BCE only | Pooled IoU, BCE + Dice |
+|---|---|---|---|---|
+| Vegas | 11.74 ± 0.63 | 11.54 ± 0.33 | 0.265 ± 0.004 | 0.250 ± 0.013 |
+| Paris | 8.65 ± 0.61 | 8.65 ± 0.61 | 0.309 ± 0.004 | 0.268 ± 0.014 |
+| Shanghai | 8.14 ± 0.78 | 8.65 ± 0.61 | 0.176 ± 0.016 | 0.180 ± 0.007 |
+| Khartoum | 9.00 ± 0.00 | 9.00 ± 0.00 | 0.210 ± 0.031 | 0.194 ± 0.015 |
+<!-- /table -->
+
+Table A45. Sensitivity check of Table A43 with the checkpoints of step 20,000 of both arms.
+
+<!-- table: e_a9_tuned_last: comparison -->
+| Outcome | Pairs | BCE only | BCE + Dice | Difference [95% CI] | t | df | p (Holm) | d_z |
+|---|---|---|---|---|---|---|---|---|
+| Median width at the tuned threshold (px) | 12 | 9.51 | 10.08 | -0.57 [-0.92, -0.22] | -3.63 | 11 | .004 | -1.05 |
+| Pooled IoU | 12 | 0.239 | 0.221 | 0.018 [0.012, 0.024] | 6.27 | 11 | < .001 | 1.81 |
+<!-- /table -->
+
+Table A46. Tuned threshold of each Track A arm, and the pooled validation IoU at 0.5 and at the tuned threshold, mean ± SD over the runs. Range gives the lowest and the highest tuned threshold. Half of F1 is the threshold expected for calibrated probabilities, computed from the pooled validation IoU at the tuned threshold. The rows with step 20,000 use the final checkpoint of each run, and the other rows the checkpoint with the highest validation IoU at 0.5.
+
+<!-- table: tuned: thresholds -->
+| Arm | Runs | Tuned threshold | Range | Half of F1 | Validation IoU at 0.5 | Validation IoU at the tuned threshold |
+|---|---|---|---|---|---|---|
+| OSM (E-A1) | 12 | 0.45 ± 0.06 | 0.33 to 0.56 | 0.21 ± 0.02 | 0.271 ± 0.025 | 0.272 ± 0.025 |
+| OSM (E-A1), step 20,000 | 12 | 0.21 ± 0.05 | 0.11 to 0.31 | 0.20 ± 0.02 | 0.246 ± 0.031 | 0.255 ± 0.028 |
+| DeepGlobe (E-A1) | 3 | 0.43 ± 0.03 | 0.40 to 0.45 | 0.38 ± 0.00 | 0.603 ± 0.002 | 0.603 ± 0.002 |
+| BCE only (E-A9) | 12 | 0.22 ± 0.03 | 0.18 to 0.25 | 0.21 ± 0.02 | 0.110 ± 0.063 | 0.266 ± 0.031 |
+| BCE only (E-A9), step 20,000 | 12 | 0.20 ± 0.02 | 0.17 to 0.22 | 0.20 ± 0.02 | 0.100 ± 0.058 | 0.256 ± 0.027 |
+| B0 | 9 | 0.42 ± 0.05 | 0.36 to 0.49 | 0.22 ± 0.00 | 0.281 ± 0.004 | 0.282 ± 0.004 |
+| B0+M1 | 3 | 0.38 ± 0.09 | 0.30 to 0.47 | 0.22 ± 0.00 | 0.277 ± 0.005 | 0.281 ± 0.003 |
+| B0+RS | 3 | 0.42 ± 0.02 | 0.40 to 0.44 | 0.22 ± 0.00 | 0.280 ± 0.000 | 0.281 ± 0.000 |
+| B0+M2 | 3 | 0.41 ± 0.01 | 0.40 to 0.42 | 0.22 ± 0.00 | 0.273 ± 0.003 | 0.275 ± 0.002 |
+| B0+M3 | 3 | 0.87 ± 0.01 | 0.86 to 0.87 | 0.20 ± 0.00 | 0.235 ± 0.001 | 0.245 ± 0.001 |
+| B0+M4 | 3 | 0.38 ± 0.09 | 0.31 to 0.48 | 0.19 ± 0.00 | 0.239 ± 0.002 | 0.241 ± 0.002 |
+| B0+M5 | 9 | 0.88 ± 0.07 | 0.72 to 0.94 | 0.23 ± 0.00 | 0.288 ± 0.004 | 0.294 ± 0.004 |
+| B0+M6 | 3 | 0.48 ± 0.01 | 0.47 to 0.49 | 0.23 ± 0.00 | 0.294 ± 0.001 | 0.294 ± 0.001 |
+| 1% human labels | 3 | 0.42 ± 0.06 | 0.36 to 0.48 | 0.26 ± 0.00 | 0.352 ± 0.003 | 0.353 ± 0.003 |
+| 5% human labels | 3 | 0.36 ± 0.03 | 0.34 to 0.39 | 0.27 ± 0.00 | 0.369 ± 0.003 | 0.371 ± 0.003 |
+| 10% human labels | 3 | 0.37 ± 0.03 | 0.35 to 0.40 | 0.27 ± 0.00 | 0.373 ± 0.003 | 0.374 ± 0.004 |
+| Human labels | 3 | 0.48 ± 0.09 | 0.39 to 0.57 | 0.30 ± 0.00 | 0.432 ± 0.002 | 0.433 ± 0.002 |
+<!-- /table -->
+
+Table A47. Tests of E-A1, E-A3, E-A5, E-A7, and E-A8 at the threshold 0.5 and at the tuned thresholds. Each cell gives the mean difference with its 95% CI. The unit is the chip or tile (Chips) or the training run (Runs), as in Appendix E. An asterisk marks p < .05 after Holm correction. Changed names the levels at which the decision differs between the two thresholds.
+
+<!-- table: tuned: tests -->
+| Experiment | Comparison | Metric | Chips, 0.5 | Chips, tuned | Runs, 0.5 | Runs, tuned | Changed |
+|---|---|---|---|---|---|---|---|
+| E-A1 | OSM vs DeepGlobe | IoU, Vegas | 0.043 [0.040, 0.046]\* | 0.046 [0.043, 0.050]\* | 0.043 [0.017, 0.070]\* | 0.046 [0.017, 0.075]\* | no |
+| E-A1 | OSM vs DeepGlobe | IoU, Paris | -0.060 [-0.078, -0.044]\* | -0.058 [-0.076, -0.042]\* | -0.060 [-0.081, -0.040]\* | -0.058 [-0.078, -0.038]\* | no |
+| E-A1 | OSM vs DeepGlobe | IoU, Shanghai | -0.091 [-0.105, -0.078]\* | -0.088 [-0.102, -0.075]\* | -0.091 [-0.110, -0.073]\* | -0.088 [-0.106, -0.070]\* | no |
+| E-A1 | OSM vs DeepGlobe | IoU, Khartoum | -0.072 [-0.093, -0.052]\* | -0.064 [-0.085, -0.045]\* | -0.072 [-0.106, -0.037]\* | -0.064 [-0.096, -0.033]\* | no |
+| E-A1 | OSM vs DeepGlobe | IoU, Massachusetts | -0.166 [-0.194, -0.144]\* | -0.156 [-0.184, -0.133]\* | -0.166 [-0.252, -0.081]\* | -0.156 [-0.241, -0.070]\* | no |
+| E-A3 | B0+RS vs B0 | IoU | 0.006 [0.002, 0.010] | 0.006 [0.002, 0.010] | 0.006 [-0.004, 0.015] | 0.005 [-0.005, 0.016] | no |
+| E-A3 | B0+RS vs B0 | APLS | -0.034 [-0.043, -0.026]\* | -0.028 [-0.036, -0.020]\* | -0.034 [-0.047, -0.021]\* | -0.028 [-0.040, -0.016] | runs |
+| E-A3 | B0+M2 vs B0 | APLS | -0.018 [-0.025, -0.011]\* | -0.007 [-0.013, 0.000]\* | -0.018 [-0.053, 0.017] | -0.007 [-0.040, 0.027] | no |
+| E-A3 | B0+M3 vs B0 | IoU | -0.044 [-0.054, -0.034]\* | -0.045 [-0.052, -0.038]\* | -0.043 [-0.052, -0.035]\* | -0.045 [-0.056, -0.033]\* | no |
+| E-A3 | B0+M3 vs B0 | Relaxed F1 | -0.016 [-0.026, -0.004]\* | -0.049 [-0.059, -0.039]\* | -0.015 [-0.049, 0.019] | -0.049 [-0.079, -0.018] | no |
+| E-A3 | B0+M4 vs B0 | IoU | -0.051 [-0.059, -0.043]\* | -0.050 [-0.059, -0.043]\* | -0.051 [-0.068, -0.033]\* | -0.050 [-0.067, -0.034]\* | no |
+| E-A3 | B0+M4 vs B0 | Relaxed F1 | -0.076 [-0.091, -0.062]\* | -0.073 [-0.088, -0.060]\* | -0.076 [-0.111, -0.041] | -0.074 [-0.102, -0.045]\* | runs |
+| E-A3 | B0+M5 vs B0 | Completeness | 0.036 [0.031, 0.041]\* | 0.007 [0.002, 0.011]\* | 0.036 [0.015, 0.056] | 0.007 [-0.013, 0.026] | no |
+| E-A3 | B0+M5 vs B0 | Correctness (non-inferiority) | 0.044 [0.035, 0.053] | 0.064 [0.055, 0.074] | 0.044 [0.019, 0.069] | 0.068 [0.048, 0.088] | no |
+| E-A3 | B0+M6 vs B0 | IoU | 0.005 [0.002, 0.008]\* | 0.004 [0.002, 0.007]\* | 0.005 [-0.006, 0.017] | 0.005 [-0.008, 0.017] | no |
+| E-A3 | B0+M6 vs B0 | Relaxed F1 | 0.012 [0.006, 0.019]\* | 0.011 [0.005, 0.017]\* | 0.013 [-0.006, 0.032] | 0.011 [-0.007, 0.029] | no |
+| E-A3 | B0+M6 vs B0 | clDice | 0.019 [0.013, 0.025]\* | 0.016 [0.010, 0.022]\* | 0.019 [-0.002, 0.040] | 0.016 [-0.002, 0.033] | no |
+| E-A3 | B0+M6 vs B0 | APLS | -0.004 [-0.009, 0.000] | -0.005 [-0.010, -0.000] | -0.004 [-0.018, 0.009] | -0.005 [-0.020, 0.010] | no |
+| E-A5 | 1% human labels vs B0+M5 | IoU | 0.073 [0.065, 0.081]\* | 0.072 [0.063, 0.082]\* | 0.073 [0.063, 0.084]\* | 0.072 [0.062, 0.081]\* | no |
+| E-A5 | 1% human labels vs B0+M5 | APLS | 0.053 [0.040, 0.067]\* | 0.076 [0.063, 0.091]\* | 0.053 [0.027, 0.080]\* | 0.076 [0.055, 0.098]\* | no |
+| E-A5 | 5% human labels vs B0+M5 | IoU | 0.085 [0.075, 0.094]\* | 0.084 [0.074, 0.095]\* | 0.085 [0.074, 0.096]\* | 0.084 [0.073, 0.095]\* | no |
+| E-A5 | 5% human labels vs B0+M5 | APLS | 0.056 [0.042, 0.071]\* | 0.086 [0.071, 0.102]\* | 0.056 [0.034, 0.078]\* | 0.086 [0.067, 0.104]\* | no |
+| E-A5 | 10% human labels vs B0+M5 | IoU | 0.092 [0.082, 0.102]\* | 0.091 [0.081, 0.102]\* | 0.092 [0.082, 0.102]\* | 0.091 [0.081, 0.101]\* | no |
+| E-A5 | 10% human labels vs B0+M5 | APLS | 0.060 [0.047, 0.075]\* | 0.089 [0.075, 0.105]\* | 0.060 [0.047, 0.072]\* | 0.089 [0.075, 0.102]\* | no |
+| E-A7 | Human labels vs B0 | IoU | 0.165 [0.152, 0.180]\* | 0.163 [0.150, 0.177]\* | 0.166 [0.157, 0.175]\* | 0.164 [0.154, 0.174]\* | no |
+| E-A7 | Human labels vs B0 | APLS | 0.200 [0.180, 0.221]\* | 0.195 [0.176, 0.216]\* | 0.200 [0.186, 0.214]\* | 0.195 [0.181, 0.210]\* | no |
+| E-A7 | Human labels vs B0+M5 | IoU | 0.154 [0.142, 0.167]\* | 0.153 [0.140, 0.167]\* | 0.154 [0.144, 0.164]\* | 0.153 [0.144, 0.162]\* | no |
+| E-A7 | Human labels vs B0+M5 | APLS | 0.168 [0.150, 0.187]\* | 0.185 [0.166, 0.204]\* | 0.168 [0.157, 0.178]\* | 0.185 [0.169, 0.200]\* | no |
+| E-A7 | Human labels vs 10% human labels | IoU | 0.063 [0.057, 0.069]\* | 0.062 [0.056, 0.068]\* | 0.062 [0.055, 0.069]\* | 0.061 [0.054, 0.068]\* | no |
+| E-A7 | Human labels vs 10% human labels | APLS | 0.108 [0.098, 0.119]\* | 0.096 [0.087, 0.106]\* | 0.108 [0.095, 0.122]\* | 0.096 [0.081, 0.112]\* | no |
+| E-A8 | B0+M5 vs B0 | Completeness | 0.039 [0.034, 0.043]\* | 0.009 [0.005, 0.012]\* | 0.039 [0.026, 0.052]\* | 0.009 [-0.000, 0.018] | runs |
+| E-A8 | B0+M5 vs B0 | Correctness (non-inferiority) | 0.039 [0.031, 0.046] | 0.060 [0.052, 0.068] | 0.040 [0.015, 0.066] | 0.065 [0.039, 0.091] | no |
+<!-- /table -->
+
+### A.15 Label Source, Label Offsets, and Predicted Width
+
+Appendix A.13 left the errors of the OSM labels as a candidate cause of the extra width. Two analyses of existing runs address them. We preregistered both as exploratory after the E-A9 results and before they ran (`docs/preregistration.md`).
+
+The first analysis compares B0 with the arm Human labels of E-A7. Both arms share the loss with its Dice term, the recipe, and the training chips, except 12 chips without human labels. Both label sets draw 3 m lines. The estimator of Appendix A.12 measured the width within 5 m of a centerline on the Phase 3 test chips, and Welch's t-test compared the three runs of each arm.
+
+With human labels, the predicted roads were nearly as narrow as the test labels (Table A48). Their median local width was 5.11 px, against 7.63 px for B0. The difference was -2.52 px [-3.72, -1.32] (t(2.5) = -7.58, p = .009, d = -6.19). The 3 m test labels measured 4.66 px with the same estimator, so the OSM labels account for 85% of the extra width of B0. The difference was 2.0 px on roads with one or two lanes and 2.9 px on roads with three or more lanes (Table A50). At the tuned thresholds, the difference was -3.65 px [-5.16, -2.13] (t(2.0) = -10.37, p = .009, d = -8.46; Table A49). This comparison covers every error of the OSM labels: offsets, missing roads, and extra roads.
+
+The second analysis asks whether the offsets of the OSM lines suffice to explain the widths of the BCE-only arm. The BCE is lowest when the prediction equals the probability of a training label given the imagery. The imagery shows the road center and hides the offset of the OSM line. If a model cannot infer this offset, its best prediction at a distance from the road center is the share of the training pixels at this distance that carry a label. We measured this share in whole px from the nearest SpaceNet centerline on the training chips of each LOCO configuration. The implied width at a threshold is twice the distance at which the share falls below the threshold.
+
+The OSM lines lay widely around the road centers (Table A51). On a SpaceNet centerline, 21% to 37% of the training pixels carried an OSM label. At 5 px from the centerline, the share was still 17% to 19%, although the lines are 5 px wide (`results/e_a9_offsets/profiles.csv`). The full width at half maximum (FWHM) of the OSM labels was 10.3 to 18.6 px, against 4.8 to 4.9 px for human labels. The mean predicted probability of the BCE-only arm spread about as far, with a FWHM of 12.3 to 16.7 px per held-out city.
+
+Figure A2 shows the profiles, each divided by its value at the center. In every configuration, the predictions of both arms spread about as far as the OSM labels and far wider than the human labels.
+
+At fixed thresholds, the implied widths matched the median local widths of the BCE-only arm poorly. The mean absolute difference was 3.0 px over the 11 of 20 combinations of threshold and configuration that have an implied width. At 0.1, the implied widths exceeded the measured widths by 2.6 to 4.2 px. At 0.3, they lay 1.2 to 5.6 px below them, and the configuration that holds out Vegas had none. At 0.4 and 0.5, no configuration had an implied width, because every profile starts below 0.4. The BCE-only arm still measured 4.2 and 2.4 px there. A potential explanation is that a profile averages over all centerlines, including the roads that OSM lacks. The local width covers only the roads that a run finds at the threshold.
+
+We expected the largest implied widths for the configuration that holds out Vegas, the city with the smallest median OSM offset. This held for the FWHM (18.6 px) and at 0.1 (19.0 px). At 0.2, the same configuration had the smallest implied width (4.4 px), because its profile starts at the lowest value.
+
+Together, the two analyses point to the OSM labels as the main source of the extra width. The human labels removed most of it, and the offsets of the OSM lines spread the training labels as far as the predictions. The second analysis is descriptive, and it does not separate offsets from missing roads at fixed thresholds.
+
+![Figure A2](../results/e_a9_offsets/figures/profiles.png)
+
+Figure A2. Share of labeled pixels, or mean predicted probability, by the distance from the nearest SpaceNet centerline, divided by the value at the center. Each panel holds out one city. Training labels (OSM) and control labels (3 m human labels) come from the training chips. BCE only and BCE + Dice are the mean of three seeds on the test chips of the held-out city. A pixel is 0.6 m.
+
+Table A48. Median local width of the arm Human labels and B0 on the Phase 3 test chips at threshold 0.5. The difference is Human labels minus B0, with its 95% CI. d divides it by the root of the mean variance of the two arms.
+
+<!-- table: e_a7_width: comparison -->
+| Outcome | Runs | Human labels | B0 | Difference [95% CI] | t | df | p (Holm) | d |
+|---|---|---|---|---|---|---|---|---|
+| Median width at 0.5 (px) | 3 vs 3 | 5.11 | 7.63 | -2.52 [-3.72, -1.32] | -7.58 | 2.5 | .009 | -6.19 |
+<!-- /table -->
+
+Table A49. Sensitivity check of Table A48 at the tuned threshold of each run (Appendix A.14).
+
+<!-- table: e_a7_width_tuned: comparison -->
+| Outcome | Runs | Human labels | B0 | Difference [95% CI] | t | df | p (Holm) | d |
+|---|---|---|---|---|---|---|---|---|
+| Median width at the tuned threshold (px) | 3 vs 3 | 5.00 | 8.65 | -3.65 [-5.16, -2.13] | -10.37 | 2.0 | .009 | -8.46 |
+<!-- /table -->
+
+Table A50. Median local width (px) of the predicted roads and the 3 m test labels on the Phase 3 test chips by the SpaceNet lane count of the nearest centerline, as in Table A35, mean ± SD over the three runs of each arm.
+
+<!-- table: e_a7_width: width -->
+| Group | Lanes | Skeleton pixels at 0.5 | Skeleton pixels at 0.8 | Label | 0.5 | 0.6 | 0.7 | 0.8 |
+|---|---|---|---|---|---|---|---|---|
+| Human labels | 1 | 249,195 | 235,654 | 4.7 ± 0.0 | 5.0 ± 0.0 | 5.0 ± 0.0 | 5.0 ± 0.0 | 5.0 ± 0.0 |
+| Human labels | 2 | 996,862 | 964,911 | 4.7 ± 0.0 | 5.1 ± 0.2 | 5.0 ± 0.0 | 5.0 ± 0.0 | 5.0 ± 0.0 |
+| Human labels | 3 or more | 160,313 | 156,406 | 5.0 ± 0.0 | 5.5 ± 0.6 | 5.1 ± 0.2 | 5.0 ± 0.0 | 5.0 ± 0.0 |
+| Human labels | All | 2,172,120 | 2,073,886 | 4.7 ± 0.0 | 5.1 ± 0.2 | 5.0 ± 0.0 | 5.0 ± 0.0 | 5.0 ± 0.0 |
+| B0 | 1 | 135,534 | 113,014 | 4.7 ± 0.0 | 7.0 ± 0.0 | 7.0 ± 0.0 | 6.2 ± 0.8 | 5.0 ± 0.0 |
+| B0 | 2 | 778,113 | 714,670 | 4.7 ± 0.0 | 7.1 ± 0.1 | 7.0 ± 0.0 | 7.0 ± 0.0 | 5.2 ± 0.2 |
+| B0 | 3 or more | 154,297 | 145,584 | 5.0 ± 0.0 | 8.4 ± 1.0 | 7.7 ± 1.1 | 7.0 ± 0.0 | 6.1 ± 1.0 |
+| B0 | All | 1,563,279 | 1,220,105 | 4.7 ± 0.0 | 7.6 ± 0.5 | 7.0 ± 0.0 | 7.0 ± 0.0 | 5.0 ± 0.0 |
+<!-- /table -->
+
+Table A51. Width (px) around the SpaceNet centerlines that the training labels imply, and median local width of the predicted roads (Table A42), at the thresholds 0.1 to 0.5. Control labels are the 3 m human labels of the training chips. The value at the center is the share of labeled pixels on the centerline, or the mean predicted probability there. FWHM is the full width at half of this value. The rows of the arms give the mean ± SD over the three seeds, and All gives the mean ± SD over the four configurations or the 12 runs.
+
+<!-- table: e_a9_offsets: spread -->
+| Held out | Source | Value at the center | FWHM (px) | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---|---|---|---|---|---|---|---|
+| Vegas | Control labels | 1.00 | 4.8 | 5.9 | 5.6 | 5.3 | 5.1 | 4.8 |
+| Vegas | Training labels | 0.21 | 18.6 | 19.0 | 4.4 | none | none | none |
+| Vegas | BCE only | 0.25 ± 0.01 | 16.7 ± 0.5 | 16.1 ± 0.7 | 11.0 ± 0.0 | 7.0 ± 0.0 | 4.4 ± 0.8 | 1.0 ± 0.0 |
+| Vegas | BCE + Dice | 0.49 ± 0.04 | 16.5 ± 0.4 | 17.3 ± 0.6 | 15.2 ± 0.3 | 14.3 ± 0.7 | 13.0 ± 0.0 | 12.2 ± 0.7 |
+| Paris | Control labels | 1.00 | 4.9 | 5.9 | 5.6 | 5.4 | 5.1 | 4.9 |
+| Paris | Training labels | 0.32 | 11.2 | 16.8 | 8.1 | 1.4 | none | none |
+| Paris | BCE only | 0.24 ± 0.01 | 12.3 ± 0.9 | 13.3 ± 1.4 | 8.9 ± 0.9 | 5.9 ± 0.5 | 3.5 ± 0.0 | 2.6 ± 0.7 |
+| Paris | BCE + Dice | 0.37 ± 0.02 | 10.8 ± 0.4 | 12.2 ± 0.8 | 10.7 ± 0.4 | 9.7 ± 0.7 | 9.0 ± 0.0 | 8.3 ± 0.6 |
+| Shanghai | Control labels | 1.00 | 4.9 | 5.9 | 5.6 | 5.4 | 5.1 | 4.9 |
+| Shanghai | Training labels | 0.37 | 10.3 | 17.8 | 9.4 | 5.0 | none | none |
+| Shanghai | BCE only | 0.15 ± 0.03 | 15.6 ± 2.2 | 13.6 ± 2.3 | 9.2 ± 1.4 | 6.2 ± 0.8 | 3.9 ± 0.7 | 3.0 ± 0.0 |
+| Shanghai | BCE + Dice | 0.27 ± 0.02 | 11.6 ± 0.6 | 11.9 ± 0.4 | 10.5 ± 0.6 | 9.1 ± 0.1 | 9.0 ± 0.0 | 8.1 ± 0.9 |
+| Khartoum | Control labels | 1.00 | 4.9 | 5.9 | 5.6 | 5.4 | 5.1 | 4.9 |
+| Khartoum | Training labels | 0.32 | 11.2 | 16.9 | 8.1 | 1.4 | none | none |
+| Khartoum | BCE only | 0.17 ± 0.04 | 14.0 ± 1.3 | 14.3 ± 1.2 | 9.3 ± 0.4 | 7.0 ± 0.0 | 4.9 ± 0.2 | 3.0 ± 0.0 |
+| Khartoum | BCE + Dice | 0.25 ± 0.04 | 10.3 ± 0.6 | 10.9 ± 0.2 | 9.1 ± 0.1 | 9.0 ± 0.0 | 8.1 ± 0.9 | 7.3 ± 0.5 |
+| All | Control labels | 1.00 ± 0.00 | 4.8 ± 0.0 | 5.9 ± 0.0 | 5.6 ± 0.0 | 5.4 ± 0.0 | 5.1 ± 0.0 | 4.8 ± 0.0 |
+| All | Training labels | 0.30 ± 0.07 | 12.8 ± 3.9 | 17.6 ± 1.0 | 7.5 ± 2.2 | 2.6 ± 2.1 (n = 3) | none | none |
+| All | BCE only | 0.21 ± 0.05 | 14.6 ± 2.1 | 14.4 ± 1.7 | 9.6 ± 1.1 | 6.5 ± 0.7 | 4.2 ± 0.7 | 2.4 ± 0.9 |
+| All | BCE + Dice | 0.34 ± 0.10 | 12.3 ± 2.6 | 13.1 ± 2.7 | 11.4 ± 2.4 | 10.5 ± 2.3 | 9.8 ± 2.0 | 9.0 ± 2.1 |
 <!-- /table -->
 
 ## Appendix B: Track B
@@ -1679,11 +1871,20 @@ The deviations follow `docs/preregistration.md`.
 
 1. The widths at the thresholds 0.1 to 0.5 (Table A42) were added after the preregistered results and enter no test.
 
+### C.7 Deviations of the Analyses in Appendices A.14 and A.15
+
+1. Three stages failed at first, because the machine reached its memory commit limit or the parser did not know the stage. Two attempts of a fourth stage were stopped by hand to free memory or to use faster code. We ran all four again. A stage skips finished outputs, so every run entered the analyses once.
+2. The probability maps of 23 pairs of an E-A1 run and a city were copied from the evaluation on 12 m labels (Appendix A.9). Both evaluations read the same images. The maps of the pair that both evaluations had computed were identical.
+3. The evaluation code changed during the analyses, so that it starts fewer processes. The new code reproduced the 458 validation maps of one run exactly.
+4. The mean absolute difference between the implied and the measured widths covers the 11 of 20 combinations with an implied width. With a missing implied width counted as 0 px, the difference is 3.3 px.
+5. Figure A2 and the column Half of F1 in Table A46 were added after the preregistration.
+6. E-A2, E-A4, E-A6, and the selection of F were not repeated at tuned thresholds.
+
 ## Appendix D: Compute
 
-E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). The width analysis of E-A1 took 3.6 min for the lane counts and 7.0 min for the widths on the CPU, after a stopped first run of 1.8 min (Appendix A.12). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000. E-A9 used 12.43 GPU-hours (Table D1). Its first attempt failed after 31 min with a Windows paging-file error and a GPU out-of-memory error while other workloads used the memory. The process then hung in the GPU driver for 9.4 h, which Table D1 does not count. Vegas seed 0 resumed from its checkpoints at steps 14,000 and 15,000, and Paris seed 0 restarted from step 0. Other workloads shared the machine, so the full runs of E-A9 took 39 to 85 min. The widths of E-A9 took 5.4 min on the CPU, and the post-hoc widths took 11.6 min.
+E-A1 used 7.5 GPU-hours, and its evaluation on 12 m labels used 0.33 (Appendix A.9). E-A6, the vectorization test, and the reports of Phase 4 took about 3.5 min on the CPU. The split of the absent roads reran E-A6 in 4.3 min on the CPU (Appendix A.11). The width analysis of E-A1 took 3.6 min for the lane counts and 7.0 min for the widths on the CPU, after a stopped first run of 1.8 min (Appendix A.12). E-A8 shared the machine with other workloads, so its runs took 38 to 76 min, against 20 to 57 min for the same configurations in E-A3. B0 seed 8 stopped with a Windows paging-file error and resumed from its checkpoint at step 1,000. E-A9 used 12.43 GPU-hours (Table D1). Its first attempt failed after 31 min with a Windows paging-file error and a GPU out-of-memory error while other workloads used the memory. The process then hung in the GPU driver for 9.4 h, which Table D1 does not count. Vegas seed 0 resumed from its checkpoints at steps 14,000 and 15,000, and Paris seed 0 restarted from step 0. Other workloads shared the machine, so the full runs of E-A9 took 39 to 85 min. The widths of E-A9 took 5.4 min on the CPU, and the post-hoc widths took 11.6 min. The analyses of Appendices A.14 and A.15 used 3.22 GPU-hours, against about 2 expected in the preregistration. Table D1 adds up the wall time of their stages. Some of these stages shared the GPU with each other and with other workloads.
 
-Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 to E-A9 per experiment.
+Table D1. GPU-hours and CPU hours of E-A2 to E-A5, E-A7 to E-A9, and the analyses of Appendices A.14 and A.15.
 
 <!-- table: phase3: compute -->
 | Experiment | Stages | GPU-hours | CPU hours |
@@ -1699,7 +1900,8 @@ Table D1. GPU-hours and CPU hours of E-A2 to E-A5 and E-A7 to E-A9 per experimen
 | E-A8 | 3 | 12.09 | 0.00 |
 | E-A3 M7 wider grid | 1 | 0.00 | 0.88 |
 | E-A9 | 6 | 12.43 | 0.28 |
-| Total | 27 | 51.48 | 2.03 |
+| Appendices A.14 and A.15 | 20 | 3.22 | 2.36 |
+| Total | 47 | 54.71 | 4.39 |
 <!-- /table -->
 
 Table D2. GPU-hours and CPU hours of Track B per experiment.

@@ -1,0 +1,65 @@
+group,target,column,lanes,units,measured,median_mean,median_sd,pixels_mean,skeleton_mean
+bce,vegas,label,1,3,3,5,0,426927,3.56306e+06
+bce,vegas,label,2,3,3,5,0,2.65281e+06,3.56306e+06
+bce,vegas,label,3 or more,3,3,5,0,483322,3.56306e+06
+bce,vegas,label,all,3,3,5,0,3.56306e+06,3.56306e+06
+bce,vegas,tuned,1,3,3,11,0,207247,2.93378e+06
+bce,vegas,tuned,2,3,3,11.2715,0.337291,1.9449e+06,2.93378e+06
+bce,vegas,tuned,3 or more,3,3,15.1641,0.284287,356964,2.93378e+06
+bce,vegas,tuned,all,3,3,11.7437,0.630789,2.50911e+06,2.93378e+06
+bce,paris,label,1,3,3,4.65685,0,71701,361379
+bce,paris,label,2,3,3,4.65685,0,284938,361379
+bce,paris,label,3 or more,3,3,4.65685,0,4740,361379
+bce,paris,label,all,3,3,4.65685,0,361379,361379
+bce,paris,tuned,1,3,3,7.48528,0,23440.7,251665
+bce,paris,tuned,2,3,3,8.64809,0.609526,194522,251665
+bce,paris,tuned,3 or more,3,3,9.25678,0.44475,3786,251665
+bce,paris,tuned,all,3,3,8.64809,0.609526,221749,251665
+bce,shanghai,label,1,3,3,4.65685,0,793453,3.17609e+06
+bce,shanghai,label,2,3,3,4.65685,0,2.0803e+06,3.17609e+06
+bce,shanghai,label,3 or more,3,3,4.65685,0,302340,3.17609e+06
+bce,shanghai,label,all,3,3,4.65685,0,3.17609e+06,3.17609e+06
+bce,shanghai,tuned,1,3,3,7.31476,0.545175,144456,1.34478e+06
+bce,shanghai,tuned,2,3,3,7.9105,0.951079,700032,1.34478e+06
+bce,shanghai,tuned,3 or more,3,3,10.2048,1.91785,178714,1.34478e+06
+bce,shanghai,tuned,all,3,3,8.14318,0.776704,1.0232e+06,1.34478e+06
+bce,khartoum,label,1,3,3,4.65685,0,239396,984251
+bce,khartoum,label,2,3,3,4.65685,0,730801,984251
+bce,khartoum,label,3 or more,3,3,4.65685,0,14054,984251
+bce,khartoum,label,all,3,3,4.65685,0,984251,984251
+bce,khartoum,tuned,1,3,3,8.64809,0.609526,56447,392703
+bce,khartoum,tuned,2,3,3,9,0,281146,392703
+bce,khartoum,tuned,3 or more,3,3,10.4774,0.635255,12797,392703
+bce,khartoum,tuned,all,3,3,9,0,350390,392703
+dice,vegas,label,1,3,3,5,0,426927,3.56306e+06
+dice,vegas,label,2,3,3,5,0,2.65281e+06,3.56306e+06
+dice,vegas,label,3 or more,3,3,5,0,483322,3.56306e+06
+dice,vegas,label,all,3,3,5,0,3.56306e+06,3.56306e+06
+dice,vegas,tuned,1,3,3,10.7746,0.195202,140074,2.43801e+06
+dice,vegas,tuned,2,3,3,11.2164,0.374758,1.6552e+06,2.43801e+06
+dice,vegas,tuned,3 or more,3,3,14.908,0.635468,316705,2.43801e+06
+dice,vegas,tuned,all,3,3,11.5403,0.333928,2.11198e+06,2.43801e+06
+dice,paris,label,1,3,3,4.65685,0,71701,361379
+dice,paris,label,2,3,3,4.65685,0,284938,361379
+dice,paris,label,3 or more,3,3,4.65685,0,4740,361379
+dice,paris,label,all,3,3,4.65685,0,361379,361379
+dice,paris,tuned,1,3,3,9,0,15814,183835
+dice,paris,tuned,2,3,3,8.29618,0.609526,151207,183835
+dice,paris,tuned,3 or more,3,3,9.81074,0.831687,3508,183835
+dice,paris,tuned,all,3,3,8.64809,0.609526,170529,183835
+dice,shanghai,label,1,3,3,4.65685,0,793453,3.17609e+06
+dice,shanghai,label,2,3,3,4.65685,0,2.0803e+06,3.17609e+06
+dice,shanghai,label,3 or more,3,3,4.65685,0,302340,3.17609e+06
+dice,shanghai,label,all,3,3,4.65685,0,3.17609e+06,3.17609e+06
+dice,shanghai,tuned,1,3,3,7.16414,0.142149,133801,1.40986e+06
+dice,shanghai,tuned,2,3,3,8.29618,0.609526,712594,1.40986e+06
+dice,shanghai,tuned,3 or more,3,3,10.2206,1.07053,207331,1.40986e+06
+dice,shanghai,tuned,all,3,3,8.64809,0.609526,1.05373e+06,1.40986e+06
+dice,khartoum,label,1,3,3,4.65685,0,239396,984251
+dice,khartoum,label,2,3,3,4.65685,0,730801,984251
+dice,khartoum,label,3 or more,3,3,4.65685,0,14054,984251
+dice,khartoum,label,all,3,3,4.65685,0,984251,984251
+dice,khartoum,tuned,1,3,3,7.71158,0.403025,45688,328377
+dice,khartoum,tuned,2,3,3,9,0,236382,328377
+dice,khartoum,tuned,3 or more,3,3,9,0,12810.3,328377
+dice,khartoum,tuned,all,3,3,9,0,294881,328377
