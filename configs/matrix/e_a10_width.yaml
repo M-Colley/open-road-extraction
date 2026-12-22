@@ -1,0 +1,7 @@
+# The local width of the roads that the two arms of E-A10 predict, with the settings of e_a7_width,
+# which measures the other two arms. orx report --matrix e_a10 tests the widths.
+extends: e_a7_width
+experiments: [p3_b0_offset, p3_b0_missing_extra]
+report:
+  groups: {Offsets: [p3_b0_offset], Missing and extra roads: [p3_b0_missing_extra]}
+  compare: null

@@ -1,0 +1,5 @@
+# E-A10 (docs/preregistration.md): B0 on human labels without the roads that OSM misses and with the
+# roads that only OSM has. orx ablate --matrix e_a10 --stage labels writes the label set
+# (orx.data.label_errors).
+extends: p3_b0_human
+data: {label_train: human_missing_extra}

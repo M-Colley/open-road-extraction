@@ -8,6 +8,7 @@ from orx.stats import (
     block_ci,
     block_means,
     block_ratio_ci,
+    contrast,
     holm,
     paired_test,
     rank_biserial,
@@ -159,3 +160,28 @@ def test_run_test_needs_two_runs_and_a_spread():
     assert np.isnan(one["p"]) and np.isnan(one["ci_low"]) and np.isnan(one["sd_a"])
     flat = run_test([0.0, 0.0, 0.0], [0.0, 0.0, 0.0])
     assert flat["mean_diff"] == 0 and np.isnan(flat["p"]) and np.isnan(flat["t"])
+
+
+def test_contrast_of_two_groups_equals_welch():
+    a, b = [0.30, 0.33, 0.34], [0.29, 0.30, 0.31, 0.35]
+    res, ref = contrast([a, b], [1, -1]), run_test(a, b)
+    assert res["estimate"] == pytest.approx(ref["mean_diff"])
+    for key in ("t", "df", "p", "ci_low", "ci_high"):
+        assert res[key] == pytest.approx(ref[key]), key
+
+
+def test_contrast_t_matches_pooled_variance_with_equal_groups():
+    rng = np.random.default_rng(3)
+    x = rng.normal(0, 1, (4, 5)) * np.array([[0.5], [1.0], [1.5], [2.0]])
+    w = np.array([0.5, -0.5, 0.5, -0.5])
+    res = contrast(list(x), w)
+    pooled = x.var(axis=1, ddof=1).mean()
+    assert res["t"] == pytest.approx(w @ x.mean(axis=1) / np.sqrt(pooled * (w**2).sum() / 5))
+
+
+def test_contrast_small_groups_and_nan():
+    res = contrast([[1.0], [0.4, 0.5]], [1, -1])
+    assert res["estimate"] == pytest.approx(0.55)
+    assert all(np.isnan(res[k]) for k in ("t", "df", "p", "ci_low", "ci_high"))
+    dropped = contrast([[1.0, np.nan, 2.0], [0.4, np.inf, 0.5]], [1, -1])
+    assert dropped == contrast([[1.0, 2.0], [0.4, 0.5]], [1, -1])

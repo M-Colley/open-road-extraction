@@ -302,8 +302,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("ablate", help="train and evaluate every run of a matrix file")
     p.add_argument("--matrix", required=True, help="name in configs/matrix or a YAML path")
     stages = [
-        *("train", "eval", "zeroshot", "threshold", "m7", "missing", "width", "offsets"),
-        *("lanes", "export", "carla", "all"),  # orx.ablate.STAGES, which imports torch
+        *("labels", "train", "eval", "zeroshot", "threshold", "m7", "missing", "width"),
+        *("offsets", "lanes", "export", "carla", "all"),  # orx.ablate.STAGES, which imports torch
     ]
     p.add_argument("--stage", default="all", choices=stages)
     p.add_argument("--device", default=None, help="evaluation device")

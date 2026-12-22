@@ -1,27 +1,27 @@
 """`orx ablate --matrix <name>`: train and evaluate every experiment and seed of a matrix file.
 
-A matrix file in `configs/matrix/` lists `experiments` and `seeds`. An entry `{exp: <name>,
-seeds: [...]}` runs only those of the matrix seeds, and `extends: <matrix>` merges the file over
-another matrix file. Training runs seed by seed, so the first seed of every experiment finishes
-first. Each training run has its own process (`isolated`), so a CUDA error that leaves a process
-without the GPU ends with its run. Evaluation covers the targets in `eval_targets` of the matrix
-that an experiment has in its `eval.targets`, or else every target in `eval.targets`. The
+A matrix file in `configs/matrix/` lists `experiments` and `seeds`. An entry `{exp: <name>, seeds:
+[...]}` runs only those of the matrix seeds, and `extends: <matrix>` merges the file over another
+matrix file. The `labels` stage writes the label sets of a matrix with a `labels` section
+(`orx.data.label_errors`). Training runs seed by seed, so the first seed of every experiment
+finishes first. Each training run has its own process (`isolated`), so a CUDA error that leaves a
+process without the GPU ends with its run. Evaluation covers the targets in `eval_targets` of the
+matrix that an experiment has in its `eval.targets`, or else every target in `eval.targets`. The
 `threshold` stage, for a matrix with a `threshold` section, tunes the threshold of every run on its
-validation tiles (`orx.evaluate.tune_threshold`) and evaluates the same targets with it. The
-section names the checkpoint (`ckpt`) and the tag of the outputs (`tag`). The `m7` stage tunes the
-graph post-processing of the experiments listed under `m7` on validation APLS over all seeds
+validation tiles (`orx.evaluate.tune_threshold`) and evaluates the same targets with it. The section
+names the checkpoint (`ckpt`) and the tag of the outputs (`tag`). The `m7` stage tunes the graph
+post-processing of the experiments listed under `m7` on validation APLS over all seeds
 (`orx.evaluate.tune_graph`) and evaluates every target with the tuned settings (outputs tagged
 `m7`). A matrix may set another grid of the same thresholds (`m7_grid`) and another tag and file
-prefix (`m7_tag`). The `missing` stage runs E-A6 on the runs of a matrix with a `missing`
-section (`orx.conflate`). The `width` stage measures the local width of the predicted roads for
-a matrix with a `width` section (`orx.width`), and the `offsets` stage measures the spread of the
-training labels and the predictions around the road centers for a matrix with an `offsets`
-section (`orx.offsets`). The `lanes` and `export` stages run E-B6 for a matrix with `lanes` and
-`export` sections (`orx.lanes`, `orx.export`), and `carla` checks the export in CARLA
-(`orx.carla_check`). `zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a `zeroshot`
-section. The train and eval stages skip experiments with `zeroshot: true`. Finished runs and
-evaluations are skipped, and an interrupted run resumes from its last checkpoint. A failed step
-is logged and the batch continues.
+prefix (`m7_tag`). The `missing` stage runs E-A6 on the runs of a matrix with a `missing` section
+(`orx.conflate`). The `width` stage measures the local width of the predicted roads for a matrix
+with a `width` section (`orx.width`), and the `offsets` stage measures the spread of the training
+labels and the predictions around the road centers for a matrix with an `offsets` section
+(`orx.offsets`). The `lanes` and `export` stages run E-B6 for a matrix with `lanes` and `export`
+sections (`orx.lanes`, `orx.export`), and `carla` checks the export in CARLA (`orx.carla_check`).
+`zeroshot` runs E-B5 (`orx.zeroshot`) for a matrix with a `zeroshot` section. The train and eval
+stages skip experiments with `zeroshot: true`. Finished runs and evaluations are skipped, and an
+interrupted run resumes from its last checkpoint. A failed step is logged and the batch continues.
 """
 
 from __future__ import annotations
@@ -40,8 +40,8 @@ from orx.envinfo import free_cuda_memory
 from orx.paths import configs_dir
 
 log = logging.getLogger(__name__)
-STAGES = ("train", "eval", "zeroshot", "threshold", "m7", "missing", "width", "offsets")
-STAGES += ("lanes", "export", "carla")
+STAGES = ("labels", "train", "eval", "zeroshot", "threshold", "m7", "missing", "width")
+STAGES += ("offsets", "lanes", "export", "carla")
 stuck: list = []  # the processes of `isolated` that did not exit in time
 
 
@@ -139,6 +139,14 @@ def run(name: str | Path, stages=STAGES, device: str | None = None) -> list[str]
 
     m = load_matrix(name)
     failed = []
+    if "labels" in stages and m.get("labels"):
+        from orx.data.label_errors import run as run_labels
+
+        try:
+            run_labels(m)
+        except Exception:
+            log.exception("labels failed")
+            failed.append("labels")
     if "train" in stages:
         for exp, seed in runs(m):
             try:

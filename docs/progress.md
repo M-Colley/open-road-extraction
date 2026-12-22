@@ -689,5 +689,14 @@ This section closes both open issues of E-A9 and extends Phase 2 open issue 3. I
 
 ### Open issues
 
-1. The shares of offsets, missing roads, and extra roads in the extra width remain open. Six new runs of B0 could separate them: human roads drawn with the offsets of the OSM lines, and OSM roads drawn on the human centerlines, with three seeds each. The three runs of Human labels in E-A7 used 2.20 GPU-hours. The user decides on new training.
+1. The shares of offsets, missing roads, and extra roads in the extra width remain open. Six new runs of B0 could separate them: human roads drawn with the offsets of the OSM lines, and OSM roads drawn on the human centerlines, with three seeds each. The three runs of Human labels in E-A7 used 2.20 GPU-hours. The user decides on new training. The user approved the six runs on 2026-12-22 (section E-A10).
 2. M3 and M5 tune to thresholds near 0.9. Whether this comes from the pixels that their losses leave out or from the selection of the checkpoints at 0.5 is untested.
+
+## E-A10: offsets against missing and extra roads (2026-12-22)
+
+This section addresses open issue 1 of the follow-up of E-A9. The user approved six new training runs. All commands ran with `ORX_DATA_DIR=D:/orx/data` and `ORX_RUNS_DIR=D:/orx/runs`.
+
+| Step | Command | Outcome |
+|---|---|---|
+| Label sets | `orx.data.label_errors` and the stage `orx ablate --matrix e_a10 --stage labels`, with 10 tests | The stage writes `human_offset` and `human_missing_extra` for the training chips. It also redraws the human and the OSM label sets from the same pieces and counts the pixels that differ. A Sonnet subagent wrote the first version of the tests of this section. They found that a clipped line of zero length stopped the build, and this was fixed. |
+| Analysis | `orx.stats.contrast` and `orx.factorial` (`report.kind: factorial`), with 10 tests | The contrast of two groups equals Welch's t-test (`run_test`). The report tests both main effects and their difference per outcome. |

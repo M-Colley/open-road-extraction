@@ -420,7 +420,8 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
     `track_b`, or `t1`) use `orx.analysis`, E-A6 (`report.kind: missing`) uses
     `orx.conflate`, E-B6 (`report.kind: lanes`) uses `orx.lanes`, and the analyses of the width
     (`report.kind: width`) and of the label offsets (`report.kind: offsets`) use `orx.width` and
-    `orx.offsets`. `report.kind: thresholds` joins the tests of other matrices (`orx.thresholds`).
+    `orx.offsets`. `report.kind: thresholds` joins the tests of other matrices (`orx.thresholds`),
+    and `report.kind: factorial` tests the effects of E-A10 (`orx.factorial`).
     A matrix with a `zeroshot` section (E-B5) also fills the table of `orx.zeroshot`."""
     m = load_matrix(name)
     if copy:
@@ -450,6 +451,10 @@ def run(name: str | Path, copy: bool = True) -> tuple[pd.DataFrame, pd.DataFrame
         from orx import thresholds
 
         return thresholds.report(m)
+    if m.report.get("kind") == "factorial":
+        from orx import factorial
+
+        return factorial.report(m)
     if m.report.get("kind") == "lanes":
         from orx import lanes
 

@@ -1,0 +1,27 @@
+# E-A10 (docs/preregistration.md): which error of the OSM labels widens the predicted roads and
+# lowers the accuracy. Two arms train on human labels with one type of OSM error each. With Human
+# labels (E-A7, no OSM error) and B0 (OSM labels, both errors), the four arms cross the position of
+# the shared roads with the set of roads.
+# orx ablate --matrix e_a10 --stage all writes the label sets, trains, and evaluates at 0.5 and at
+# the tuned thresholds. orx ablate --matrix e_a10_width --stage width and --matrix
+# e_a10_width_tuned measure the widths. orx report --matrix e_a10 then tests the effects.
+experiments: [p3_b0_offset, p3_b0_missing_extra]
+seeds: [0, 1, 2]
+labels: {window_m: 10.0, max_angle_deg: 45, step_m: 1.0} # orx.data.label_errors
+threshold: {ckpt: best, tag: tuned}
+report:
+  kind: factorial # orx.factorial
+  ckpt: best
+  target: test
+  # 1 marks the OSM state of a factor: the position of the shared roads (offset), and the set of
+  # roads (roads).
+  arms:
+    Human labels: {exp: p3_b0_human, offset: 0, roads: 0}
+    Offsets: {exp: p3_b0_offset, offset: 1, roads: 0}
+    Missing and extra roads: {exp: p3_b0_missing_extra, offset: 0, roads: 1}
+    B0: {exp: p3_b0, offset: 1, roads: 1}
+  width: {default: e_a10_width, tuned: e_a10_width_tuned} # the width matrix of each threshold
+  # Holm families. Each outcome has three tests: both main effects and their difference.
+  tests: {width: [width], accuracy: [iou, apls]}
+  descriptive: [completeness, correctness]
+  alpha: 0.05

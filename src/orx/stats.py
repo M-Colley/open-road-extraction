@@ -3,7 +3,8 @@
 Each tile's metric is averaged over runs first. The Wilcoxon signed-rank test then runs across
 tiles, with Holm correction over a family of tests. The matched-pairs rank-biserial correlation
 is the effect size. 95% CIs of a mean over tiles resample whole spatial blocks (BCa). The post hoc
-seed-level re-analysis compares the run means of two arms with a t-test (`run_test`).
+seed-level re-analysis compares the run means of two arms with a t-test (`run_test`), and E-A10
+tests weighted sums of the run means of four arms (`contrast`).
 """
 
 from __future__ import annotations
@@ -83,6 +84,39 @@ def run_test(a, b, paired: bool = False, confidence: float = 0.95) -> dict:
         "ci_high": float(ci.high),
     }
     return out
+
+
+def contrast(groups, weights, confidence: float = 0.95) -> dict:
+    """t-test of a weighted sum of the means of independent groups, with its CI.
+
+    Every group keeps its own variance, and the degrees of freedom follow Welch and Satterthwaite.
+    For two groups with the weights 1 and -1 this is Welch's t-test (`run_test`). Non-finite
+    values are dropped. Each group needs two values and one of them a nonzero spread, else t, df,
+    p, and the CI are NaN.
+    """
+    x = [np.asarray(g, dtype=float) for g in groups]
+    x = [g[np.isfinite(g)] for g in x]
+    w, n = np.asarray(weights, dtype=float), np.array([g.size for g in x])
+    nan = float("nan")
+    out = {k: nan for k in ("estimate", "t", "df", "p", "ci_low", "ci_high")}
+    if (n == 0).any():
+        return out
+    out["estimate"] = float(w @ [g.mean() for g in x])
+    if (n < 2).any():
+        return out
+    v = w**2 * [g.var(ddof=1) for g in x] / n
+    if v.sum() == 0:
+        return out
+    se, df = float(np.sqrt(v.sum())), float(v.sum() ** 2 / (v**2 / (n - 1)).sum())
+    t = out["estimate"] / se
+    half = float(stats.t.ppf((1 + confidence) / 2, df)) * se
+    return out | {
+        "t": t,
+        "df": df,
+        "p": float(2 * stats.t.sf(abs(t), df)),
+        "ci_low": out["estimate"] - half,
+        "ci_high": out["estimate"] + half,
+    }
 
 
 def block_means(values: np.ndarray, blocks: np.ndarray) -> np.ndarray:

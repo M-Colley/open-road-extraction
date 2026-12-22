@@ -1,0 +1,4 @@
+# The widths of e_a10_width at the tuned threshold of each run, which the threshold stage of e_a10
+# writes. The tag keeps the outputs apart, as in e_a7_width_tuned.
+extends: e_a10_width
+width: {thresholds: tuned, tag: _tuned}

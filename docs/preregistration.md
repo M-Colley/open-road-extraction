@@ -545,3 +545,37 @@ Implied widths close to the measured widths support the offsets as a sufficient 
 At this date we know the median offsets and the distance classes of the data card and the measured widths of Table A42. The profiles have not been computed.
 
 The inference on the validation tiles and on the remaining test targets needs about 2 GPU-hours. The other steps run on the CPU. The project has used 84.1 of the 250 GPU-hours.
+
+## Addition after the label source analysis (2026-12-22)
+
+The subsection below was added on 2026-12-22, after the results in Appendix A.15 of `docs/report.md` and before any run of E-A10 started. The user approved six new training runs.
+
+### E-A10: offsets against missing and extra roads
+
+E-A10 is exploratory, and every earlier decision stays as reported. Appendix A.15 compares B0, trained on OSM labels, with the arm Human labels of E-A7. At threshold 0.5, B0 predicts roads that are 2.52 px wider. Its mean chip IoU is 0.165 lower, and its mean chip APLS is 0.200 lower. The OSM labels differ from the human labels in three ways. Their lines lie beside the human centerlines, they miss roads, and they contain extra roads. E-A10 separates the offsets from the two errors in the set of roads.
+
+1. The design crosses two factors. The first factor is the position of the roads that both sources share: the human line or the OSM line. The second factor is the set of roads: the human set or the OSM set, which lacks the missing roads and contains the extra roads. The arms Human labels and B0 exist with seeds 0, 1, and 2. E-A10 trains the other two arms with the same seeds (`configs/matrix/e_a10.yaml`).
+
+| Arm | Position of the shared roads | Set of roads | Training labels |
+|---|---|---|---|
+| Human labels | Human | Human | `human_fixed` |
+| Offsets | OSM | Human | `human_offset` |
+| Missing and extra roads | Human | OSM | `human_missing_extra` |
+| B0 | OSM | OSM | `osm_now_fixed` |
+
+2. Both new label sets recombine existing lines (`orx.data.label_errors`). The human lines and the current OSM lines are cut into pieces of at most 1 m. A piece is shared when the other source has a piece within 10 m whose direction differs by at most 45°. The data card measures the offsets within the same 10 m. The direction rule keeps a side street apart from the road that it joins. The set `human_offset` holds the shared OSM pieces and the human pieces without a match. The set `human_missing_extra` holds the shared human pieces and the OSM pieces without a match. The line width, the pixel grid, and the ignored pixels are those of `human_fixed`.
+3. Two checks precede the training. All human pieces together must redraw `human_fixed`, and all OSM pieces together must redraw `osm_now_fixed`. The report gives the share of road pixels that differ, and the length of the shared, missing, and extra roads per city (`results/e_a10/labels.csv`).
+4. The new arms change only the training labels of the arm Human labels. They share its configuration, its 2,783 training chips, and its validation tiles. Every run trains 20,000 steps, and the checkpoint has the best validation IoU. B0 trained on 12 more chips, which have no human labels.
+5. The unit of the analysis is the training run, with three runs per arm. The main effect of a factor is the mean of its two differences, OSM minus human, one at each state of the other factor. Both main effects add up to the difference between B0 and Human labels, so each effect has a share of this difference. The difference between both effects equals the difference between the two new arms.
+6. The primary outcome is the median local width of a run at threshold 0.5 over the skeleton pixels within 5 m of a centerline on the Phase 3 test chips, as in Appendix A.15. Three two-sided t-tests cover both main effects and their difference. They use the separate variances of the arms and the degrees of freedom of Welch and Satterthwaite (`orx.stats.contrast`). Holm correction runs over the three tests at α = 0.05.
+7. The secondary outcomes are IoU and APLS. The value of a run is the mean over the test chips where the run-averaged values of all four arms are defined. The same three tests on both outcomes form a second Holm family of six tests.
+8. A sensitivity check repeats items 6 and 7 at the tuned threshold of each run, with its own two families.
+9. The interaction of both factors, relaxed completeness, and relaxed correctness are descriptive. The report gives them with 95% CIs and without p-values.
+10. An error contributes to an outcome when its main effect has a Holm-adjusted p below 0.05. One error contributes more than the other when the test of the difference has a Holm-adjusted p below 0.05. In every other case, the report states that the question stays open and gives the CI.
+11. Every run trains to its end. A failed run resumes from its last checkpoint. The analysis runs once, after all six runs and their evaluations finish.
+
+The design has four limits. It changes missing and extra roads together, so it cannot separate them. An OSM line more than 10 m from its road counts as one missing and one extra road. An extra road is an OSM road without a human label, so it can be a real road that the annotators left out. Where one source ends along a road, the match reaches up to 10 m past the end, and the recombined lines can leave a gap of this length.
+
+At this date we know every result of the arms Human labels and B0. The sum of both main effects is therefore known for each outcome, and the split is unknown. Neither new label set has been built. The SDs of the width over three runs are 0.19 px for Human labels and 0.55 px for B0. We simulated the three tests of item 6 with these SDs and 0.37 px for both new arms (40,000 repetitions). If the offsets cause the whole difference of 2.52 px, the test of the difference has a power of 0.98. If they cause three quarters of it, the tests have a power of 0.99 for the offsets, 0.48 for the set of roads, and 0.64 for the difference. If both factors cause half of it, each main effect has a power of 0.89. A larger SD lowers these values.
+
+The three runs of Human labels used 2.20 GPU-hours, so E-A10 needs about 4 to 5 GPU-hours. The project has used 87.4 of the 250 GPU-hours.
