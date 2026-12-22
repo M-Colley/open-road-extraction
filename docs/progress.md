@@ -678,6 +678,7 @@ This section closes both open issues of E-A9 and extends Phase 2 open issue 3. I
 | Prose check | `uvx --from git+https://github.com/M-Colley/mechcheck@f522fba7bfc872a05695f433f160ae79c564a5b5 mechcheck check docs/report.md --max-per-rule 500 --enable STY022` | 0 errors, 0 warnings, and 37 notes. The release 0.3.0 adds seven STY008 warnings for the plural noun "analyses". |
 | Tests | `ruff check --fix`, `ruff format`, `pytest` in seven parts with at most three at once, and `orx smoke` on the CPU | `ruff` changed nothing in 112 files. A first start in parallel with `orx smoke` was stopped, because it left 2.5 GB of memory commit free. The suite then gave 773 passed and 1 failed. In `test_isolated_child_ends_with_its_parent`, the worker did not start within 90 s on the loaded machine. The test now waits up to 300 s while the parent runs, and it fails at once when the parent ends early. The five tests of `isolated` passed after this change. `orx smoke` passed all six checks in 106 s. |
 | Upstream fix | M-Colley/mechcheck#29 | STY008 no longer reads the plural noun "analyses" as British spelling. The user merged it on 2026-12-22. |
+| CI of 7877adc | GitHub Actions run 51022137390 | Passed. |
 | Memory limit | performance counters, 2026-12-21 23:14 | All programs together had committed 110.1 of 112.6 GB. The stage `e_a9_tuned_last` was stopped and later resumed, so that the other workloads of the machine could go on. |
 
 ### Decisions and deviations
