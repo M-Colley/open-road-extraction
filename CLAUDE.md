@@ -74,3 +74,5 @@ AlbumentationsX is AGPL-3.0 and stays out. If torchvision v2 lacks a needed tran
 ## Licensing
 
 Code is Apache-2.0. SpaceNet is CC BY-SA 4.0, and derived label rasters share alike. OSM and Overture are ODbL with the attribution "© OpenStreetMap contributors", and derived databases remain ODbL. PDOK imagery is CC BY 4.0. BGT and RWS are expected to be CC0 and need verification. DeepGlobe, Massachusetts, SkyScapes, and Argoverse 2 are limited to research or non-commercial use. They are never redistributed, and weights trained on them inherit the restriction. The default released weights use only commercially usable data. Weights derived from DINOv3 carry the DINOv3 License.
+
+@AGENTS.md
